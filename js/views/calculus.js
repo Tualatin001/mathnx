@@ -18,6 +18,8 @@ import {
   recordFinalExam,
 } from '../quiz/course-store.js';
 import { mountAnimation } from '../animations/index.js';
+import { CALCULUS_COURSE } from '../quiz/calc_course.js';
+import { EXTRA_LESSONS } from '../quiz/extra_lessons.js';
 
 const UNIT_IDS = CALC_UNITS.map((u) => u.id);
 const UNIT_BY_ID = Object.fromEntries(CALC_UNITS.map((u) => [u.id, u]));
@@ -36,6 +38,34 @@ const UNIT_ANIMATIONS = Object.fromEntries(CALC_UNITS.map((u) => [
 ]));
 const TOTAL_ANIMATIONS = new Set(Object.values(UNIT_ANIMATIONS).flat()).size;
 const TOTAL_GENERATORS = Object.values(CALC_GENERATORS).flat().length;
+
+// Full deep-dive lessons (12 calculus + 6 cross-topic = 18 lessons) from the
+// aux/newversion course pack, surfaced as a browsable lesson library.
+const DEEP_CALC_LESSONS = CALCULUS_COURSE.lessons || [];
+const DEEP_EXTRA_LESSONS = EXTRA_LESSONS.lessons || [];
+const DEEP_LESSONS = [...DEEP_CALC_LESSONS, ...DEEP_EXTRA_LESSONS];
+const DEEP_BY_ID = Object.fromEntries(DEEP_LESSONS.map((l) => [l.id, l]));
+const DEEP_GROUPS = [
+  { id: 'calc', title: CALCULUS_COURSE.title, subtitle: CALCULUS_COURSE.subtitle, modules: CALCULUS_COURSE.modules || [], lessons: DEEP_CALC_LESSONS, color: '#7A54E8' },
+  { id: 'extra', title: EXTRA_LESSONS.title, subtitle: EXTRA_LESSONS.subtitle, modules: EXTRA_LESSONS.modules || [], lessons: DEEP_EXTRA_LESSONS, color: '#855CF8' },
+];
+const DEEP_UNIT_LINK = {
+  'calc-limits': 'limits', 'calc-derivatives': 'derivatives', 'calc-rules': 'derivatives',
+  'calc-applications': 'applications', 'calc-curve-analysis': 'applications',
+  'calc-integrals': 'integrals', 'calc-ftc': 'integrals',
+  'calc-techniques': 'techniques', 'calc-integration-apps': 'techniques',
+  'calc-series': 'series', 'calc-diffeq': 'odes', 'calc-capstone': null,
+};
+const DEEP_LAB_LINK = {
+  'nt-modular': 'numbertheory', 'complex-euler': 'complex', 'quaternion-rotation': 'quaternion',
+  'geometry-pythagoras': 'geometry', 'graphs-euler': 'graphs',
+};
+const DEEP_QUIZ_TOPIC = {
+  'nt-modular': 'numbertheory', 'complex-euler': 'complex', 'quaternion-rotation': 'quaternion',
+  'geometry-pythagoras': 'geometry', 'graphs-euler': 'graphs', 'la-eigen': 'mixed',
+  'calc-capstone': 'curated',
+};
+const DEEP_LABELS = { concept: 'CONCEPT', formula: 'FORMULA', procedure: 'PROCEDURE', insight: 'INSIGHT', caution: 'CAUTION', story: 'STORY' };
 
 function unitGenerators(unitId) {
   return CALC_GENERATORS[unitId] || [];
@@ -92,6 +122,9 @@ export function mountCalculus(root, ctx) {
   } else if (sub === 'final') {
     if (action === 'test') startFinal();
     else renderFinalOverview();
+  } else if (sub === 'lessons') {
+    if (action && DEEP_BY_ID[action]) renderDeepLesson(DEEP_BY_ID[action]);
+    else renderDeepIndex();
   } else if (UNIT_BY_ID[sub]) {
     const unit = UNIT_BY_ID[sub];
     if (action === 'practice') startPractice(unit);
@@ -121,6 +154,7 @@ export function mountCalculus(root, ctx) {
             <p>One complete course: read a tight lesson, play with an animated explanation, drill procedurally generated problems with mistake-specific feedback, prove each unit on a fresh 12-question test, then sit a timed final. Everything is saved in this browser.</p>
             <div class="hero-actions calc-hero-actions">
               <button type="button" class="btn btn-primary btn-lg" id="calc-continue">${icon('play', 16)} ${completion.unitsPassed > 0 ? 'Continue course' : 'Start Unit 1'} <span class="btn-meta">${esc(firstOpen.title)}</span></button>
+              <button type="button" class="btn btn-ghost-light btn-lg" id="calc-deep-link">${icon('library', 16)} Deep-dive library <span class="btn-meta">${DEEP_LESSONS.length} lessons</span></button>
               <button type="button" class="btn btn-ghost-light btn-lg" id="calc-final-link">${icon('trophy', 16)} Final exam <span class="btn-meta">16 Q · 40 min</span></button>
             </div>
             <div class="calc-hub-stats">
@@ -176,6 +210,21 @@ export function mountCalculus(root, ctx) {
           </div>
         </section>
 
+        <section class="calc-deep-strip">
+          <div class="calc-deep-strip-copy">
+            <div class="eyebrow">DEEP-DIVE LESSON LIBRARY · ${DEEP_LESSONS.length} LESSONS</div>
+            <h2>Beyond the tight unit lessons</h2>
+            <p>Go deeper with ${DEEP_CALC_LESSONS.length} full calculus lessons across limits, derivatives, applications, integration, series and differential equations, plus ${DEEP_EXTRA_LESSONS.length} cross-topic lessons in number theory, complex numbers, eigenvalues, quaternions, geometry and planar graphs. Each includes objectives, worked examples, common mistakes, a recap and linked animation where one exists.</p>
+          </div>
+          <div class="calc-deep-strip-side">
+            <div class="calc-deep-strip-pills">
+              ${DEEP_GROUPS.map((g) => `<span><strong>${g.lessons.length}</strong> ${esc(g.id === 'calc' ? 'calculus deep dives' : 'beyond-calculus lessons')}</span>`).join('')}
+              <span><strong>${new Set(DEEP_LESSONS.map((l) => l.animation?.id).filter(Boolean)).size}</strong> linked animations</span>
+            </div>
+            <button type="button" class="btn btn-dark btn-lg" id="calc-deep-open">Open the lesson library ${icon('arrowRight', 16)}</button>
+          </div>
+        </section>
+
         <section class="calc-final-card" style="--uc:#C0266D">
           <div class="calc-final-copy">
             <div class="eyebrow">CAPSTONE · TIMED FINAL</div>
@@ -203,6 +252,8 @@ export function mountCalculus(root, ctx) {
 
     root.querySelector('#calc-continue').addEventListener('click', () => ctx.navigate(`calculus/${firstOpen.id}`));
     root.querySelector('#calc-final-link').addEventListener('click', () => ctx.navigate('calculus/final'));
+    root.querySelector('#calc-deep-link').addEventListener('click', () => ctx.navigate('calculus/lessons'));
+    root.querySelector('#calc-deep-open').addEventListener('click', () => ctx.navigate('calculus/lessons'));
     root.querySelectorAll('[data-calc-action]').forEach((btn) => btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const unitId = btn.dataset.unit;
@@ -304,6 +355,26 @@ export function mountCalculus(root, ctx) {
               </div>
             </section>
 
+            ${(() => {
+              const deepIds = (lesson.deepDiveLessons || []).filter((id) => DEEP_BY_ID[id]);
+              if (!deepIds.length) return '';
+              return `<section class="calc-panel calc-deepdive-panel">
+                <div class="eyebrow">DEEP-DIVE LESSON LIBRARY</div>
+                <h2>Go deeper on this unit</h2>
+                <div class="calc-deepdive-grid">
+                  ${deepIds.map((id) => {
+                    const dl = DEEP_BY_ID[id];
+                    return `<button type="button" class="calc-deepdive-card" data-calc-deep="${esc(id)}">
+                      <span class="calc-deepdive-meta">${esc(String(dl.level || 'Core').toUpperCase())} · ${dl.minutes || 20} MIN${dl.animation?.id ? ' · ANIMATED' : ''}</span>
+                      <strong>${esc(dl.title)}</strong>
+                      <em>${esc(dl.subtitle || '')}</em>
+                      <span class="calc-deepdive-go">Read the full lesson ${icon('arrowRight', 13)}</span>
+                    </button>`;
+                  }).join('')}
+                </div>
+              </section>`;
+            })()}
+
             <section class="calc-panel calc-pitfalls-panel">
               <div class="eyebrow">PITFALLS TO AVOID</div>
               <h2>Where marks quietly disappear</h2>
@@ -345,6 +416,9 @@ export function mountCalculus(root, ctx) {
       if (dest === 'final') ctx.navigate('calculus/final');
       else ctx.navigate(`calculus/${dest}`);
     }));
+    root.querySelectorAll('[data-calc-deep]').forEach((btn) => btn.addEventListener('click', () => {
+      ctx.navigate(`calculus/lessons/${btn.dataset.calcDeep}`);
+    }));
 
     // Mount the aux animated explanations into their lesson slots.
     const slots = root.querySelectorAll('[data-anim-slot]');
@@ -358,6 +432,283 @@ export function mountCalculus(root, ctx) {
         slot.innerHTML = `<div class="calc-anim-fallback">Interactive explanation unavailable: ${esc(id)}</div>`;
       }
     });
+    window.scrollTo(0, 0);
+  }
+
+  // -------------------------------------------------------------------------
+  // Deep-dive lesson library (12 calculus + 6 cross-topic full lessons)
+  // -------------------------------------------------------------------------
+  function lessonGroup(lesson) {
+    return DEEP_CALC_LESSONS.includes(lesson) ? DEEP_GROUPS[0] : DEEP_GROUPS[1];
+  }
+
+  function lessonModule(group, lesson) {
+    return (group.modules || []).find((m) => (m.lessons || []).includes(lesson.id))
+      || (group.modules || []).find((m) => m.id === lesson.module)
+      || { id: lesson.module || 'general', title: group.id === 'calc' ? 'Calculus' : 'Beyond calculus', lessons: [] };
+  }
+
+  function lessonCardHTML(lesson, accent = '#7A54E8') {
+    return `<button type="button" class="calc-deep-card" data-open-deep="${esc(lesson.id)}" style="--dc:${accent}">
+      <div class="calc-deep-card-top">
+        <span class="calc-deep-num">${String(lesson.order || 1).padStart(2, '0')}</span>
+        <span class="calc-deep-chip">${esc(String(lesson.level || 'Core').toUpperCase())}</span>
+        <span class="calc-deep-chip">${lesson.minutes || 20} min</span>
+        ${lesson.animation?.id ? `<span class="calc-deep-chip is-anim">${icon('play', 10)} animation</span>` : ''}
+      </div>
+      <strong>${esc(lesson.title)}</strong>
+      <em>${esc(lesson.subtitle || '')}</em>
+      <span class="calc-deep-card-foot">${icon('library', 12)} Open lesson ${icon('arrowRight', 13)}</span>
+    </button>`;
+  }
+
+  function renderDeepIndex() {
+    const calAnimCount = new Set(DEEP_LESSONS.map((l) => l.animation?.id).filter(Boolean)).size;
+    root.innerHTML = `
+      <div class="view calc-view calc-deep-index" style="--uc:#7A54E8">
+        <header class="calc-lesson-top">
+          <button type="button" class="session-back" id="calc-deep-back">${icon('arrowLeft', 17)}<span>Course</span></button>
+          <div class="calc-lesson-id">
+            <span class="calc-lesson-badge">${DEEP_LESSONS.length} LESSONS</span>
+            <div><div class="eyebrow">DEEP-DIVE LESSON LIBRARY</div><h1>Full lessons beyond the unit sheets</h1></div>
+          </div>
+        </header>
+
+        <section class="calc-deep-hero">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot"></span>${DEEP_LESSONS.length} FULL LESSONS · ${calAnimCount} LINKED ANIMATIONS</div>
+            <h2>Read the story.<br><em>Then drill the idea.</em></h2>
+            <p>${esc(CALCULUS_COURSE.subtitle || '')} ${esc(EXTRA_LESSONS.subtitle || '')}</p>
+            <div class="calc-lesson-actions">
+              <button type="button" class="btn btn-primary btn-lg" id="calc-deep-start">${icon('play', 16)} Start with ${esc(DEEP_LESSONS[0].title)}</button>
+              <button type="button" class="btn btn-ghost btn-lg" id="calc-deep-hub">${icon('layers', 16)} Back to course map</button>
+            </div>
+          </div>
+          <div class="calc-deep-hero-stats">
+            ${DEEP_GROUPS.map((g) => `<div><strong>${g.lessons.length}</strong><span>${esc(g.id === 'calc' ? 'calculus deep dives' : 'beyond-calculus lessons')}</span></div>`).join('')}
+            <div><strong>${DEEP_LESSONS.reduce((n, l) => n + (l.sections?.length || 0), 0)}</strong><span>teaching sections</span></div>
+            <div><strong>${DEEP_LESSONS.reduce((n, l) => n + (l.examples?.length || 0), 0)}</strong><span>worked examples</span></div>
+          </div>
+        </section>
+
+        ${DEEP_GROUPS.map((group) => `
+          <section class="calc-deep-group" style="--gc:${group.color}">
+            <div class="calc-deep-group-head">
+              <div>
+                <div class="eyebrow">${group.id === 'calc' ? 'CALCULUS · 12 DEEP DIVES' : 'BEYOND CALCULUS · 6 CROSS-TOPIC LESSONS'}</div>
+                <h2>${esc(group.title)}</h2>
+                <p>${esc(group.subtitle || '')}</p>
+              </div>
+              <span class="calc-deep-group-count">${group.lessons.length} lessons</span>
+            </div>
+            ${(group.modules || []).map((mod) => {
+              const modLessons = (mod.lessons || []).map((id) => group.lessons.find((l) => l.id === id)).filter(Boolean);
+              if (!modLessons.length) return '';
+              return `<div class="calc-deep-module">
+                <div class="calc-deep-module-head"><span class="eyebrow">${esc(mod.title || mod.id)}</span>${mod.blurb ? `<span>${esc(mod.blurb)}</span>` : ''}</div>
+                <div class="calc-deep-grid">${modLessons.map((l) => lessonCardHTML(l, group.color)).join('')}</div>
+              </div>`;
+            }).join('')}
+          </section>`).join('')}
+      </div>`;
+
+    root.querySelector('#calc-deep-back').addEventListener('click', () => ctx.navigate('calculus'));
+    root.querySelector('#calc-deep-hub').addEventListener('click', () => ctx.navigate('calculus'));
+    root.querySelector('#calc-deep-start').addEventListener('click', () => ctx.navigate(`calculus/lessons/${DEEP_LESSONS[0].id}`));
+    root.querySelectorAll('[data-open-deep]').forEach((btn) => btn.addEventListener('click', () => ctx.navigate(`calculus/lessons/${btn.dataset.openDeep}`)));
+    window.scrollTo(0, 0);
+  }
+
+  function renderDeepLesson(lesson) {
+    const group = lessonGroup(lesson);
+    const mod = lessonModule(group, lesson);
+    const idx = DEEP_LESSONS.indexOf(lesson);
+    const prevLesson = DEEP_LESSONS[idx - 1];
+    const nextLesson = DEEP_LESSONS[idx + 1];
+    const unitId = DEEP_UNIT_LINK[lesson.id] || null;
+    const labId = DEEP_LAB_LINK[lesson.id] || null;
+    const quizTopic = DEEP_QUIZ_TOPIC[lesson.id] || (group.id === 'calc' ? 'calculus' : 'mixed');
+    const moduleLessons = (mod.lessons || []).map((id) => DEEP_BY_ID[id]).filter(Boolean);
+    const anim = lesson.animation && lesson.animation.id ? lesson.animation : null;
+    const practice = lesson.practice || {};
+    const practiceNote = unitId
+      ? `Practice these ideas in the ${UNIT_BY_ID[unitId]?.title || 'matching'} unit.`
+      : labId
+        ? `Explore interactively in the ${(DEEP_BY_ID[lesson.id] && lesson.title.split(':')[0]) || 'matching'} lab, or generate fresh Auto Quiz variants.`
+        : 'Generate a fresh Auto Quiz set to put the ideas into practice.';
+
+    root.innerHTML = `
+      <div class="view calc-view calc-deep-lesson" style="--uc:${group.color}">
+        <header class="calc-lesson-top">
+          <button type="button" class="session-back" id="calc-deep-lesson-back">${icon('arrowLeft', 17)}<span>Lesson library</span></button>
+          <div class="calc-lesson-id">
+            <span class="calc-lesson-badge">${group.id === 'calc' ? `CALCULUS ${String(lesson.order || idx + 1).padStart(2, '0')}` : 'BEYOND CALCULUS'}</span>
+            <div><div class="eyebrow">${esc(group.title.toUpperCase())} · ${String(idx + 1)} / ${DEEP_LESSONS.length}</div><h1>${esc(lesson.title)}</h1></div>
+          </div>
+          <div class="calc-lesson-progress">
+            <div class="calc-progress-top"><span>${esc(mod.title || '')}</span><strong>${lesson.minutes || 20} min</strong></div>
+            <div class="calc-unit-bar"><i style="width:${Math.round(((idx + 1) / DEEP_LESSONS.length) * 100)}%"></i></div>
+          </div>
+        </header>
+
+        <section class="calc-deep-hero calc-deep-hero-lesson">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot" style="background:${group.color}"></span>${esc(String(lesson.level || 'Core').toUpperCase())} · ${lesson.minutes || 20} MIN · ${esc(mod.title || '')}</div>
+            <h2>${esc(lesson.title)}</h2>
+            <p class="calc-deep-subtitle">${esc(lesson.subtitle || '')}</p>
+            <div class="calc-deep-hook">${renderMathText(lesson.hook || '')}</div>
+            <div class="calc-lesson-actions">
+              ${unitId ? `<button type="button" class="btn btn-primary btn-lg" data-deep-action="unit-practice" data-unit="${esc(unitId)}">${icon('bolt', 16)} Practice this unit <span class="btn-meta">${esc(UNIT_BY_ID[unitId]?.title || '')}</span></button>` : ''}
+              ${lesson.id === 'calc-capstone' ? `<button type="button" class="btn btn-primary btn-lg" id="deep-final-btn">${icon('trophy', 16)} Open the final exam</button>` : ''}
+              ${labId ? `<button type="button" class="btn btn-primary btn-lg" data-deep-action="lab" data-lab="${esc(labId)}">${icon('orbit', 16)} Open the interactive lab</button>` : ''}
+              <button type="button" class="btn btn-dark btn-lg" data-deep-action="quiz" data-topic="${esc(quizTopic)}">${icon('shuffle', 16)} Auto Quiz on this topic</button>
+            </div>
+          </div>
+          <div class="calc-deep-hero-side">
+            <div class="calc-deep-hero-card">
+              <span class="mini-label">LESSON AT A GLANCE</span>
+              <strong>${esc(mod.title || 'Deep dive')}</strong>
+              <small>${(lesson.sections || []).length} sections · ${(lesson.examples || []).length} worked examples · ${(lesson.objectives || []).length} objectives</small>
+              ${anim ? `<span class="calc-deep-anim-tag">${icon('play', 12)} ${esc(anim.id)}</span>` : '<span class="calc-deep-anim-tag is-muted">text + worked examples</span>'}
+            </div>
+          </div>
+        </section>
+
+        <div class="calc-lesson-layout">
+          <main class="calc-lesson-main">
+            ${anim ? `
+            <section class="calc-panel calc-deep-anim-panel">
+              <div class="eyebrow">ANIMATED EXPLANATION · INTERACTIVE</div>
+              <h2>${esc(lesson.id === 'calc-capstone' ? 'See the whole course in motion' : 'See the idea move')}</h2>
+              ${anim.note ? `<p class="calc-deep-anim-note">${renderInlineMathText(anim.note)}</p>` : ''}
+              <div id="deep-anim-host"></div>
+            </section>` : ''}
+
+            <section class="calc-panel">
+              <div class="eyebrow">OBJECTIVES</div>
+              <h2>By the end of this lesson you can…</h2>
+              <ul class="calc-deep-objectives">
+                ${(lesson.objectives || []).map((o) => `<li>${icon('check', 13, 2.5)}<span>${renderInlineMathText(o)}</span></li>`).join('')}
+              </ul>
+            </section>
+
+            ${(lesson.sections || []).map((sec) => `
+              <section class="calc-panel calc-deep-section" data-kind="${esc(sec.kind || 'concept')}">
+                <div class="calc-deep-section-top">
+                  <span class="calc-deep-kind">${esc(DEEP_LABELS[sec.kind] || String(sec.kind || 'CONCEPT').toUpperCase())}</span>
+                </div>
+                <h2>${renderInlineMathText(sec.heading || '')}</h2>
+                <div class="calc-deep-body">${renderMathText(sec.body || '')}</div>
+                ${sec.bullets?.length ? `<ul class="calc-deep-bullets">${sec.bullets.map((b) => `<li>${renderInlineMathText(b)}</li>`).join('')}</ul>` : ''}
+              </section>`).join('')}
+
+            ${(lesson.examples || []).length ? `
+            <section class="calc-panel calc-deep-examples">
+              <div class="eyebrow">WORKED EXAMPLES</div>
+              <h2>Step-by-step, with the reasoning visible</h2>
+              <div class="calc-deep-example-list">
+                ${(lesson.examples || []).map((ex, i) => `
+                  <article class="calc-deep-example">
+                    <div class="calc-deep-example-head"><span class="calc-step-n">${i + 1}</span><h3>${renderInlineMathText(ex.title || 'Example')}</h3></div>
+                    <div class="calc-deep-problem">${renderMathText(ex.problem || '')}</div>
+                    <ol class="calc-deep-steps">${(ex.steps || []).map((st) => `<li>${renderInlineMathText(st)}</li>`).join('')}</ol>
+                    ${ex.answer ? `<div class="calc-deep-answer"><span class="mini-label">ANSWER</span><strong>${renderInlineMathText(ex.answer)}</strong></div>` : ''}
+                    ${ex.takeaway ? `<div class="calc-deep-takeaway">${icon('bulb', 14)}<span>${renderInlineMathText(ex.takeaway)}</span></div>` : ''}
+                  </article>`).join('')}
+              </div>
+            </section>` : ''}
+
+            ${(lesson.commonMistakes || []).length ? `
+            <section class="calc-panel calc-deep-mistakes">
+              <div class="eyebrow">COMMON MISTAKES &amp; EXACT FIXES</div>
+              <h2>Where marks quietly disappear</h2>
+              <div class="calc-pitfalls-grid">
+                ${(lesson.commonMistakes || []).map((m) => `
+                  <div class="calc-deep-mistake">
+                    <div class="calc-deep-mistake-head">${icon('x', 13, 2.4)}<strong>${renderInlineMathText(m.mistake || '')}</strong></div>
+                    <p><span class="mini-label">WHY IT HAPPENS</span>${renderInlineMathText(m.why || '')}</p>
+                    <p class="calc-deep-fix"><span class="mini-label">THE FIX</span>${renderInlineMathText(m.fix || '')}</p>
+                  </div>`).join('')}
+              </div>
+            </section>` : ''}
+
+            ${(lesson.recap || []).length ? `
+            <section class="calc-panel calc-deep-recap">
+              <div class="eyebrow">RECAP</div>
+              <h2>Take these five ideas with you</h2>
+              <ul class="calc-deep-recap-list">${(lesson.recap || []).map((r) => `<li>${renderInlineMathText(r)}</li>`).join('')}</ul>
+            </section>` : ''}
+
+            <section class="calc-panel calc-deep-practice-panel">
+              <div class="eyebrow">PRACTICE THIS LESSON</div>
+              <h2>Turn the reading into reflex</h2>
+              <p class="calc-deep-practice-note">${esc(practiceNote)}${practice.mastery ? ` <em>Target:</em> ${renderInlineMathText(practice.mastery)}` : ''}</p>
+              ${(practice.generators || []).length ? `<div class="calc-gen-list calc-deep-practice-gens">${practice.generators.map((g) => `<li>${esc(String(g).replace(/-/g, ' '))}</li>`).join('')}</div>` : ''}
+              ${(practice.interesting || []).length ? `<div class="calc-deep-interesting"><span class="mini-label">CURATED INTERESTING PROBLEMS</span>${practice.interesting.map((p) => `<span>${esc(String(p).replace(/-/g, ' '))}</span>`).join('')}</div>` : ''}
+              <div class="calc-deep-practice-actions">
+                ${unitId ? `<button type="button" class="btn btn-primary" data-deep-action="unit-practice" data-unit="${esc(unitId)}">${icon('bolt', 15)} Practice ${esc(UNIT_BY_ID[unitId]?.title || '')}</button>` : ''}
+                ${labId ? `<button type="button" class="btn btn-primary" data-deep-action="lab" data-lab="${esc(labId)}">${icon('orbit', 15)} Open the lab</button>` : ''}
+                <button type="button" class="btn btn-dark" data-deep-action="quiz" data-topic="${esc(quizTopic)}">${icon('shuffle', 15)} Generate an Auto Quiz</button>
+                ${unitId ? `<button type="button" class="btn btn-ghost" data-deep-action="unit" data-unit="${esc(unitId)}">${icon('layers', 15)} Unit lesson sheet</button>` : ''}
+              </div>
+            </section>
+
+            ${(lesson.furtherReading || []).length || (lesson.tools || []).length ? `
+            <section class="calc-panel calc-deep-more">
+              <div class="calc-deep-more-grid">
+                ${(lesson.furtherReading || []).length ? `<div><div class="eyebrow">FURTHER READING</div><ul class="calc-deep-reading">${lesson.furtherReading.map((r) => typeof r === 'string' ? `<li>${esc(r)}</li>` : `<li><strong>${esc(r.label || '')}</strong>${r.note ? `<span>${esc(r.note)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
+                ${(lesson.tools || []).length ? `<div><div class="eyebrow">TOOLS IN LATTICE</div><div class="calc-deep-tools">${lesson.tools.map((t) => `<a class="calc-deep-tool" href="${esc(t.href || '#/practice')}">${icon('arrowUpRight', 13)}<span><strong>${esc(t.label || '')}</strong>${t.note ? `<small>${esc(t.note)}</small>` : ''}</span></a>`).join('')}</div></div>` : ''}
+              </div>
+            </section>` : ''}
+
+            <nav class="calc-lesson-nav">
+              ${prevLesson ? `<button type="button" class="btn btn-ghost" data-deep-nav="${esc(prevLesson.id)}">${icon('arrowLeft', 15)} ${esc(prevLesson.title)}</button>` : '<span></span>'}
+              ${nextLesson ? `<button type="button" class="btn btn-ghost" data-deep-nav="${esc(nextLesson.id)}">${esc(nextLesson.title)} ${icon('arrowRight', 15)}</button>` : `<button type="button" class="btn btn-ghost" id="deep-finish-library">Back to lesson library ${icon('arrowRight', 15)}</button>`}
+            </nav>
+          </main>
+
+          <aside class="calc-lesson-side">
+            <div class="calc-side-card">
+              <div class="eyebrow">${esc(mod.title || 'MODULE')}</div>
+              <p class="calc-aside-note">${esc(mod.blurb || '')}</p>
+              <div class="calc-deep-module-list">
+                ${moduleLessons.map((l) => `<button type="button" class="calc-deep-module-item ${l.id === lesson.id ? 'is-current' : ''}" data-deep-nav="${esc(l.id)}"><span>${String(l.order || '').padStart(2, '0')}</span><strong>${esc(l.title)}</strong>${l.id === lesson.id ? icon('check', 12, 2.4) : ''}</button>`).join('')}
+              </div>
+            </div>
+            ${unitId ? `<div class="calc-side-card calc-side-cta"><strong>${esc(UNIT_BY_ID[unitId]?.title || '')}</strong><span>This deep dive belongs to the ${UNIT_BY_ID[unitId]?.n || ''}${['1','2','3'].includes(String(UNIT_BY_ID[unitId]?.n)) ? ['st','nd','rd'][UNIT_BY_ID[unitId].n - 1] : 'th'} unit. Jump straight to its practice set, unit test or tight lesson sheet.</span><button type="button" class="btn btn-primary" data-deep-action="unit-practice" data-unit="${esc(unitId)}">${icon('bolt', 15)} Unit practice</button><button type="button" class="btn btn-ghost btn-sm" data-deep-action="unit" data-unit="${esc(unitId)}">Unit lesson sheet</button></div>` : ''}
+            <div class="calc-side-card">
+              <div class="eyebrow">ALL ${DEEP_LESSONS.length} DEEP DIVES</div>
+              <p class="calc-aside-note">${group.id === 'calc' ? '12 full calculus lessons in 4 modules.' : '6 cross-topic lessons matched to interactive labs and animations.'} Built from the aux/newversion course pack.</p>
+              <button type="button" class="btn btn-ghost btn-sm" id="deep-all-library">Open lesson library ${icon('arrowRight', 13)}</button>
+            </div>
+          </aside>
+        </div>
+      </div>`;
+
+    root.querySelector('#calc-deep-lesson-back').addEventListener('click', () => ctx.navigate('calculus/lessons'));
+    root.querySelector('#deep-all-library')?.addEventListener('click', () => ctx.navigate('calculus/lessons'));
+    root.querySelector('#deep-finish-library')?.addEventListener('click', () => ctx.navigate('calculus/lessons'));
+    root.querySelector('#deep-final-btn')?.addEventListener('click', () => ctx.navigate('calculus/final'));
+    root.querySelectorAll('[data-deep-nav]').forEach((btn) => btn.addEventListener('click', () => ctx.navigate(`calculus/lessons/${btn.dataset.deepNav}`)));
+    root.querySelectorAll('[data-deep-action]').forEach((btn) => btn.addEventListener('click', () => {
+      const act = btn.dataset.deepAction;
+      if (act === 'unit-practice') ctx.navigate(`calculus/${btn.dataset.unit}/practice`);
+      else if (act === 'unit') ctx.navigate(`calculus/${btn.dataset.unit}`);
+      else if (act === 'lab') ctx.navigate(`labs/${btn.dataset.lab}`);
+      else if (act === 'quiz') ctx.navigate('practice', { mode: 'quiz', topic: btn.dataset.topic || 'mixed' });
+    }));
+
+    if (anim) {
+      const host = root.querySelector('#deep-anim-host');
+      if (host) {
+        try {
+          addDisposer(mountAnimation(anim.id, host, { compact: false }));
+        } catch (err) {
+          console.warn('Deep-dive animation failed', anim.id, err);
+          host.innerHTML = `<div class="calc-anim-fallback">Interactive explanation unavailable: ${esc(anim.id)}</div>`;
+        }
+      }
+    }
     window.scrollTo(0, 0);
   }
 

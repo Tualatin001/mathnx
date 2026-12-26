@@ -128,7 +128,7 @@ function shortcutsHTML() {
         ['Daily Mix', '10 fresh, non-trivial procedural tasks interleaved across all domains — no plain arithmetic drills', false],
         ['Auto Quiz', 'Pick a topic (or Mixed Everything), level and length; every seed generates a new paper with specific slip diagnoses', false],
         ['Calculus course', '7 units with animated explanations, formula sheets, adaptive practice, timed unit tests (70% pass) and a timed final', false],
-        ['<kbd>A</kbd> · <kbd>Enter</kbd>', 'Focus the answer field / check · Enter advances after a correct answer; hints keep the task open and a 2nd miss reveals the worked answer', false],
+        ['<kbd>A</kbd> · <kbd>Enter</kbd>', 'Focus the answer field / check · auto-check pauses after a miss — edit then press Enter; hints keep the task open and a 2nd miss reveals the worked answer', false],
       ],
     },
     {
@@ -136,7 +136,7 @@ function shortcutsHTML() {
       rows: [
         ['<kbd>A</kbd>, <kbd>B</kbd>, <kbd>C</kbd> …', 'Blitz: jump to the answer cell bound to that letter (every vector/matrix/scalar cell has a badge)', false],
         ['<kbd>Tab</kbd> / <kbd>↑</kbd> <kbd>↓</kbd>', 'Move between answer cells', false],
-        ['Auto-check', 'Blitz answers check automatically 0.3 s after every cell is a complete number — or press <kbd>Enter</kbd> immediately', false],
+        ['Auto-check', 'Blitz checks automatically 0.3 s after every cell is complete on a fresh task — or press <kbd>Enter</kbd>. After a miss, auto-check pauses: edit and press <kbd>Enter</kbd>.', false],
         ['<kbd>Enter</kbd>', 'Check now · advance after a correct answer. On a miss the task stays open with a hint; a second miss reveals the worked answer', false],
         ['<kbd>PageUp</kbd> / <kbd>PageDown</kbd>', 'Blitz playbook: flip through Example · Formulas · Algorithm · Refs', false],
         ['<kbd>Escape</kbd>', 'Leave a blitz run (with confirmation)', false],
@@ -331,7 +331,7 @@ function handleRoute() {
       document.title = `${sub ? 'Practice session' : 'Practice'} · Lattice`;
       currentCleanup = mountTrainer(viewRoot, ctx) || null;
     } else if (rootName === 'calculus') {
-      document.title = sub ? `${sub === 'final' ? 'Calculus Final' : 'Calculus Unit'} · Lattice` : 'Calculus Course · Lattice';
+      document.title = sub === 'lessons' ? (parts[2] ? 'Deep-dive lesson · Lattice' : 'Lesson Library · Lattice') : sub ? `${sub === 'final' ? 'Calculus Final' : 'Calculus Unit'} · Lattice` : 'Calculus Course · Lattice';
       currentCleanup = mountCalculus(viewRoot, ctx) || null;
     } else if (rootName === 'studio') {
       document.title = 'Graph Studio · Lattice';

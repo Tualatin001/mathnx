@@ -150,7 +150,7 @@ function renderLabsHub(root, ctx) {
           <ul class="lab-card-points">
             <li>${icon('sliders', 14, 2)}<span><b>Move the controls.</b> Sliders, drag handles and toggles update every readout and formula instantly.</span></li>
             <li>${icon('function', 14, 2)}<span><b>Read the formulas.</b> Each lab shows the identity or equation that explains what you are seeing.</span></li>
-            <li>${icon('bolt', 14, 2)}<span><b>Hit the drills.</b> Answers auto-check; a miss shows a hint and keeps the task open. Fields are bound to letters A, B, C…</span></li>
+            <li>${icon('bolt', 14, 2)}<span><b>Hit the drills.</b> Answers auto-check on the first try; a miss shows a hint and keeps the task open — edit and press Enter. Fields are bound to letters A, B, C…</span></li>
             <li>${icon('keyboard', 14, 2)}<span><b>Keyboard.</b> Press <kbd>1</kbd>–<kbd>7</kbd> to switch workspaces, <kbd>Esc</kbd> to return to the Labs hub, and letter keys to jump to answer fields.</span></li>
           </ul>
         </aside>

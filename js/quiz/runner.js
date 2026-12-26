@@ -2,10 +2,12 @@
  * Shared procedural quiz runner — used by the Auto Quiz generator, the Daily
  * Mix and the full Calculus course (practice, unit tests, final exam).
  *
- * Features: instant auto-check for numeric answers, letter-bound inputs and
- * choices, hints that keep the task open, mistake-specific diagnosis keyed to
- * the observed answer, second-miss worked answer, XP via the main store,
- * optional countdown timer, and a detailed review summary.
+ * Features: instant auto-check for numeric answers on the first attempt;
+ * after a miss, auto-check pauses and the edited answer waits for Enter (or the
+ * Check button). Letter-bound inputs and choices, hints that keep the task
+ * open, mistake-specific diagnosis keyed to the observed answer, second-miss
+ * worked answer, XP via the main store, optional countdown timer, and a
+ * detailed review summary.
  */
 import { icon } from '../icons.js';
 import { esc } from '../ui.js';
@@ -130,6 +132,7 @@ export class QuizRunner {
       if (id === 'back') this.goBack();
       else if (id === 'retry') this.options.onRetry?.();
       else if (id === 'next') this.next();
+      else if (id === 'check') this.submitNumeric();
       else if (this.summaryActions && this.summaryActions[id]) this.summaryActions[id].onClick?.();
       return;
     }
@@ -149,7 +152,8 @@ export class QuizRunner {
     const cleaned = inp.value.replace(/[^0-9.\-+/−–—]/g, '');
     if (inp.value !== cleaned) inp.value = cleaned;
     this.state.raw = cleaned;
-    inp.classList.remove('is-invalid');
+    if (this.state.phase === 'hint') this.state.editedSinceMiss = true;
+    inp.classList.remove('is-invalid', 'is-wrong');
     this.scheduleAuto();
   }
 
@@ -188,6 +192,7 @@ export class QuizRunner {
       phase: 'answering',
       diagnosis: null,
       mistakes: [],
+      editedSinceMiss: false,
       qStart: performance.now(),
       invalid: false,
     };
@@ -276,10 +281,11 @@ export class QuizRunner {
         <div class="quiz-answer-row">
           <span class="quiz-field-key" style="background:${accent}">A</span>
           <input class="quiz-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" id="quiz-input" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${st.phase === 'success' ? 'disabled' : ''} aria-label="Answer (shortcut A)" placeholder="integer, decimal or fraction">
+          ${st.phase === 'hint' && st.attempts > 0 ? `<button type="button" class="btn btn-primary btn-sm quiz-check-btn" data-quiz-action="check">${icon('check', 14, 2.4)} Check <kbd>Enter</kbd></button>` : ''}
         </div>
         <div class="quiz-autoline" id="quiz-autoline">
           <span class="auto-dot" style="background:${st.phase === 'checking' ? accent : ''}"></span>
-          <span>${st.phase === 'success' ? 'Answer locked in.' : st.phase === 'hint' ? 'Fix your answer — auto-checks again when complete · Enter checks now' : 'Type the value — auto-checks when complete · Enter checks now'}</span>
+          <span>${st.phase === 'success' ? 'Answer locked in.' : st.phase === 'hint' ? 'Edit your answer, then press Enter to check (auto-check pauses after a miss)' : 'Type the value — auto-checks when complete · Enter checks now'}</span>
         </div>`;
     }
 
@@ -384,14 +390,25 @@ export class QuizRunner {
     const st = this.state;
     if (!st) return;
     if (st.phase === 'checking') span.textContent = 'Checking…';
-    else if (st.phase === 'hint') span.textContent = 'Fix your answer — auto-checks again when complete · Enter checks now';
-    else if (st.phase === 'success') span.textContent = 'Answer locked in.';
+    else if (st.phase === 'hint') {
+      span.textContent = !st.editedSinceMiss
+        ? 'Edit your answer, then press Enter to check (auto-check pauses after a miss)'
+        : isCompleteNumber(st.raw)
+          ? 'Edited — press Enter (or Check) to verify'
+          : 'Edit your answer, then press Enter to check (auto-check pauses after a miss)';
+    } else if (st.phase === 'success') span.textContent = 'Answer locked in.';
     else span.textContent = 'Type the value — auto-checks when complete · Enter checks now';
   }
 
   scheduleAuto() {
     if (!this.state || this.state.phase === 'success') return;
     this.clearAuto();
+    // Auto-check is a first-attempt convenience only. After a miss, edits wait
+    // for the student's own Enter / Check action.
+    if (this.state.phase !== 'answering' || this.state.attempts > 0) {
+      this.updateAutoLine();
+      return;
+    }
     if (!isCompleteNumber(this.state.raw)) {
       this.updateAutoLine();
       return;
@@ -399,7 +416,7 @@ export class QuizRunner {
     this.updateAutoLine('Complete — checking in 0.3s · Enter checks now');
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
-      if (this.state && this.state.phase !== 'success' && this.state.phase !== 'checking' && isCompleteNumber(this.state.raw)) {
+      if (this.state && this.state.phase === 'answering' && this.state.attempts === 0 && isCompleteNumber(this.state.raw)) {
         this.submitNumeric();
       }
     }, AUTO_MS);
@@ -407,6 +424,12 @@ export class QuizRunner {
 
   submitNumeric() {
     if (!this.state || this.state.phase === 'success' || this.current.type === 'choice') return;
+    if (this.state.attempts > 0 && this.state.phase === 'hint' && !this.state.editedSinceMiss) {
+      const inp0 = this.container.querySelector('.quiz-input');
+      if (inp0) { inp0.focus({ preventScroll: true }); inp0.select?.(); }
+      this.updateAutoLine('Edit your answer, then press Enter to check.');
+      return;
+    }
     const raw = String(this.state.raw || '').trim();
     const parsed = parseNumericAnswer(raw);
     if (!isCompleteNumber(raw) || parsed == null) {
@@ -471,6 +494,7 @@ export class QuizRunner {
     });
     st.diagnosis = diagnosis;
     st.lastWrongInput = raw;
+    st.editedSinceMiss = false;
     if (st.attempts >= 2) st.showSolution = true;
     st.hintsShown = Math.max(st.hintsShown, st.attempts >= 2 ? (q.hints?.length || 0) : 1);
     st.phase = 'hint';

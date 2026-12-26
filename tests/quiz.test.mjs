@@ -18,6 +18,9 @@ import {
   courseCompletion, resetCourseProgress, recordFinalExam as recordFinal,
 } from '../js/quiz/course-store.js';
 import { renderMathText } from '../js/math/tex.js';
+import { CALCULUS_COURSE } from '../js/quiz/calc_course.js';
+import { EXTRA_LESSONS } from '../js/quiz/extra_lessons.js';
+import { ANIMATION_LIST } from '../js/animations/index.js';
 
 // Minimal localStorage for course-store tests.
 function installStorage() {
@@ -265,4 +268,26 @@ test('curated mistake diagnosis carries its targeted hint', () => {
   assert.match(d.reason, /units digit/i);
   assert.ok(d.hint && d.hint.length > 10);
   assert.equal(questionAnswerCorrect(q, { parsed: 49 }), true);
+});
+
+
+test('18 deep-dive lessons are complete and linked to valid animations', () => {
+  const lessons = [...CALCULUS_COURSE.lessons, ...EXTRA_LESSONS.lessons];
+  assert.equal(CALCULUS_COURSE.lessons.length, 12);
+  assert.equal(EXTRA_LESSONS.lessons.length, 6);
+  assert.equal(lessons.length, 18);
+  const animIds = new Set(ANIMATION_LIST.map((a) => a.id));
+  const ids = new Set();
+  for (const l of lessons) {
+    assert.ok(!ids.has(l.id), `duplicate lesson id ${l.id}`);
+    ids.add(l.id);
+    assert.ok(l.title && l.hook && l.subtitle, `${l.id} metadata missing`);
+    assert.ok(l.objectives?.length >= 3, `${l.id} objectives missing`);
+    assert.ok(l.sections?.length >= 3, `${l.id} sections missing`);
+    assert.ok(l.examples?.length >= 1, `${l.id} examples missing`);
+    assert.ok(l.commonMistakes?.length >= 1, `${l.id} common mistakes missing`);
+    assert.ok(l.recap?.length >= 2, `${l.id} recap missing`);
+    if (l.animation?.id) assert.ok(animIds.has(l.animation.id), `${l.id} animation ${l.animation.id} missing`);
+  }
+  assert.equal(new Set(lessons.map((l) => l.animation?.id).filter(Boolean)).size, 14);
 });

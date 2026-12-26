@@ -619,11 +619,11 @@ function cxQuotientComponent(rng, level) {
     subtopic: 'cx-quotient', title: 'Complex division', difficulty: level,
     prompt: `Let $z = ${cxStr(a, b)}$ and $w = ${cxStr(c, d)}$. What is the ${which === 'real' ? 'real' : 'imaginary'} part of $\\frac{z}{w}$?`,
     answer, answerDisplay: fracDisplay(f),
-    hints: ['Multiply numerator and denominator by the conjugate $\\bar w = c - di$ to make the denominator real.', `The denominator becomes $|w|^2 = ${c}^2 + ${d}^2 = ${den}$; expand $(${a} + ${b}i)(${c} - ${d}i)$.`],
+    hints: ['Multiply numerator and denominator by the conjugate $w^* = c - di$ to make the denominator real.', `The denominator becomes $|w|^2 = ${c}^2 + ${d}^2 = ${den}$; expand $(${a} + ${b}i)(${c} - ${d}i)$.`],
     solution: `$\\frac{z}{w} = \\frac{(${a} + ${b}i)(${c} - ${d}i)}{${c}^2 + ${d}^2} = \\frac{${realNum} + ${imagNum}i}{${den}} = ${fracTex(frac(realNum, den))} + ${fracTex(frac(imagNum, den))}i$. The ${which === 'real' ? 'real' : 'imaginary'} part is $${fracDisplay(f)}$.`,
     explain: `Multiply by the conjugate: z/w = (${realNum} + ${imagNum}i)/${den}.`,
     mistakes: cleanMistakes([
-      { value: fracNum(frac(wrongNum, den)), tag: 'wrong sign in the conjugate product', reason: `Use $\\bar w = ${c} - ${d}i$ in the numerator: the ${which === 'real' ? 'real part is ac + bd' : 'imaginary part is bc − ad'}.` },
+      { value: fracNum(frac(wrongNum, den)), tag: 'wrong sign in the conjugate product', reason: `Use $w^* = ${c} - ${d}i$ in the numerator: the ${which === 'real' ? 'real part is ac + bd' : 'imaginary part is bc − ad'}.` },
       { value: fracNum(wrongDenF), tag: 'used c² − d² as the denominator', reason: `$|w|^2 = c^2 + d^2 = ${den}$, not $c^2-d^2$.` },
       { value: fracNum(frac(which === 'real' ? imagNum : realNum, den)), tag: `gave the ${which === 'real' ? 'imaginary' : 'real'} part`, reason: `Check which component the question asks for: z/w = ${fracTex(frac(realNum, den))} ${imagNum < 0 ? '-' : '+'} ${Math.abs(imagNum)}/${den} i.` },
     ], answer),
@@ -933,7 +933,7 @@ function quatRotationChoice(rng, level) {
     prompt: `The quaternion $q = \\cos ${deg / 2}° + \\mathbf{${axis}}\\sin ${deg / 2}°$ rotates 3D vectors by ${deg}° about the $\\mathbf{${axis}}$-axis (right-hand rule). Where does the basis vector $\\mathbf{${vecName}}$ go?`,
     options,
     hints: ['A rotation about an axis leaves that axis fixed and rotates the plane perpendicular to it by the right-hand rule.', `For ${deg}° about ${axis}: use the coordinate rotation matrix or curl the fingers of your right hand around ${axis}.`],
-    solution: `Using the right-hand rotation matrix for ${deg}° about the ${axis}-axis, $\\mathbf{${vecName}} \\mapsto \\mathbf{${correct}}$.`,
+    solution: `Using the right-hand rotation matrix for ${deg}° about the ${axis}-axis, $\\mathbf{${vecName}} \\to \\mathbf{${correct}}$.`,
     explain: `${deg}° about ${axis} sends ${vecName} to ${correct}.`,
     concept: { label: 'Quaternion rotation', formula: 'q v q* rotates v by θ about axis u' },
   });

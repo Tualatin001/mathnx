@@ -2,7 +2,8 @@
  * Marathon Arena — streamlined five-minute algorithm blitzes.
  *
  * Flow: every answer field is bound to a letter (A, B, C, …), answers
- * auto-check as soon as every field holds a complete number, a miss shows a
+ * auto-check on a fresh task as soon as every field holds a complete number, a
+ * miss pauses auto-check so the student edits and presses Enter; a miss shows a
  * vivid hint without skipping the task, and the second miss reveals the worked
  * solution while the task stays open. The side panel is an interactive
  * playbook (Example · Formulas · Algorithm · Refs) paged with PageUp/PageDown.
@@ -148,7 +149,7 @@ const PLAYBOOK = {
         <li><b>Name the operation</b> before touching the keys: remainder, gcd, percent, dot, determinant, system, product?</li>
         <li><b>Estimate</b> the size/sign in one second.</li>
         <li><b>Execute the shortest route</b> (split tens/ones, Euclid, sparse expansion).</li>
-        <li><b>Auto-check fires</b> when complete — fix with the hint if needed and keep the rhythm.</li>
+        <li><b>Auto-check fires</b> when complete on the first try — after a miss, edit and press Enter.</li>
       </ol>
     ` },
     { label: 'Refs', html: `
@@ -534,7 +535,7 @@ export function mountMarathons(root, ctx) {
           <div class="arena-hero-copy">
             <div class="eyebrow light"><span class="eyebrow-dot"></span>MARATHON ARENA</div>
             <h1>Five minutes.<br><em>Full focus.</em></h1>
-            <p>Streamlined algorithm blitzes for speed and operative thinking. Fields auto-check the moment they are complete; a miss gives a vivid hint and keeps the task open until you solve it. Two correct first-try answers climb a tier, every solved task lights the momentum rail, and the Rust engine grades instantly.</p>
+            <p>Streamlined algorithm blitzes for speed and operative thinking. Fields auto-check the moment they are complete on the first try; a miss gives a vivid hint and keeps the task open until you edit and press Enter to solve it. Two correct first-try answers climb a tier, every solved task lights the momentum rail, and the Rust engine grades instantly.</p>
             <div class="arena-hero-actions">
               <button class="btn btn-primary btn-lg" data-start="gauss">${icon('play', 15)} Start ${activeDuration.label} Gauss Blitz</button>
               <button class="btn btn-ghost-light btn-lg" id="arena-exams-btn">${icon('trophy', 16)} Exam Hall ${icon('arrowRight', 14)}</button>
@@ -600,7 +601,7 @@ export function mountMarathons(root, ctx) {
             <h3>Type. Auto-check. Fix. Flow.</h3>
             <div class="how-steps">
               <div><span class="how-num">1</span><div><strong>Fields are bound to letters</strong><p>Every answer cell wears a letter badge (A, B, C, …). Press the letter to jump to and select that cell, or just Tab between cells. Type the value — the answer auto-checks 0.3 s after every cell is complete, or press Enter immediately.</p></div></div>
-              <div><span class="how-num">2</span><div><strong>A miss is a hint, not a skip</strong><p>The task stays open. You get a vivid method hint right on the card; fix your answer and auto-check fires again. A second miss unlocks the full worked answer while the task still waits for you. First-try solves earn full XP and build combo; retry solves earn +5 XP.</p></div></div>
+              <div><span class="how-num">2</span><div><strong>A miss is a hint, not a skip</strong><p>The task stays open. You get a vivid method hint right on the card; auto-check pauses after a miss, so edit your answer and press Enter. A second miss unlocks the full worked answer while the task still waits for you. First-try solves earn full XP and build combo; retry solves earn +5 XP.</p></div></div>
               <div><span class="how-num">3</span><div><strong>Playbook at your side</strong><p>The side panel pages through a worked Example, Formulas, an Algorithm and References for the current mode. Click the tabs or press <kbd>PageDown</kbd> / <kbd>PageUp</kbd>. Two correct first-try solves climb a tier; solved tasks light the momentum rail.</p></div></div>
             </div>
           </section>
@@ -968,6 +969,7 @@ export function mountMarathons(root, ctx) {
     run.taskShownAt = performance.now();
     run.phase = 'answering';
     run.editablePhase = 'answering';
+    run.editedSinceMiss = false;
     run.nextTask = null;
     run.nextTaskPreview = null;
     const card = root.querySelector('#blitz-card');
@@ -1009,7 +1011,13 @@ export function mountMarathons(root, ctx) {
         const cleaned = inp.value.replace(/[^0-9.\-+/]/g, '').replace(/−/g, '-');
         if (inp.value !== cleaned) inp.value = cleaned;
         inp.classList.remove('is-wrong', 'is-invalid');
-        if (run && (run.phase === 'answering' || run.phase === 'hint')) scheduleAutoCheck();
+        if (run && run.phase === 'hint') {
+          run.editedSinceMiss = true;
+          clearAutoCheck();
+          setAutoLine('hintstate', allFieldsComplete()
+            ? 'Edited — press Enter to check (auto-check paused after a miss)'
+            : 'Edit your answer, then press Enter to check (auto-check paused after a miss)');
+        } else if (run && run.phase === 'answering') scheduleAutoCheck();
       });
       inp.addEventListener('keydown', (e) => {
         // keep native Tab/Shift+Tab and let Enter bubble to the form
@@ -1046,13 +1054,18 @@ export function mountMarathons(root, ctx) {
 
   function scheduleAutoCheck() {
     if (!run || run.ended) return;
-    if (!['answering', 'hint'].includes(run.phase)) return;
+    // Auto-check runs on a fresh task only; after a miss wait for edit + Enter.
+    if (run.phase !== 'answering') {
+      clearAutoCheck();
+      if (run.phase === 'hint') setAutoLine('hintstate', 'Edit your answer, then press Enter to check (auto-check paused after a miss)');
+      return;
+    }
     clearAutoCheck();
     if (allFieldsComplete()) {
       setAutoLine('arming', `Complete — checking in ${(AUTO_CHECK_MS / 1000).toFixed(1)}s · press Enter now`);
       run.autoTimer = setTimeout(() => {
         run.autoTimer = null;
-        if (run && !run.ended && ['answering', 'hint'].includes(run.phase) && allFieldsComplete()) submitAnswer(true);
+        if (run && !run.ended && run.phase === 'answering' && allFieldsComplete()) submitAnswer(true);
       }, AUTO_CHECK_MS);
     } else {
       const inputs = getInputs();
@@ -1070,6 +1083,11 @@ export function mountMarathons(root, ctx) {
     clearAutoCheck();
     const inputs = getInputs();
     if (!inputs.length) return;
+    if (run.phase === 'hint' && !run.editedSinceMiss) {
+      setAutoLine('hintstate', 'Edit your answer, then press Enter to check (auto-check paused after a miss)');
+      focusField(0);
+      return;
+    }
     const values = inputs.map((i) => i.value.trim());
     const invalidIdx = values.findIndex((v) => !isCompleteNumber(v));
     if (invalidIdx >= 0) {
@@ -1154,6 +1172,7 @@ export function mountMarathons(root, ctx) {
       renderTempo();
       run.phase = 'hint';
       run.editablePhase = 'hint';
+      run.editedSinceMiss = false;
       run.taskShownAt = performance.now(); // time the retry attempt from here
       if (card) { card.dataset.phase = 'hint'; card.classList.remove('is-correct'); card.classList.add('is-hint'); }
       inputs.forEach((inp) => { inp.disabled = false; inp.classList.add('is-wrong'); });
@@ -1167,9 +1186,9 @@ export function mountMarathons(root, ctx) {
         meta: `<span class="fb-combo-lost">Combo reset</span>`,
         body: res.show_solution ? '' : esc(res.hint),
         solution: solutionBlock || (res.show_solution ? '' : ''),
-        nextHint: 'task stays open · fix &amp; auto-check',
+        nextHint: 'task stays open · edit then Enter to check',
       });
-      setAutoLine('hintstate', 'Edit your answer — auto-checks again when every cell is complete · Enter checks now');
+      setAutoLine('hintstate', 'Edit your answer, then press Enter to check (auto-check paused after a miss)');
       focusField(0);
       return;
     }

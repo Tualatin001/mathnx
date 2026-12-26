@@ -24,7 +24,7 @@ Run the tests any time:
 
 ```bash
 cargo test --offline --manifest-path server/Cargo.toml   # Rust API + blitz + exams (13 tests)
-node --test tests/quiz.test.mjs                          # procedural quiz engine + course store + TeX/curated checks (11 tests)
+node --test tests/quiz.test.mjs                          # procedural quiz engine + course store + TeX/curated/lesson checks (12 tests)
 (cd tools/lattice-tui && cargo test --offline)            # debug TUI/CLI (25 unit + 8 CLI)
 ```
 
@@ -46,12 +46,13 @@ node --test tests/quiz.test.mjs                          # procedural quiz engin
 - Pick **Mixed Everything** or one topic — Calculus, Interesting Problems (32 curated gems), Number Theory, Trigonometry, Complex Numbers, Quaternions, Geometry, Graphs & Euler, Patterns & Tricks — plus level 1–3 and 5/10/15 tasks.
 - **Most tasks are procedural**: 94 seeded, deterministic generator families across 8 domains (46 of them calculus) build new numbers, equations, objects and contexts every run; the 32 curated gems are a fixed minority (capped at 25% of any non-curated quiz).
 - Every task carries **question-specific hints** and a worked solution. Common wrong numeric values and every wrong choice map to a **specific named slip diagnosis** (with a targeted next step when available), shown without skipping the task. A second miss unlocks the worked answer; you still complete the task to advance.
-- Numeric answers auto-check from integers, decimals, fractions or unicode minus; choices are bound to `A`–`D` / `1`–`4`; typed answers use field badge `A`. Seed field makes quizzes reproducible; “Generate fresh quiz” samples a new seed.
+- Numeric answers auto-check from integers, decimals, fractions or unicode minus on a first attempt; **after a miss auto-check pauses** — edit the answer and press `Enter` (or the Check button), so partial edits never submit themselves. Choices are bound to `A`–`D` / `1`–`4`; typed answers use field badge `A`. Seed field makes quizzes reproducible; “Generate fresh quiz” samples a new seed.
 - Full summary: first-try accuracy, XP, time, per-topic breakdown, mistake review with every slip diagnosis and worked solution, plus fresh-quiz/back actions.
 
 ### 1c. Calculus — one complete practice course (`#/calculus`)
 - **7 units**: Limits & Continuity → Derivatives & Rules → Applications of Derivatives → Integrals → Techniques & Applications → Sequences & Series → Differential Equations & Parametric/Polar, with deep-dive lesson content merged from the aux 12-lesson course pack (hooks, 5 big ideas, 4–9 formulas, worked examples, pitfalls).
 - Every unit lesson has an interactive **animated explanation** (10 unique Calculus animations embedded across lessons, from the aux visual pack), formula sheet, worked example, pitfalls and procedural family list.
+- **Deep-dive lesson library** (`#/calculus/lessons`, linked from the course hub, every unit sheet and the lab mini-lessons): all **18 full lessons** from the aux/newversion course pack — 12 calculus deep dives across 4 modules plus 6 beyond-calculus lessons (modular arithmetic, Euler's formula, eigenvectors, quaternions, Pythagoras/geometry, planar graphs). Each lesson has objectives, 4–9 teaching sections, worked examples, common mistakes + exact fixes, recap, further reading, tool links, a linked animation where available, and practice CTAs; units link directly to their matching deep dives.
 - **Practice** draws 10 fresh tasks from that unit's 46 procedural families (adaptive level; tracks weak subtopics). **Unit test** is a timed 20-minute, 12-question fresh-seed paper (70% first-try to pass). **Final** is a timed 40-minute, 16-question mixed paper across all seven units (70% to pass).
 - Per-unit mastery, test bests/passes, weak subtopics, final bests and completion are persisted separately in `lattice.course.v1`; every solved task also feeds main XP/daily/streak via `store.js`, and the hub awards a complete-course badge when all unit tests and the final are passed.
 
@@ -91,7 +92,7 @@ Nine modes, generated, adapted, timed and graded by the Rust engine:
 
 **Run mechanics**
 - Default round is **5:00**; choose **3:00 Sprint**, **5:00 Blitz** or **10:00 Long haul** on the hub. Custom durations 10–1800 s are accepted by the API and by `#/marathons?mode=gauss&duration=300`.
-- **Auto-check**: every answer field is bound to a letter badge (`A`, `B`, `C`, …). Press the letter to jump to that cell, `Tab`/`↑`/`↓` move between cells, `Enter` checks immediately — or the answer checks automatically 0.3 s after every cell holds a complete number/fraction/dot-minus value.
+- **Auto-check**: every answer field is bound to a letter badge (`A`, `B`, `C`, …). Press the letter to jump to that cell, `Tab`/`↑`/`↓` move between cells, `Enter` checks immediately — or on a fresh task the answer checks automatically 0.3 s after every cell holds a complete number/fraction/dot-minus value. **After a miss, auto-check pauses**: edit the answer and press `Enter` to check.
 - **A miss is a hint, not a skip**: a wrong answer resets the combo, drops one tier (first miss), shows a vivid method hint and keeps the task open. A second miss reveals the worked answer and explanation while the task still waits for you. Retry solves earn +5 XP; first-try solves earn `10 + speed bonus (≤ +5) + combo bonus (0–3)`.
 - **Adaptive tiers**: two first-try correct answers in a row promote you a tier; a miss drops one tier and resets the streak.
 - **Playbook side panel**: every mode has four pages — **Example · Formulas · Algorithm · Refs** — flipped with `PageUp`/`PageDown` (or `[` / `]`, clickable tabs) and remembered per mode.
@@ -135,7 +136,7 @@ Six hands-on labs (`#/labs`, or `#/labs/{trig|complex|quaternion|geometry|graphs
 - **Number Theory Lab** — interactive modular-multiplication clock (change modulus/multiplier; follow the orbit of 1, cycle length, φ(m), gcd diagnostics) with presets, formula sheet, four beautiful facts, and **21 drills** merged from the aux pack across **Modular arithmetic**, **Divisors & primes**, and **Congruences & applications**.
 - Four labs embed **aux animated explanations** in collapsible folds: Complex (`phasor-euler`), Geometry (`pythagoras-pieces`), Graphs (`euler-characteristic`) and Number Theory (`modular-clock`).
 
-Every drill uses the shared instant runner: answers auto-check, a first miss shows a task-specific hint and keeps the task open, a second miss reveals the worked answer; first-try solves earn +10 XP and retry solves +5 XP. Lab drill XP feeds the main profile. Total lab content: **139 drills** across six labs.
+Every drill uses the shared runner: answers auto-check on the first attempt, a first miss shows a task-specific hint and keeps the task open (edit then press `Enter` to re-check; auto-check pauses after a miss), a second miss reveals the worked answer; first-try solves earn +10 XP and retry solves +5 XP. Lab drill XP feeds the main profile. Total lab content: **139 drills** across six labs.
 
 ## Keyboard shortcuts
 
@@ -248,11 +249,13 @@ js/quiz/core.js                seeded RNG, fraction/format helpers, grading, mis
 js/quiz/calculus.js            7-unit course metadata + 46 procedural calculus generator families
 js/quiz/banks.js               number theory, trig, complex, quaternion, geometry, graphs, patterns + registry + Daily Mix
 js/quiz/curated.js             32 curated “interesting problems” from aux/newversion
-js/quiz/calc_lessons.js        deep-dive calculus lesson enrichments from aux/newversion
+js/quiz/calc_lessons.js        deep-dive calculus lesson enrichments merged into CALC_UNITS
+js/quiz/calc_course.js         12 full calculus deep-dive lessons (aux/newversion course pack)
+js/quiz/extra_lessons.js       6 full beyond-calculus lessons (aux/newversion course pack)
 js/quiz/course-store.js        calculus course progress (lattice.course.v1)
 js/quiz/runner.js              shared quiz runner (auto-check, hints, slip diagnosis, worked reveal, timed summary)
 js/animations/                 14 interactive animated explanations (copied from aux/newversion)
-js/views/{trainer,quiz,calculus,studio,transform,library,marathons,exams,labs}.js
+js/views/{trainer,quiz,calculus,studio,transform,library,marathons,exams,labs}.js  (calculus.js also renders the 18-lesson deep-dive library)
 js/trainer/                    six visual trainers + session helpers (legacy daily.js kept unused)
 js/labs/{drill,shared,lessons,trig,complex,quaternion,geometry,graphs,numbertheory}.js  lab workbenches, mini-lessons + drill banks
 css/animations.css             scoped animated-explanation styles (linked after styles.css)
@@ -276,8 +279,10 @@ aux/                           optional research, extra JSON banks, aux/newversi
 ## Verification notes
 
 - `cargo test --offline --manifest-path server/Cargo.toml`: **13 tests** covering exact determinants (2×2–4×4, row swaps), exact unique-solution Gauss-Jordan, products, numeric/fraction parsing, generated task consistency across all 9 modes and tiers, quaternion basis identities, grading, hint/retry/second-miss session flow, adaptive combo/tier behaviour, exam bank validation (7 papers / 56 questions), exam checking/reports and fraction answers.
-- `node --test tests/quiz.test.mjs`: **11 tests** fuzzing every procedural and curated family across levels/seeds (valid schema, no duplicate/answer-equal mistakes, hints/solutions/reasons), seed determinism/variation, mixed-quiz procedural majority + curated cap, Daily Mix (10 tasks, all 8 domains, 2 curated gems, no plain arithmetic), mistake-specific diagnosis (including targeted hints), TeX renderer additions and course-store mastery/test/final persistence.
+- `node --test tests/quiz.test.mjs`: **12 tests** fuzzing every procedural and curated family across levels/seeds (valid schema, no duplicate/answer-equal mistakes, hints/solutions/reasons), seed determinism/variation, mixed-quiz procedural majority + curated cap, Daily Mix (10 tasks, all 8 domains, 2 curated gems, no plain arithmetic), mistake-specific diagnosis (including targeted hints), TeX renderer additions, 18-lesson deep-dive integrity/animation links and course-store mastery/test/final persistence.
 - `aux/newversion` pack selftests: `node aux/newversion/generators/selftest.mjs` (1,000 generated tasks + 32 curated + 18 lessons + 14 animations OK) and `node aux/newversion/integrations/selftest_integrations.mjs` (96 mistake diagnoses OK).
+- Auto-check pause verified in Chromium across all three engines: **Auto Quiz** (first-try auto-check works; after a miss, pressing Enter without an edit does not resubmit, editing to a complete correct answer waits indefinitely for Enter/Check, then Enter solves with retry XP), **Lab drills** (edited answer waits 750 ms+ with no auto-check; Enter solves), and **Blitz** (post-miss form submit without edit is blocked; edited complete cells do not auto-submit after 750 ms; text says auto-check is paused).
+- Deep-dive library verified in Chromium: hub strip + 18 lesson cards in 2 groups/10 modules; calculus deep dive mounts its animation and renders 6 sections/3 worked examples/3 mistakes; extra lesson renders with tools/practice CTAs; unit sheets link to their matching deep dives; lab mini-lessons link to the full deep dives for all 5 mapped labs.
 - Chromium verification: home (8 nav links, 9 blitz cards, 6 lab cards, 7 exam cards, 6 trainers, new procedural strip; no topbar overflow at 1000 px), Auto Quiz builder (10 topics incl. curated; seeded generation; wrong answer → slip diagnosis + hint kept open → second miss worked answer → retype solve → summary → fresh-seed retry with no duplicate listeners), Daily Mix, all seven Calculus unit lessons with animations (1–2 canvases each, merged deep-dive formulas/ideas), calculus practice (10 tasks), unit test (12 tasks, 20:00 timer, failed-attempt summary + weak-family report persisted), final (16 tasks, 40:00 timer, unit-title topic breakdown, review, persisted final store), all six labs including Number Theory Lab (clock orbit, tab switch, drill solve, aux animation) and animation folds in Complex/Geometry/Graphs, plus Graph Studio, Transform, Library, Marathons, Exam Hall (7 cards) and preserved trainers — zero console errors.
 - Debug TUI/CLI (`tools/lattice-tui/`): **25 unit + 8 end-to-end CLI tests** pass; `selftest` green over 9 blitz modes × 3 tiers, 5 exam papers / 40 questions, 5 labs / 118 drills and 36 playbook pages (merged aux banks remain available through `--data aux/extensions/out` → 7 papers / 56 questions, 6 labs / 139 drills).
 

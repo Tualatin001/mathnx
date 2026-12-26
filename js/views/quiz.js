@@ -170,7 +170,7 @@ export function mountAutoQuiz(root, ctx) {
         <section class="quiz-builder-info">
           <div class="qbi-card"><span>${icon('shuffle', 18)}</span><h3>Procedural by default</h3><p>Number theory, trig, complex, quaternions, geometry, graphs, patterns and all 46 calculus families regenerate from a seed — ${PROCEDURAL_GENERATOR_COUNT} procedural families versus ${CURATED_GENERATOR_COUNT} hand-picked gems.</p></div>
           <div class="qbi-card"><span>${icon('target', 18)}</span><h3>Specific slip feedback</h3><p>Wrong values that match a classic error (e.g. forgetting i² = −1, the ½ in a triangle area, or the outer face in Euler) get a targeted diagnosis.</p></div>
-          <div class="qbi-card"><span>${icon('layers', 18)}</span><h3>Hints keep the task open</h3><p>A miss shows a nudge and keeps the question live. A second miss unlocks the worked answer — then you retype it to finish, so the fix is active.</p></div>
+          <div class="qbi-card"><span>${icon('layers', 18)}</span><h3>Hints keep the task open</h3><p>A miss shows a nudge and keeps the question live — auto-check pauses so you edit and press Enter. A second miss unlocks the worked answer; retype it to finish.</p></div>
         </section>
       </div>`;
 

@@ -82,6 +82,7 @@ export class DrillRunner {
       failedOptions: new Set(),
       raw: Array.from({ length: fieldCount }, () => ''),
       showSolution: false,
+      editedSinceMiss: false,
       hint: '',
       feedback: null,
     };
@@ -184,6 +185,7 @@ export class DrillRunner {
           const cleaned = inp.value.replace(/[^0-9.\-+/]/g, '').replace(/−/g, '-');
           if (inp.value !== cleaned) inp.value = cleaned;
           this.state.raw[idx] = cleaned;
+          if (this.state.phase === 'hint') this.state.editedSinceMiss = true;
           inp.classList.remove('is-wrong', 'is-invalid');
           this.scheduleAuto();
         });
@@ -209,7 +211,10 @@ export class DrillRunner {
     const st = this.state;
     if (st.phase === 'checking') { span.textContent = 'Checking…'; return; }
     if (textOverride) { span.textContent = textOverride; return; }
-    if (st.phase === 'hint') { span.textContent = 'Fix your answer — auto-checks again when complete · Enter checks now'; return; }
+    if (st.phase === 'hint') {
+      span.textContent = st.editedSinceMiss ? 'Edited — press Enter to check (auto-check paused after a miss)' : 'Edit your answer, then press Enter to check (auto-check paused after a miss)';
+      return;
+    }
     const fields = (this.task.fields || [{ label: 'answer' }]);
     const filled = st.raw.filter((v) => String(v).trim() !== '').length;
     if (st.raw.length === 1) span.textContent = 'Type the value — auto-checks when complete (or press Enter)';
@@ -222,19 +227,28 @@ export class DrillRunner {
   }
 
   scheduleAuto() {
-    if (!this.state || !['answering', 'hint'].includes(this.state.phase)) return;
+    if (!this.state || this.state.phase !== 'answering' || this.state.attempts > 0) {
+      this.clearAuto();
+      this.updateAutoLine();
+      return;
+    }
     this.clearAuto();
     if (!this.allComplete()) { this.updateAutoLine(); return; }
     this.updateAutoLine('Complete — checking in 0.3s · Enter checks now');
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
-      if (this.state && ['answering', 'hint'].includes(this.state.phase) && this.allComplete()) this.submitNumeric();
+      if (this.state && this.state.phase === 'answering' && this.state.attempts === 0 && this.allComplete()) this.submitNumeric();
     }, AUTO_MS);
   }
 
   submitNumeric() {
     if (!this.state || !['answering', 'hint'].includes(this.state.phase)) return;
     this.clearAuto();
+    if (this.state.phase === 'hint' && this.state.attempts > 0 && !this.state.editedSinceMiss) {
+      this.updateAutoLine('Edit your answer, then press Enter to check.');
+      this.focusField(0);
+      return;
+    }
     const values = this.state.raw.map((v) => String(v).trim());
     const bad = values.findIndex((v) => !isComplete(v));
     if (bad >= 0) {
@@ -262,6 +276,7 @@ export class DrillRunner {
     this.clearAuto();
     this.state.failedOptions.add(idx);
     this.state.attempts += 1;
+    this.state.editedSinceMiss = false;
     recordAnswer({ mode: this.mode, correct: false, xp: 0 });
     this.streak = 0;
     if (this.state.attempts >= 2) this.state.showSolution = true;
@@ -292,6 +307,7 @@ export class DrillRunner {
   finishWrong(answerText) {
     const st = this.state;
     st.attempts += 1;
+    st.editedSinceMiss = false;
     recordAnswer({ mode: this.mode, correct: false, xp: 0 });
     this.streak = 0;
     if (st.attempts >= 2) st.showSolution = true;

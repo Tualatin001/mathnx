@@ -220,9 +220,18 @@ export const LAB_ANIMATIONS = {
 export default LAB_LESSONS;
 
 
+const FULL_LESSON_BY_LAB = {
+  complex: 'complex-euler',
+  quaternion: 'quaternion-rotation',
+  geometry: 'geometry-pythagoras',
+  graphs: 'graphs-euler',
+  numbertheory: 'nt-modular',
+};
+
 export function labLessonFoldHTML(labId) {
   const lesson = LAB_LESSONS[labId];
   if (!lesson) return '';
+  const fullId = FULL_LESSON_BY_LAB[labId];
   return `
     <details class="lab-lesson-fold" data-lab-lesson="${escAttr(labId)}">
       <summary>${icon('library', 14)} <span class="llf-label">Mini-lesson</span> <strong>${escAttr(lesson.title)}</strong><span class="llf-hint">open for intuition, formulas, a worked example &amp; pitfalls</span></summary>
@@ -248,6 +257,7 @@ export function labLessonFoldHTML(labId) {
             <ul class="llb-pitfalls">${lesson.pitfalls.map((x) => `<li>${renderInlineMathText(x)}</li>`).join('')}</ul>
           </div>
         </div>
+        ${fullId ? `<div class="llb-full-link"><a class="btn btn-dark btn-sm" href="#/calculus/lessons/${escAttr(fullId)}">${icon('library', 14)} Read the full deep-dive lesson (objectives, worked examples, recap) ${icon('arrowRight', 13)}</a></div>` : `<div class="llb-full-link"><span class="llb-full-note">${icon('check', 13, 2.4)} Lab lesson card · use the workbench and drills below to practise.</span></div>`}
       </div>
     </details>`;
 }
