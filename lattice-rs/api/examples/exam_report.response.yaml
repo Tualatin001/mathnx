@@ -1,0 +1,22 @@
+exam_id: linear-algebra-midterm
+title: Linear Algebra Midterm
+subtitle: 'Systems · determinants · vectors · eigenvalues'
+total: 8
+correct_count: 1
+answered_count: 1
+skipped_count: 7
+score_pct: 12.5
+elapsed_secs: 2
+duration_secs: 1800
+rank: Building
+rank_tier: bronze
+by_topic:
+  - { topic: Linear systems, correct: 1, total: 1, pct: 100.0 }
+suggestions:
+  - title: Strengthen Linear systems
+    body: Review the worked solutions and drill similar tasks.
+    action_kind: marathon
+    action_target: gauss
+    action_label: Start Gauss Blitz
+questions:
+  - { id: q1, topic: Linear systems, skill: 2×2 elimination, correct: true, answered: true, expected_display: '3' }

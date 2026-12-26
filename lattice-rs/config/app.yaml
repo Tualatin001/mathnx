@@ -1,0 +1,90 @@
+# Lattice (Rust + Dioxus) — application config.
+app:
+  name: Lattice
+  tagline: "See the math. Then solve it."
+  edition: "Rust + Dioxus"
+  version: "0.4.0"
+  subtitle: "Pure Rust visual math studio, trainer, calculus course, labs & exams"
+save:
+  key: lattice.rs.save.v1
+  format: yaml
+  autosave_ms: 300
+  server_sync: true
+daily:
+  goal_xp: 60
+server:
+  host: 127.0.0.1
+  port: 4180
+  static_dir: dist
+  saves_dir: saves
+  api_media_type: application/yaml
+theme:
+  default: paper
+  paper:
+    bg: "#F7F4EC"
+    ink: "#24312C"
+    ink2: "#53635C"
+    muted: "#89958F"
+    line: "#E4DED1"
+    line_strong: "#CFC7B6"
+    panel: "#FCFAF5"
+    panel2: "#F1EEE5"
+    accent: "#2F5D50"
+    accent_soft: "#E6EEE9"
+    coral: "#B4533A"
+    emerald: "#2E7A5E"
+    amber: "#9A6B17"
+    violet: "#7A54E8"
+  midnight:
+    bg: "#111A18"
+    ink: "#EEF3EF"
+    ink2: "#B7C6BE"
+    muted: "#7F948B"
+    line: "#24332D"
+    line_strong: "#34473F"
+    panel: "#16211E"
+    panel2: "#1C2A25"
+    accent: "#8FD3BD"
+    accent_soft: "#1C3A31"
+    coral: "#F08A72"
+    emerald: "#6CD3A8"
+    amber: "#EFC06B"
+    violet: "#B7A0FF"
+routes:
+  - id: practice
+    label: Practice
+    icon: "✦"
+    hash: "#/practice"
+  - id: calculus
+    label: Calculus
+    icon: "∫"
+    hash: "#/calculus"
+  - id: studio
+    label: Studio
+    icon: "∿"
+    hash: "#/studio"
+  - id: transform
+    label: Transform
+    icon: "▱"
+    hash: "#/transform"
+  - id: library
+    label: Library
+    icon: "▤"
+    hash: "#/library"
+  - id: marathons
+    label: Marathons
+    icon: "⚡"
+    hash: "#/marathons"
+  - id: labs
+    label: Labs
+    icon: "◎"
+    hash: "#/labs"
+  - id: exams
+    label: Exams
+    icon: "★"
+    hash: "#/exams"
+features:
+  focus_mode: true
+  yaml_api: true
+  offline_local_generation: true
+  server_save_sync: true

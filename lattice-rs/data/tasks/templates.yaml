@@ -1,0 +1,1173 @@
+# Procedural task templates — YAML task sets with variables, expressions, hints,
+# mistake-specific diagnosis and worked solutions. Evaluated by lattice-core.
+version: 1
+templates:
+  # ── Limits ────────────────────────────────────────────────────────────────
+  - id: calc-lim-factor
+    topic: calculus
+    unit: limits
+    category: limits
+    title: Cancel an indeterminate factor
+    variables:
+      - { name: r, kind: int, min: 1, max: 5 }
+      - { name: d, kind: int, min: 1, max: 5 }
+    derived:
+      - { name: s, expr: "r + d" }
+    prompt: 'Evaluate $\lim_{x\to {{s}}} \frac{x^2 - {{r+s}}x + {{r*s}}}{x - {{s}}}$.'
+    answer: "s - r"
+    answer_display: "{{s - r}}"
+    hints:
+      - 'Substituting $x={{s}}$ gives $0/0$ — an indeterminate form, not the answer.'
+      - 'Factor the numerator: $x^2 - {{r+s}}x + {{r*s}} = (x - {{r}})(x - {{s}})$.'
+      - 'Cancel $x - {{s}}$ (valid since $x\ne {{s}}$) and substitute $x={{s}}$ into what remains.'
+    solution: 'Factor: $x^2 - {{r+s}}x + {{r*s}} = (x - {{r}})(x - {{s}})$. For $x\ne {{s}}$ cancel $x - {{s}}$ to get $x - {{r}}$. At $x={{s}}$ this is ${{s}} - {{r}} = {{s-r}}$.'
+    explain: 'The hole is removable: cancel the common factor, then substitute.'
+    mistakes:
+      - { value: "0", tag: "Accepted 0/0", reason: '$0/0$ is indeterminate, not a value. Factor and cancel before substituting.' }
+      - { value: "r - s", tag: "Sign slip", reason: 'After cancelling, the remaining factor is $x - {{r}}$. At $x={{s}}$ that is ${{s}} - {{r}} = {{s-r}}$, not its negative.' }
+      - { value: "r + s", tag: "Added roots", reason: 'The factor is $x - {{r}}$, not $x + {{r}}$. Evaluate ${{s}} - {{r}}$.' }
+    concept: { label: 'Factoring out 0/0', formula: '\frac{x^2-(r+s)x+rs}{x-s} = x-r' }
+
+  - id: calc-lim-infinity
+    topic: calculus
+    unit: limits
+    category: limits
+    title: Limit at infinity — leading coefficients
+    variables:
+      - { name: d, kind: int, min: 1, max: 3 }
+      - { name: k, kind: int, min: 1, max: 4 }
+      - { name: b, kind: int, min: 1, max: 9 }
+      - { name: c, kind: int, min: 1, max: 9 }
+    derived:
+      - { name: a, expr: "d * k" }
+    prompt: 'Evaluate $\lim_{x\to\infty} \frac{ {{a}}x^2 + {{b}}x }{ {{d}}x^2 + {{c}} }$.'
+    answer: "a / d"
+    hints:
+      - 'Divide every term by the highest power in the denominator, $x^2$.'
+      - 'The lower-order terms $\frac{{{b}}}{x}$ and $\frac{{{c}}}{x^2}$ tend to 0.'
+    solution: 'Divide top and bottom by $x^2$: $\frac{ {{a}} + {{b}}/x }{ {{d}} + {{c}}/x^2 } \to \frac{ {{a}} }{ {{d}} } = {{a/d}}$.'
+    explain: 'Same degree ⇒ limit is the ratio of leading coefficients.'
+    mistakes:
+      - { value: "0", tag: "Degree confusion", reason: 'Both numerator and denominator have degree 2; the leading coefficients decide the limit.' }
+      - { value: "b / c", tag: "Used lower-order coefficients", reason: 'As $x\to\infty$, the $x^2$ terms dominate; use ${{a}}/{{d}}$.' }
+      - { value: "a", tag: "Forgot denominator leading coefficient", reason: 'Divide by the denominator leading coefficient ${{d}}$ as well.' }
+
+  - id: calc-lim-lhopital
+    topic: calculus
+    unit: limits
+    category: limits
+    title: A limit hiding a derivative
+    variables:
+      - { name: a, kind: int, min: 2, max: 9 }
+    prompt: 'Evaluate $\lim_{x\to 0} \frac{e^{ {{a}}x} - 1}{x}$.'
+    answer: "a"
+    hints:
+      - 'Substituting $x=0$ gives $0/0$; try the derivative definition or L’Hôpital.'
+      - 'The derivative of $e^{ {{a}}x}$ at 0 is ${{a}}$.'
+    solution: '$\lim_{x\to0}\frac{e^{ {{a}}x}-1}{x}$ is the derivative of $e^{ {{a}}x}$ at $x=0$, which equals ${{a}}e^0 = {{a}}$.'
+    explain: 'The limit is the slope of $e^{ax}$ at 0.'
+    mistakes:
+      - { value: "1", tag: "Forgot chain rule", reason: 'The derivative of $e^{ {{a}}x}$ is ${{a}}e^{ {{a}}x}$, not $e^{ {{a}}x}$.' }
+      - { value: "0", tag: "Took numerator value", reason: 'The numerator tends to 0, but so does the denominator; compare their rates.' }
+      - { value: "a*a", tag: "Extra factor", reason: 'Evaluate the derivative at 0: ${{a}}e^0 = {{a}}$.' }
+
+  - id: calc-lim-trig
+    topic: calculus
+    unit: limits
+    category: limits
+    title: Special trig limit with a scale
+    variables:
+      - { name: a, kind: int, min: 2, max: 9 }
+    prompt: 'Evaluate $\lim_{x\to 0} \frac{\sin( {{a}}x )}{x}$.'
+    answer: "a"
+    hints:
+      - 'Multiply and divide by ${{a}}$ to form $\frac{\sin({{a}}x)}{{{a}}x}$.'
+      - 'Use $\lim_{u\to0}\frac{\sin u}{u}=1$.'
+    solution: '$\frac{\sin({{a}}x)}{x} = {{a}}\cdot\frac{\sin({{a}}x)}{{{a}}x} \to {{a}}\cdot1={{a}}$.'
+    explain: 'The inner scale factor is the limit.'
+    mistakes:
+      - { value: "1", tag: "Ignored inner scale", reason: '$\sin({{a}}x)\approx {{a}}x$ near 0, so the ratio is ${{a}}$, not 1.' }
+      - { value: "0", tag: "Numerator tends to 0", reason: 'Both numerator and denominator vanish; compare linear terms.' }
+      - { value: "1 / a", tag: "Inverted scale", reason: 'Multiply by ${{a}}/{{a}}$: the scale factor is in the numerator.' }
+
+  # ── Derivatives ───────────────────────────────────────────────────────────
+  - id: calc-deriv-power
+    topic: calculus
+    unit: derivatives
+    category: derivatives
+    title: Power rule at a point
+    variables:
+      - { name: n, kind: int, min: 2, max: 4 }
+      - { name: a, kind: int, min: 1, max: 6 }
+      - { name: c, kind: int, min: 1, max: 4 }
+    prompt: 'For $f(x) = {{a}}x^{ {{n}} }$, find $f''({{c}})$.'
+    answer: "a * n * c^(n - 1)"
+    hints:
+      - 'Differentiate term by term: the derivative of $x^{ {{n}} }$ is ${{n}}x^{ {{n-1}} }$.'
+      - 'Multiply the coefficient ${{a}}$ by ${{n}}$, then substitute $x={{c}}$.'
+    solution: '$f''(x) = {{a}}\cdot{{n}}x^{ {{n-1}} } = {{a*n}}x^{ {{n-1}} }$. At $x={{c}}$: ${{a*n}}\cdot{{c}}^{ {{n-1}} } = {{a*n*c^(n-1)}}$.'
+    explain: 'Bring down the exponent, subtract one, then evaluate.'
+    mistakes:
+      - { value: "a * n * c^n", tag: "Forgot to reduce exponent", reason: 'The power rule subtracts 1 from the exponent: use $x^{ {{n-1}} }$.' }
+      - { value: "a * c^(n - 1)", tag: "Dropped exponent multiplier", reason: 'Multiply by the original exponent ${{n}} = {{n}}$.' }
+      - { value: "n * c^(n - 1)", tag: "Dropped coefficient", reason: 'Keep the leading coefficient ${{a}}$.' }
+
+  - id: calc-deriv-product
+    topic: calculus
+    unit: derivatives
+    category: derivatives
+    title: Product rule at a point
+    variables:
+      - { name: a, kind: int, min: 1, max: 5 }
+      - { name: b, kind: int, min: 1, max: 8 }
+      - { name: c, kind: int, min: 1, max: 4 }
+    derived:
+      - { name: ans, expr: "(c^2 + b) + (c + a) * 2 * c" }
+    prompt: 'For $f(x) = (x + {{a}})(x^2 + {{b}})$, find $f''({{c}})$.'
+    answer: "ans"
+    hints:
+      - 'Product rule: $(uv)'' = u''v + uv''$.'
+      - '$u=x+{{a}}$, $v=x^2+{{b}}$; so $f''(x) = (x^2+{{b}}) + (x+{{a}})\cdot 2x$.'
+    solution: 'With $u=x+{{a}}$ and $v=x^2+{{b}}$: $f''(x) = 1\cdot(x^2+{{b}}) + (x+{{a}})\cdot2x$. At $x={{c}}$: $({{c^2+b}}) + ({{c+a}})\cdot{{2*c}} = {{ans}}$.'
+    explain: 'Product rule: one factor differentiates at a time.'
+    mistakes:
+      - { value: "(c^2 + b) * 2 * c", tag: "Both factors differentiated", reason: 'Product rule adds two terms, it does not multiply the two derivatives.' }
+      - { value: "2 * c + b", tag: "Only first term", reason: 'Include the term $(x+{{a}})\cdot 2x$ as well.' }
+      - { value: "c^2 + b", tag: "Dropped second term", reason: 'The second term is $(x+{{a}})\cdot2x$ evaluated at $x={{c}}$.' }
+
+  - id: calc-deriv-chain
+    topic: calculus
+    unit: derivatives
+    category: derivatives
+    title: Chain rule with an inner quadratic
+    variables:
+      - { name: a, kind: int, min: 1, max: 6 }
+      - { name: c, kind: int, min: 1, max: 3 }
+    derived:
+      - { name: ans, expr: "3 * (c^2 + a)^2 * 2 * c" }
+    prompt: 'For $f(x) = (x^2 + {{a}})^3$, find $f''({{c}})$.'
+    answer: "ans"
+    hints:
+      - 'Name the inside $u=x^2+{{a}}$, so $f=u^3$.'
+      - 'Chain rule: $f'' = 3u^2\cdot u'' = 3(x^2+{{a}})^2\cdot 2x$.'
+    solution: '$f''(x) = 3(x^2+{{a}})^2\cdot 2x$. At $x={{c}}$: $3({{c^2+a}})^2\cdot{{2*c}} = {{ans}}$.'
+    explain: 'Differentiate the outside power, then multiply by the inner derivative.'
+    mistakes:
+      - { value: "3 * (c^2 + a)^2", tag: "Forgot inner derivative", reason: 'Multiply by $u''=2x$, which is ${{2*c}}$ at $x={{c}}$.' }
+      - { value: "3 * (c^2 + a)^3", tag: "Wrong power", reason: 'After differentiating $u^3$ the exponent drops to 2.' }
+      - { value: "6 * c * (c^2 + a)^3", tag: "Kept cube", reason: 'Use $u^2$, not $u^3$.' }
+
+  - id: calc-deriv-quotient
+    topic: calculus
+    unit: derivatives
+    category: derivatives
+    title: Quotient rule at zero
+    variables:
+      - { name: a, kind: int, min: 1, max: 9 }
+      - { name: b, kind: int, min: 1, max: 8 }
+    derived:
+      - { name: top, expr: "a * x + (a + b)" }
+    prompt: 'For $f(x) = \frac{ {{a}}x + {{a+b}} }{x + 1}$, find $f''(0)$.'
+    answer: "0 - b"
+    hints:
+      - 'Quotient rule: $\left(\frac{u}{v}\right)''=\frac{u''v-uv''}{v^2}$.'
+      - 'Here $u={{a}}x+{{a+b}}$, $v=x+1$; $u''v-uv'' = {{a}}(x+1) - ({{a}}x+{{a+b}})$ simplifies at $x=0$.'
+    solution: '$f''(x) = \frac{ {{a}}(x+1) - ({{a}}x+{{a+b}}) }{(x+1)^2} = \frac{ -{{b}} }{(x+1)^2}$. At $x=0$: $f''(0) = -{{b}} = {{0-b}}$.'
+    explain: 'Quotient rule leaves a constant numerator after cancelling.'
+    mistakes:
+      - { value: "b", tag: "Sign error", reason: 'The numerator is $u''v-uv''$, which evaluates to $-{{b}}$.' }
+      - { value: "a - b", tag: "Wrong numerator order", reason: 'Try direct substitution at 0: $u'' v - u v'' = {{a}} - {{a+b}} = -{{b}}$.' }
+      - { value: "0", tag: "Assumed symmetric", reason: 'The numerator is not zero: ${{a}} - {{a+b}} = -{{b}}$.' }
+
+  # ── Applications ──────────────────────────────────────────────────────────
+  - id: calc-app-tangent
+    topic: calculus
+    unit: applications
+    category: applications
+    title: Tangent slope at a point
+    variables:
+      - { name: a, kind: int, min: 1, max: 5 }
+      - { name: b, kind: int, min: 1, max: 6 }
+      - { name: c, kind: int, min: 1, max: 4 }
+    prompt: 'Find the slope of the tangent line to $f(x) = {{a}}x^2 + {{b}}x$ at $x={{c}}$.'
+    answer: "2 * a * c + b"
+    hints:
+      - 'The tangent slope is $f''({{c}})$.'
+      - 'Differentiate: $f''(x) = 2\cdot{{a}}x + {{b}}$.'
+    solution: '$f''(x) = {{2*a}}x + {{b}}$, so $f''({{c}}) = {{2*a*c}} + {{b}} = {{2*a*c+b}}$.'
+    explain: 'Slope of tangent = derivative at the point.'
+    mistakes:
+      - { value: "a * c + b", tag: "Used x^n without power", reason: 'Derivative of ${{a}}x^2$ is ${{2*a}}x$, not ${{a}}x$.' }
+      - { value: "2 * a * c", tag: "Dropped linear term", reason: 'Include the derivative of ${{b}}x$, which is ${{b}}$.' }
+      - { value: "2 * c + b", tag: "Dropped leading coefficient", reason: 'Keep the coefficient ${{a}}$ when differentiating.' }
+
+  - id: calc-app-optimize
+    topic: calculus
+    unit: applications
+    category: applications
+    title: Maximum product with fixed sum
+    variables:
+      - { name: k, kind: int, min: 2, max: 10 }
+    derived:
+      - { name: s, expr: "2 * k" }
+    prompt: 'Two positive numbers have sum ${{s}}$. What is their maximum possible product?'
+    answer: "k^2"
+    hints:
+      - 'If one number is $x$, the other is ${{s}} - x$; maximize $P(x)=x({{s}}-x)$.'
+      - 'By symmetry (or $P''(x)=0$) the product is maximized when the numbers are equal: $x={{k}}$.'
+    solution: '$P(x)=x({{s}}-x)$ has $P''(x) = {{s}} - 2x = 0$, so $x={{k}}$ and the other number is ${{k}}$. Maximum product $={{k}}^2 = {{k^2}}$.'
+    explain: 'Equal split maximizes product for a fixed sum.'
+    mistakes:
+      - { value: "s", tag: "Gave the sum", reason: 'The question asks for the product, not the sum.' }
+      - { value: "k", tag: "Gave one number", reason: 'Multiply the two equal factors ${{k}}\cdot{{k}} = {{k^2}}$.' }
+      - { value: "s^2", tag: "Forgot the factor 1/4", reason: '$P_{\max}=S^2/4 = {{s}}^2/4 = {{k^2}}$, not $S^2$.' }
+
+  - id: calc-app-related
+    topic: calculus
+    unit: applications
+    category: applications
+    title: Expanding square — related rates
+    variables:
+      - { name: s, kind: int, min: 2, max: 9 }
+      - { name: r, kind: int, min: 1, max: 5 }
+    prompt: 'A square has side length ${{s}}$ cm and the side is increasing at ${{r}}$ cm/s. How fast is the area increasing (cm²/s)?'
+    answer: "2 * s * r"
+    hints:
+      - 'Area $A=s^2$; differentiate with respect to time: $A''=2s\,s''$.'
+      - 'Substitute $s={{s}}$ and $s''={{r}}$.'
+    solution: '$A=s^2 \Rightarrow \frac{dA}{dt}=2s\frac{ds}{dt}$. At $s={{s}}$ and $ds/dt={{r}}$: $\frac{dA}{dt}=2\cdot{{s}}\cdot{{r}} = {{2*s*r}}$ cm²/s.'
+    explain: 'Differentiate the relation in time, then substitute.'
+    mistakes:
+      - { value: "s * r", tag: "Forgot factor 2", reason: 'Derivative of $s^2$ is $2s$, not $s$.' }
+      - { value: "s^2 * r", tag: "Differentiated area as value", reason: 'Differentiate $s^2$ to get $2s\,s''$, not $s^2 s''$.' }
+      - { value: "4 * s * r", tag: "Used perimeter formula", reason: 'Area is $s^2$; its derivative is $2s$.' }
+
+  # ── Integrals ─────────────────────────────────────────────────────────────
+  - id: calc-int-poly
+    topic: calculus
+    unit: integrals
+    category: integrals
+    title: Definite integral of a quadratic
+    variables:
+      - { name: a, kind: int, min: 1, max: 5 }
+      - { name: k, kind: int, min: 1, max: 3 }
+    derived:
+      - { name: b, expr: "3 * k" }
+      - { name: ans, expr: "a * b^3 / 3 + b" }
+    prompt: 'Evaluate $\int_0^{ {{b}} } ({{a}}x^2 + 1)\,dx$.'
+    answer: "ans"
+    hints:
+      - 'Antiderivative: ${{a}}\frac{x^3}{3} + x$.'
+      - 'Evaluate at $x={{b}}$ and subtract the value at 0.'
+    solution: 'An antiderivative is $\frac{ {{a}} }{3}x^3 + x$. At $x={{b}}={{b}}$ this is $\frac{ {{a}} }{3}\cdot{{b^3}} + {{b}} = {{ans}}$. At 0 it is 0.'
+    explain: 'Integrate term by term, then use FTC.'
+    mistakes:
+      - { value: "a * b^3 / 3", tag: "Dropped constant term", reason: 'Remember to integrate $+1$ to get $+x$.' }
+      - { value: "a * b^3", tag: "Forgot divide by 3", reason: 'The integral of $x^2$ is $x^3/3$.' }
+      - { value: "3 * a * b^2", tag: "Differentiated instead", reason: 'You computed the derivative; integrate instead.' }
+
+  - id: calc-int-area
+    topic: calculus
+    unit: integrals
+    category: integrals
+    title: Area under a line
+    variables:
+      - { name: a, kind: int, min: 1, max: 6 }
+      - { name: k, kind: int, min: 1, max: 4 }
+    derived:
+      - { name: b, expr: "2 * k" }
+    prompt: 'Compute $\int_0^{ {{b}} } {{a}}x\,dx$.'
+    answer: "a * b^2 / 2"
+    hints:
+      - 'An antiderivative of ${{a}}x$ is $\frac{ {{a}} }{2}x^2$.'
+      - 'Evaluate from 0 to ${{b}}$.'
+    solution: '$\int_0^{ {{b}} } {{a}}x\,dx = \left[\frac{ {{a}} }{2}x^2\right]_0^{ {{b}} } = \frac{ {{a}} }{2}\cdot{{b}}^2 = {{a*b^2/2}}$.'
+    explain: 'Triangle area formula matches the integral.'
+    mistakes:
+      - { value: "a * b", tag: "Integrated x to x", reason: 'The antiderivative of $x$ is $x^2/2$, not $x$.' }
+      - { value: "a * b^2", tag: "Forgot factor 1/2", reason: 'Divide by the new exponent 2.' }
+      - { value: "a * b / 2", tag: "Used height at b times base", reason: 'Area under $ax$ from 0 to $b$ is $\frac12({{a}}{{b}}){{b}} = {{a*b^2/2}}$.' }
+
+  - id: calc-int-sub
+    topic: calculus
+    unit: techniques
+    category: techniques
+    title: u-substitution with a power
+    variables:
+      - { name: a, kind: int, min: 1, max: 4 }
+      - { name: b, kind: int, min: 1, max: 5 }
+    derived:
+      - { name: ans, expr: "((a^2 + b)^3 - b^3) / 3" }
+    prompt: 'Evaluate $\int_0^{ {{a}} } 2x(x^2 + {{b}})^2\,dx$.'
+    answer: "ans"
+    hints:
+      - 'Let $u=x^2+{{b}}$; then $du=2x\,dx$.'
+      - 'Change bounds: $x=0\Rightarrow u={{b}}$, $x={{a}}\Rightarrow u={{a^2+b}}$. Integrate $u^2$.'
+    solution: 'With $u=x^2+{{b}}$, $du=2x\,dx$: $\int_{ {{b}} }^{ {{a^2+b}} } u^2\,du = \left[\frac{u^3}{3}\right]_{ {{b}} }^{ {{a^2+b}} } = \frac{ {{a^2+b}}^3 - {{b}}^3}{3} = {{ans}}$.'
+    explain: 'Substitute, change limits, integrate the simpler power.'
+    mistakes:
+      - { value: "(a^2 + b)^3 - b^3", tag: "Forgot divide by 3", reason: 'The antiderivative of $u^2$ is $u^3/3$.' }
+      - { value: "((a^2 + b)^2 - b^2) / 2", tag: "Kept old bounds/degree", reason: 'After substituting $u=x^2+{{b}}$, the integrand is $u^2$ and bounds become ${{b}}$ to ${{a^2+b}}$.' }
+      - { value: "((a^2 + b)^3 - b^3) / 2", tag: "Wrong denominator", reason: 'Power rule gives denominator 3 for $u^2$.' }
+
+  - id: calc-int-avg
+    topic: calculus
+    unit: integrals
+    category: integrals
+    title: Average value of a linear function
+    variables:
+      - { name: a, kind: int, min: 1, max: 6 }
+      - { name: b, kind: int, min: 1, max: 4 }
+    prompt: 'Find the average value of $f(x)={{a}}x$ on $[0, {{b}}]$.'
+    answer: "a * b / 2"
+    hints:
+      - 'Average value $= \frac{1}{b-a}\int_a^b f(x)\,dx$.'
+      - 'Here it is $\frac{1}{ {{b}} }\int_0^{ {{b}} } {{a}}x\,dx$.'
+    solution: '$\frac{1}{ {{b}} }\int_0^{ {{b}} } {{a}}x\,dx = \frac{1}{ {{b}} }\cdot\frac{ {{a}}{{b}}^2}{2} = {{a*b/2}}$.'
+    explain: 'Average of a linear function is its midpoint height.'
+    mistakes:
+      - { value: "a * b", tag: "Forgot divide by interval length", reason: 'Divide the integral by ${{b}}-0={{b}}$.' }
+      - { value: "a / 2", tag: "Forgot interval length", reason: 'Multiply by $b$ as well: average is $ab/2$.' }
+      - { value: "b / 2", tag: "Dropped coefficient", reason: 'Keep $a={{a}}$: average height is $a\cdot(b/2)$.' }
+
+  - id: calc-int-parts
+    topic: calculus
+    unit: techniques
+    category: techniques
+    title: Integration by parts
+    variables:
+      - { name: a, kind: choice, choices: [1, 2] }
+    prompt: 'Evaluate $\int_0^{ {{a}} } x e^x\,dx$.'
+    answer: "(a - 1) * exp(a) + 1"
+    tolerance: 0.0001
+    hints:
+      - 'Integration by parts: $\int u\,dv = uv - \int v\,du$ with $u=x$, $dv=e^x dx$.'
+      - 'An antiderivative is $(x-1)e^x$; evaluate from 0 to ${{a}}$.'
+    solution: 'With $u=x$, $dv=e^x dx$: $\int x e^x dx = x e^x - e^x = (x-1)e^x$. From 0 to ${{a}}$: $({{a}}-1)e^{ {{a}} } - (-1) = {{(a-1)*exp(a)+1}}$.'
+    explain: 'Choose u to differentiate and dv to integrate.'
+    mistakes:
+      - { value: "a * exp(a) + 1", tag: "Forgot −e^x term", reason: 'Integrating by parts gives $uv-\int v du = xe^x - e^x$.' }
+      - { value: "exp(a) - 1", tag: "Dropped x factor", reason: 'The antiderivative is $(x-1)e^x$, not $e^x$.' }
+      - { value: "a * exp(a)", tag: "Forgot boundary at 0", reason: 'Evaluate $(x-1)e^x$ at 0: $-1$, then subtract.' }
+
+  - id: calc-int-improper
+    topic: calculus
+    unit: techniques
+    category: techniques
+    title: Improper integral 1/x^p
+    variables:
+      - { name: p, kind: choice, choices: [2, 3, 4] }
+    prompt: 'Evaluate $\int_1^{\infty} \frac{1}{x^{ {{p}} }}\,dx$.'
+    answer: "1 / (p - 1)"
+    tolerance: 0.0001
+    hints:
+      - 'Write $\lim_{b\to\infty}\int_1^b x^{-{{p}}}\,dx$.'
+      - 'Antiderivative: $\frac{x^{1-{{p}}}}{1-{{p}}}$.'
+    solution: '$\int_1^b x^{-{{p}}}dx = \left[\frac{x^{1-{{p}}}}{1-{{p}}}\right]_1^b \to 0 - \frac{1}{1-{{p}}} = \frac{1}{ {{p-1}} } = {{1/(p-1)}}$.'
+    explain: 'p-integrals converge for p > 1 to 1/(p−1).'
+    mistakes:
+      - { value: "p - 1", tag: "Inverted result", reason: 'The antiderivative has denominator $1-p$; the limit is $1/(p-1)$.' }
+      - { value: "1 / p", tag: "Off by one", reason: 'Integrating $x^{-p}$ gives exponent $1-p$, so denominator is $p-1$.' }
+      - { value: "0", tag: "Assumed zero tail", reason: 'The tail $b^{1-p}\to0$, but the lower limit contributes $1/(p-1)$.' }
+
+  # ── Series ────────────────────────────────────────────────────────────────
+  - id: calc-series-geom
+    topic: calculus
+    unit: series
+    category: series
+    title: Infinite geometric series
+    variables:
+      - { name: a, kind: int, min: 1, max: 6 }
+      - { name: den, kind: int, min: 2, max: 5 }
+    derived:
+      - { name: ans, expr: "a / (1 - 1 / den)" }
+    prompt: 'Evaluate $\sum_{n=0}^{\infty} {{a}}\left(\frac{1}{ {{den}} }\right)^n$.'
+    answer: "ans"
+    answer_display: "{{a}} / (1 - 1/{{den}})"
+    hints:
+      - 'Geometric series with first term $a={{a}}$ and ratio $r=1/{{den}}$.'
+      - 'Since $|r|<1$, the sum is $a/(1-r)$.'
+    solution: '$S = \frac{ {{a}} }{1 - 1/{{den}} } = \frac{ {{a}} \cdot {{den}} }{ {{den-1}} } = {{ans}}$.'
+    explain: '$\sum ar^n = a/(1-r)$ for $|r|<1$.'
+    mistakes:
+      - { value: "a", tag: "Only first term", reason: 'Infinitely many positive terms add to more than the first term.' }
+      - { value: "a / den", tag: "Second term only", reason: 'Sum all terms with $a/(1-r)$.' }
+      - { value: "a * den", tag: "Forgot subtract 1", reason: 'Use denominator $1 - 1/{{den}} = {{(den-1)/den}}$.' }
+
+  - id: calc-series-taylor
+    topic: calculus
+    unit: series
+    category: series
+    title: Maclaurin coefficient of an exponential
+    variables:
+      - { name: a, kind: int, min: 2, max: 6 }
+    prompt: 'In the Maclaurin series of $e^{ {{a}}x}$, what is the coefficient of $x^2$?'
+    answer: "a^2 / 2"
+    hints:
+      - '$e^u = 1 + u + \frac{u^2}{2!} + \cdots$ with $u={{a}}x$.'
+      - 'The $x^2$ term is $\frac{({{a}}x)^2}{2!}$.'
+    solution: 'The $x^2$ coefficient is $\frac{ {{a}}^2}{2!} = \frac{ {{a^2}} }{2} = {{a^2/2}}$.'
+    explain: 'Substitute $u=ax$ into the exponential series.'
+    mistakes:
+      - { value: "a^2", tag: "Forgot factorial", reason: 'Divide by $2! = 2$.' }
+      - { value: "a / 2", tag: "Used first power", reason: 'The $x^2$ term uses $(ax)^2$, so coefficient is $a^2/2$.' }
+      - { value: "a", tag: "Gave x coefficient", reason: 'The linear coefficient is $a$; the question asks for $x^2$.' }
+
+  - id: calc-series-radius
+    topic: calculus
+    unit: series
+    category: series
+    title: Radius of convergence
+    variables:
+      - { name: a, kind: int, min: 2, max: 7 }
+    prompt: 'What is the radius of convergence of $\sum_{n=0}^{\infty} \frac{x^n}{ {{a}}^n}$?'
+    answer: "a"
+    hints:
+      - 'This is a geometric series with ratio $x/{{a}}$.'
+      - 'It converges when $|x/{{a}}|<1$, i.e. $|x|<{{a}}$.'
+    solution: 'The ratio is $x/{{a}}$; convergence requires $|x/{{a}}|<1$, so $R={{a}}$.'
+    explain: 'Geometric ratio condition gives the radius.'
+    mistakes:
+      - { value: "1 / a", tag: "Inverted ratio", reason: 'Condition $|x/a|<1$ gives $|x|<a$, so $R=a$.' }
+      - { value: "a^2", tag: "Squared", reason: 'No square appears in the ratio test here.' }
+      - { value: "0", tag: "Thought only x=0", reason: 'For small nonzero x the geometric series still converges.' }
+
+  # ── ODEs ──────────────────────────────────────────────────────────────────
+  - id: calc-ode-growth
+    topic: calculus
+    unit: odes
+    category: odes
+    title: Doubling population
+    variables:
+      - { name: p, kind: choice, choices: [100, 200, 500] }
+      - { name: t, kind: int, min: 2, max: 5 }
+      - { name: m, kind: int, min: 1, max: 3 }
+    prompt: 'A population starts at ${{p}}$ and doubles every ${{t}}$ hours. What is the population after ${{t*m}}$ hours?'
+    answer: "p * 2^m"
+    hints:
+      - 'Each doubling multiplies the population by 2.'
+      - 'The elapsed time is ${{m}}$ doubling periods.'
+    solution: '$P = P_0\cdot2^{t/T} = {{p}}\cdot2^{ {{m}} } = {{p*2^m}}$.'
+    explain: 'Exponential growth: multiply by 2 once per doubling period.'
+    mistakes:
+      - { value: "p * m", tag: "Linear growth", reason: 'Doubling multiplies by 2 each period, not adds a fixed amount.' }
+      - { value: "p * 2 * m", tag: "Used 2m instead of 2^m", reason: 'For ${{m}}$ periods, multiply by $2^{ {{m}} }$.' }
+      - { value: "p * 2^t", tag: "Used T instead of t/T", reason: 'Exponent is elapsed/T = {{m}}, not T.' }
+
+  - id: calc-ode-separable
+    topic: calculus
+    unit: odes
+    category: odes
+    title: Separable initial-value problem
+    variables:
+      - { name: j, kind: int, min: 1, max: 3 }
+      - { name: a, kind: int, min: 1, max: 4 }
+      - { name: c, kind: int, min: 1, max: 5 }
+    derived:
+      - { name: k, expr: "2 * j" }
+      - { name: ans, expr: "c + (2 * j) * a^2 / 2" }
+    prompt: 'Solve $\frac{dy}{dx} = {{2*j}}x$ with $y(0)={{c}}$. Find $y({{a}})$.'
+    answer: "ans"
+    hints:
+      - 'Integrate both sides: $y = {{j}}x^2 + C$.'
+      - 'Use $y(0)={{c}}$ to find $C$, then substitute $x={{a}}$.'
+    solution: '$y = \int {{2*j}}x\,dx = {{j}}x^2 + C$. Since $y(0)={{c}}$, $C={{c}}$. At $x={{a}}$: $y={{j}}\cdot{{a}}^2 + {{c}} = {{ans}}$.'
+    explain: 'Separate, integrate, apply the initial condition.'
+    mistakes:
+      - { value: "c + (2 * j) * a", tag: "Forgot integral of x", reason: 'The integral of $x$ is $x^2/2$, not $x$.' }
+      - { value: "(2 * j) * a^2", tag: "Dropped initial condition", reason: 'Add $C={{c}}$ from $y(0)={{c}}$.' }
+      - { value: "c + (2 * j) * a^2", tag: "Forgot divide by 2", reason: 'Integrating ${{2*j}}x$ gives ${{j}}x^2$, not ${{2*j}}x^2$.' }
+
+  # ── Linear algebra ────────────────────────────────────────────────────────
+  - id: la-det2
+    topic: linearalgebra
+    category: linear-algebra
+    title: Determinant of a 2×2 matrix
+    variables:
+      - { name: a, kind: int, min: -6, max: 6 }
+      - { name: b, kind: int, min: -6, max: 6 }
+      - { name: c, kind: int, min: -6, max: 6 }
+      - { name: d, kind: int, min: -6, max: 6 }
+    prompt: 'Compute $\det\begin{pmatrix} {{a}} & {{b}} \\ {{c}} & {{d}} \end{pmatrix}$.'
+    answer: "a * d - b * c"
+    hints:
+      - 'For $\begin{pmatrix}a&b\\c&d\end{pmatrix}$, $\det = ad - bc$.'
+      - 'Substitute $a={{a}}, b={{b}}, c={{c}}, d={{d}}$.'
+    solution: '$\det = ({{a}})({{d}}) - ({{b}})({{c}}) = {{a*d}} - {{b*c}} = {{a*d-b*c}}$.'
+    explain: 'Subtract the off-diagonal product from the main-diagonal product.'
+    mistakes:
+      - { value: "a * d + b * c", tag: "Added instead of subtracted", reason: 'The formula is $ad - bc$.' }
+      - { value: "a * b - c * d", tag: "Paired wrong entries", reason: 'Main diagonal is $a\cdot d$, off-diagonal is $b\cdot c$.' }
+      - { value: "a * d", tag: "Forgot off-diagonal", reason: 'Subtract $bc$ as well.' }
+
+  - id: la-matvec
+    topic: linearalgebra
+    category: linear-algebra
+    title: Matrix–vector product
+    variables:
+      - { name: a, kind: int, min: -5, max: 5 }
+      - { name: b, kind: int, min: -5, max: 5 }
+      - { name: c, kind: int, min: -5, max: 5 }
+      - { name: d, kind: int, min: -5, max: 5 }
+      - { name: x, kind: int, min: -4, max: 4 }
+      - { name: y, kind: int, min: -4, max: 4 }
+    prompt: 'Find the first component of $\begin{pmatrix} {{a}} & {{b}} \\ {{c}} & {{d}} \end{pmatrix}\begin{pmatrix} {{x}} \\ {{y}} \end{pmatrix}$.'
+    answer: "a * x + b * y"
+    hints:
+      - 'Row 1 dotted with the vector: ${{a}}\cdot x + {{b}}\cdot y$.'
+      - 'Substitute $x={{x}}$, $y={{y}}$.'
+    solution: 'First component $= {{a}}\cdot{{x}} + {{b}}\cdot{{y}} = {{a*x}} + {{b*y}} = {{a*x+b*y}}$.'
+    explain: 'Matrix–vector product: row dot column.'
+    mistakes:
+      - { value: "a * x + c * y", tag: "Used column instead of row", reason: 'First row is $({{a}}, {{b}})$.' }
+      - { value: "a * x - b * y", tag: "Sign error", reason: 'Both terms are added in a matrix–vector product.' }
+      - { value: "a * x", tag: "Dropped second term", reason: 'Include $b y = {{b}}\cdot{{y}}$.' }
+
+  - id: la-eigen-sum
+    topic: linearalgebra
+    category: linear-algebra
+    title: Sum of eigenvalues
+    variables:
+      - { name: a, kind: int, min: -6, max: 6 }
+      - { name: d, kind: int, min: -6, max: 6 }
+      - { name: b, kind: int, min: -5, max: 5 }
+      - { name: c, kind: int, min: -5, max: 5 }
+    prompt: 'For $A = \begin{pmatrix} {{a}} & {{b}} \\ {{c}} & {{d}} \end{pmatrix}$, find the sum of the eigenvalues of $A$.'
+    answer: "a + d"
+    hints:
+      - 'Sum of eigenvalues = trace of the matrix.'
+      - 'Trace $= a + d$.'
+    solution: 'The characteristic polynomial is $\lambda^2 - \operatorname{tr}(A)\lambda + \det(A)=0$. By Vieta, sum of roots $= \operatorname{tr}(A) = {{a}} + {{d}} = {{a+d}}$.'
+    explain: 'Sum of eigenvalues equals the trace.'
+    mistakes:
+      - { value: "a * d", tag: "Used determinant", reason: 'Product of eigenvalues is $\det(A)=ad-bc$; the sum is trace $a+d$.' }
+      - { value: "a * d - b * c", tag: "Gave determinant", reason: 'The sum of eigenvalues is the trace, not the determinant.' }
+      - { value: "(a + d) / 2", tag: "Averaged", reason: 'No average is taken: sum = trace = $a+d$.' }
+
+  - id: la-system
+    topic: linearalgebra
+    category: linear-algebra
+    title: Solve a symmetric 2×2 system
+    variables:
+      - { name: m, kind: int, min: 1, max: 8 }
+      - { name: k, kind: int, min: 1, max: 6 }
+    derived:
+      - { name: s, expr: "2 * m" }
+      - { name: d, expr: "2 * k" }
+    prompt: 'Solve the system $x + y = {{s}}$, $x - y = {{d}}$. What is $x$?'
+    answer: "m + k"
+    hints:
+      - 'Add the two equations: $2x = {{s}} + {{d}}$.'
+      - 'Divide by 2.'
+    solution: 'Adding: $2x = {{s+d}} \Rightarrow x = {{(s+d)/2}} = {{m+k}}$.'
+    explain: 'Eliminate y by adding the equations.'
+    mistakes:
+      - { value: "m", tag: "Solved only first equation", reason: 'With $x+y={{s}}$, $x$ is not simply half the sum when there is a nonzero difference.' }
+      - { value: "k", tag: "Used half the difference", reason: 'Adding gives $2x = {{s+d}}$, so $x = {{m+k}}$.' }
+      - { value: "m - k", tag: "Subtracted instead of adding", reason: 'To eliminate $y$, add the two equations.' }
+
+  # ── Probability ───────────────────────────────────────────────────────────
+  - id: prob-complement-dice
+    topic: probability
+    category: probability
+    title: At least one six
+    variables:
+      - { name: n, kind: int, min: 1, max: 3 }
+    prompt: 'A fair die is rolled ${{n}}$ time(s). What is the probability of getting at least one six? Give a decimal to 4 places.'
+    answer: "1 - (5/6)^n"
+    tolerance: 0.0002
+    hints:
+      - 'Use the complement: $P(\text{at least one}) = 1 - P(\text{no sixes})$.'
+      - 'Each roll avoids a six with probability $5/6$; for ${{n}}$ rolls it is $(5/6)^{{n}}$.'
+    solution: '$P(\text{at least one 6}) = 1 - (5/6)^{{n}} = {{1 - (5/6)^n}}$.'
+    explain: 'Complement counting: "at least one" is 1 minus "none".'
+    mistakes:
+      - { value: "(1/6)^n", tag: "All sixes", reason: '$(1/6)^n$ is the chance all ${{n}}$ rolls are sixes, not at least one.' }
+      - { value: "n / 6", tag: "Added probabilities", reason: 'Events overlap; use the complement $1-(5/6)^n$.' }
+      - { value: "1 - (1/6)^n", tag: "Wrong complement", reason: 'P(no sixes) per roll is $5/6$, not $1/6$.' }
+
+  - id: prob-comb
+    topic: probability
+    category: probability
+    title: Counting subsets
+    variables:
+      - { name: n, kind: int, min: 5, max: 12 }
+      - { name: k, kind: int, min: 2, max: 3 }
+    prompt: 'How many ways can you choose ${{k}}$ students from a group of ${{n}}$?'
+    answer: "comb(n, k)"
+    hints:
+      - 'Order does not matter, so use $\binom{n}{k} = \frac{n!}{k!(n-k)!}$.'
+      - 'Compute $\binom{ {{n}} }{ {{k}} }$.'
+    solution: '$\binom{ {{n}} }{ {{k}} } = \frac{ {{n}}!}{ {{k}}!({{n}}-{{k}})! } = {{comb(n,k)}}$.'
+    explain: 'Choosing an unordered subset is a combination.'
+    mistakes:
+      - { value: "fact(n) / fact(n - k)", tag: "Ordered permutations", reason: 'That counts ordered choices; divide by $k!$ because order does not matter.' }
+      - { value: "n * k", tag: "Naive product", reason: 'Choosing a subset needs the binomial coefficient, not $nk$.' }
+      - { value: "comb(n, k - 1)", tag: "Off by one", reason: 'Use $k={{k}}$, not $k-1$.' }
+
+  - id: prob-dice-max
+    topic: probability
+    category: probability
+    title: Expected maximum of two dice
+    variables: []
+    prompt: 'Two fair six-sided dice are rolled. What is the expected value of the larger of the two numbers? Give a decimal to 4 places.'
+    answer: "161 / 36"
+    tolerance: 0.001
+    hints:
+      - 'For $M=\max(X,Y)$, use $P(M\le k)=(k/6)^2$ for $k=1,\dots,6$.'
+      - '$E[M]=\sum_{k=1}^{6} P(M\ge k) = \sum k\,P(M=k)$; count the 36 ordered pairs.'
+    solution: '$P(M\le k)=(k/6)^2$, so $P(M=k)=\frac{k^2-(k-1)^2}{36}=\frac{2k-1}{36}$ for $k=1..6$. $E[M]=\sum_{k=1}^6 k\frac{2k-1}{36}=\frac{161}{36}\approx4.4722$.'
+    explain: 'Count ordered pairs; use the CDF of the maximum.'
+    mistakes:
+      - { value: "3.5", tag: "Used one die", reason: 'The maximum of two dice is larger on average than a single die: $161/36$.' }
+      - { value: "91 / 36", tag: "Used minimum instead", reason: '$91/36$ is $E[\min(X,Y)]$; for max use $161/36$.' }
+      - { value: "4", tag: "Rounded to 4", reason: 'The exact value is $161/36\approx4.4722$.' }
+
+  - id: prob-binomial-count
+    topic: probability
+    category: probability
+    title: Expected successes
+    variables:
+      - { name: n, kind: int, min: 4, max: 10 }
+    derived:
+      - { name: ans, expr: "n / 2" }
+    prompt: 'A fair coin is flipped ${{n}}$ times. What is the expected number of heads?'
+    answer: "ans"
+    hints:
+      - 'Linearity of expectation: sum the expected indicator for each flip.'
+      - 'Each flip is a head with probability $1/2$.'
+    solution: '$E[\text{heads}] = {{n}}\cdot\frac12 = {{ans}}$.'
+    explain: 'Expected value adds regardless of dependence.'
+    mistakes:
+      - { value: "n", tag: "Counted all flips", reason: 'Only about half are heads on average.' }
+      - { value: "n / 4", tag: "Used 1/4", reason: 'Probability of heads is $1/2$, not $1/4$.' }
+      - { value: "1 / 2", tag: "One flip only", reason: 'Multiply by the number of flips ${{n}}$.' }
+
+  # ── Number theory ─────────────────────────────────────────────────────────
+  - id: nt-modpow
+    topic: numbertheory
+    category: number-theory
+    title: Modular exponentiation
+    variables:
+      - { name: a, kind: int, min: 2, max: 4 }
+      - { name: e, kind: int, min: 3, max: 12 }
+      - { name: m, kind: choice, choices: [5, 7, 9, 11] }
+    prompt: 'Compute ${{a}}^{ {{e}} }\bmod {{m}}$.'
+    answer: "modpow(a, e, m)"
+    hints:
+      - 'Reduce at every step: multiply modulo ${{m}}$.'
+      - 'Look for a small cycle of powers of ${{a}}\bmod{{m}}$ (Fermat/Euler can shorten the exponent).'
+    solution: 'Repeated modular multiplication gives ${{a}}^{{e}} \equiv {{modpow(a,e,m)}} \pmod{ {{m}} }$.'
+    explain: 'Modular exponentiation keeps numbers small by reducing after each product.'
+    mistakes:
+      - { value: "a^e", tag: "No modulus", reason: 'Reduce modulo ${{m}}$, not to the raw power.' }
+      - { value: "e % m", tag: "Confused exponent with result", reason: 'The value is $a^e$ reduced mod $m$, not $e$ reduced mod $m$.' }
+      - { value: "modpow(a, e % m, m)", tag: "Reduced exponent incorrectly", reason: 'By Fermat the exponent reduces mod $m-1$ when $m$ is prime, not mod $m$.' }
+
+  - id: nt-gcd
+    topic: numbertheory
+    category: number-theory
+    title: Greatest common divisor
+    variables:
+      - { name: a, kind: int, min: 12, max: 72 }
+      - { name: b, kind: int, min: 12, max: 72 }
+    prompt: 'Find $\gcd({{a}}, {{b}})$.'
+    answer: "gcd(a, b)"
+    hints:
+      - 'Use the Euclidean algorithm: replace $(a,b)$ by $(b, a\bmod b)$.'
+      - 'Continue until the remainder is 0; the last nonzero remainder is the gcd.'
+    solution: 'Euclidean algorithm on $({{a}},{{b}})$ ends at $\gcd = {{gcd(a,b)}}$.'
+    explain: 'Euclid’s algorithm repeatedly replaces the larger by the remainder.'
+    mistakes:
+      - { value: "a * b", tag: "Product", reason: 'The product is a common multiple, not the greatest common divisor.' }
+      - { value: "lcm(a, b)", tag: "Gave LCM", reason: 'Use $\gcd(a,b)=ab/\mathrm{lcm}(a,b)$; here the gcd is smaller.' }
+      - { value: "a % b", tag: "Stopped at first remainder", reason: 'Continue Euclid; a single remainder is not the gcd.' }
+
+  - id: nt-totient
+    topic: numbertheory
+    category: number-theory
+    title: Euler totient
+    variables:
+      - { name: n, kind: int, min: 6, max: 30 }
+    prompt: 'Compute $\varphi({{n}})$, the number of integers in $[1,{{n}}]$ coprime to ${{n}}$.'
+    answer: "totient(n)"
+    hints:
+      - 'If $n=p^k$, $\varphi(p^k)=p^k-p^{k-1}=p^{k-1}(p-1)$.'
+      - 'For coprime factors, $\varphi$ is multiplicative. Factor ${{n}}$ first.'
+    solution: 'Prime factorization gives $\varphi({{n}}) = {{totient(n)}}$.'
+    explain: 'Count numbers not divisible by any prime factor.'
+    mistakes:
+      - { value: "n - 1", tag: "Only removed n", reason: 'Other numbers share factors with ${{n}}$ too.' }
+      - { value: "n", tag: "Counted n itself", reason: '$n$ is not coprime to itself; use the product formula.' }
+      - { value: "divisors(n) ? divisors(n) - 1 : 1", tag: "Confused with divisor count", reason: 'Totient counts coprime residues, not divisors.' }
+
+  - id: nt-divisors
+    topic: numbertheory
+    category: number-theory
+    title: Number of positive divisors
+    variables:
+      - { name: n, kind: int, min: 12, max: 60 }
+    prompt: 'How many positive divisors does ${{n}}$ have?'
+    answer: "divisors(n)"
+    hints:
+      - 'Write $n=\prod p_i^{e_i}$; then $d(n)=\prod(e_i+1)$.'
+      - 'Factor ${{n}}$ into primes first.'
+    solution: 'Factoring ${{n}}$ and multiplying $(e_i+1)$ gives $d({{n}}) = {{divisors(n)}}$.'
+    explain: 'Each exponent choice yields one divisor.'
+    mistakes:
+      - { value: "n / 2", tag: "Rough guess", reason: 'Use the divisor-count formula from prime exponents.' }
+      - { value: "n - 1", tag: "Excluded n", reason: '$n$ is a positive divisor too; use the multiplicative formula.' }
+      - { value: "floor(n / 4)", tag: "Rough guess", reason: 'Use the divisor-count formula from prime exponents.' }
+
+  - id: nt-modinv
+    topic: numbertheory
+    category: number-theory
+    title: Smallest modular inverse
+    variables:
+      - { name: m, kind: choice, choices: [5, 7, 9, 11, 13, 15] }
+    prompt: 'Find the smallest positive integer $x$ such that $2x \equiv 1 \pmod{ {{m}} }$.'
+    answer: "(m + 1) / 2"
+    hints:
+      - 'Solve $2x = 1 + km$ for some integer $k$; since $m$ is odd, $1+m$ is even.'
+      - 'Take $x=(m+1)/2$ and check modulo $m$.'
+    solution: '$2\cdot\frac{ {{m+1}} }{2} = {{m+1}} \equiv 1 \pmod{ {{m}} }$, so $x={{ (m+1)/2 }}$.'
+    explain: 'The inverse of 2 modulo an odd m is $(m+1)/2$.'
+    mistakes:
+      - { value: "m - 1", tag: "Used −1 inverse", reason: '$2(m-1)\equiv -2$, not 1.' }
+      - { value: "m", tag: "Zero residue", reason: '$2m \equiv 0$, not 1.' }
+      - { value: "(m - 1) / 2", tag: "Half of m−1", reason: '$2\cdot\frac{m-1}{2}=m-1\equiv -1$, so take $(m+1)/2$.' }
+
+  # ── Trigonometry ──────────────────────────────────────────────────────────
+  - id: trig-amplitude
+    topic: trig
+    category: trigonometry
+    title: Amplitude of a sine wave
+    variables:
+      - { name: a, kind: int, min: 2, max: 9 }
+      - { name: b, kind: int, min: 2, max: 7 }
+    prompt: 'What is the amplitude of $y = {{a}}\sin({{b}}x)$?'
+    answer: "a"
+    hints:
+      - 'For $y=A\sin(Bx)$, the amplitude is $|A|$.'
+      - 'The coefficient in front of the sine is ${{a}}$.'
+    solution: 'Amplitude $= |{{a}}| = {{a}}$; ${{b}}$ changes the period, not the height.'
+    explain: 'Amplitude is the multiplier in front of sin.'
+    mistakes:
+      - { value: "b", tag: "Used frequency coefficient", reason: 'The coefficient inside sin, ${{b}}$, sets the period.' }
+      - { value: "a * b", tag: "Multiplied coefficients", reason: 'Only the outer coefficient is the amplitude.' }
+      - { value: "a / 2", tag: "Halved", reason: 'Amplitude is $|A|$, without halving.' }
+
+  - id: trig-period-coeff
+    topic: trig
+    category: trigonometry
+    title: Period coefficient
+    variables:
+      - { name: b, kind: int, min: 2, max: 6 }
+    prompt: 'The period of $y=\sin( {{b}} x)$ is $\frac{2\pi}{k}$. Find $k$.'
+    answer: "b"
+    hints:
+      - 'For $y=\sin(Bx)$, the period is $2\pi/B$.'
+      - 'Compare $2\pi/B$ with $2\pi/k$.'
+    solution: 'Period $= 2\pi/{{b}}$, so $k={{b}}$.'
+    explain: 'B stretches horizontally and divides the period.'
+    mistakes:
+      - { value: "2 * b", tag: "Doubled", reason: 'The period numerator is $2\pi$ already; denominator is just $B={{b}}$.' }
+      - { value: "1 / b", tag: "Inverted", reason: 'Formula gives period $2\pi/B$, so $k=B$.' }
+      - { value: "b * b", tag: "Squared", reason: 'No square is needed in $2\pi/k$.' }
+
+  - id: trig-identity
+    topic: trig
+    category: trigonometry
+    title: Pythagorean identity
+    variables:
+      - { name: t, kind: choice, choices: [15, 30, 45, 60, 75] }
+    prompt: 'Evaluate $\sin^2({{t}}^\circ) + \cos^2({{t}}^\circ)$.'
+    answer: "1"
+    hints:
+      - 'This is the Pythagorean identity for any angle.'
+      - 'On the unit circle, $x^2+y^2=1$.'
+    solution: 'For every angle $\theta$, $\sin^2\theta+\cos^2\theta=1$; in particular at ${{t}}^\circ$.'
+    explain: 'Unit circle: $(\cos\theta,\sin\theta)$ lies on $x^2+y^2=1$.'
+    mistakes:
+      - { value: "0", tag: "Thought terms cancel", reason: 'Both are squares (nonnegative) and add to 1.' }
+      - { value: "2", tag: "Confused with 2 sin cos", reason: '$2\sin\theta\cos\theta=\sin 2\theta$, not the sum of squares.' }
+      - { value: "0.5", tag: "Used sin 30° value", reason: 'The identity holds for every angle and equals 1.' }
+
+  # ── Complex numbers ───────────────────────────────────────────────────────
+  - id: cx-mult-real
+    topic: complex
+    category: complex
+    title: Real part of a complex product
+    variables:
+      - { name: a, kind: int, min: 1, max: 5 }
+      - { name: b, kind: int, min: 1, max: 5 }
+      - { name: c, kind: int, min: 1, max: 5 }
+      - { name: d, kind: int, min: 1, max: 5 }
+    prompt: 'For $z={{a}}+{{b}}i$ and $w={{c}}+{{d}}i$, find $\operatorname{Re}(zw)$.'
+    answer: "a * c - b * d"
+    hints:
+      - 'Multiply: $(a+bi)(c+di) = (ac-bd) + (ad+bc)i$.'
+      - 'Take the real part, using $i^2=-1$.'
+    solution: 'Real part $= ac - bd = {{a}}\cdot{{c}} - {{b}}\cdot{{d}} = {{a*c-b*d}}$.'
+    explain: 'The $i^2$ term turns the imaginary product into a negative real term.'
+    mistakes:
+      - { value: "a * c + b * d", tag: "Forgot i² = −1", reason: 'The term $(bi)(di)= -bd$ contributes negatively.' }
+      - { value: "a * d + b * c", tag: "Gave imaginary part", reason: 'That is $\operatorname{Im}(zw)$, not the real part.' }
+      - { value: "a * c - a * d", tag: "Mixed products", reason: 'The imaginary terms multiply as $b\cdot d$, not $a\cdot d$.' }
+
+  - id: cx-mod-triple
+    topic: complex
+    category: complex
+    title: Modulus of a complex number
+    variables:
+      - { name: k, kind: int, min: 1, max: 4 }
+    prompt: 'Find $|{{3*k}} + {{4*k}}i|$.'
+    answer: "5 * k"
+    hints:
+      - 'Modulus $|a+bi| = \sqrt{a^2+b^2}$.'
+      - 'The triple $({{3*k}}, {{4*k}}, {{5*k}})$ is a scaled $3$-$4$-$5$ triangle.'
+    solution: '$|{{3*k}}+{{4*k}}i| = \sqrt{({{3*k}})^2+({{4*k}})^2} = \sqrt{ {{9*k*k}} + {{16*k*k}} } = \sqrt{ {{25*k*k}} } = {{5*k}}$.'
+    explain: 'Modulus is the distance from the origin in the Argand plane.'
+    mistakes:
+      - { value: "3 * k + 4 * k", tag: "Added components", reason: 'Use the Pythagorean sum of squares, not $a+b$.' }
+      - { value: "7 * k", tag: "Sum of absolute values", reason: 'Real and imaginary parts are perpendicular; use $\sqrt{a^2+b^2}$.' }
+      - { value: "12 * k * k", tag: "Forgot square root", reason: 'Take the square root after summing squares.' }
+
+  - id: cx-i-power-mod
+    topic: complex
+    category: complex
+    title: Modulus of a power
+    variables:
+      - { name: n, kind: int, min: 2, max: 6, step: 2 }
+    prompt: 'Find $|(1+i)^{ {{n}} }|$.'
+    answer: "2^(n / 2)"
+    hints:
+      - '$|z^n| = |z|^n$.'
+      - '$|1+i| = \sqrt2$.'
+    solution: '$|(1+i)^{{n}}| = (\sqrt2)^{{n}} = 2^{ {{n}}/2 } = {{2^(n/2)}}$.'
+    explain: 'Moduli multiply under powers.'
+    mistakes:
+      - { value: "n", tag: "Linear guess", reason: 'Modulus is multiplicative: $|z^n|=|z|^n$, not $n|z|$.' }
+      - { value: "2^n", tag: "Squared modulus twice", reason: '$|1+i|=\sqrt2$, so $(\sqrt2)^n=2^{n/2}$.' }
+      - { value: "2^(n - 1)", tag: "Wrong exponent", reason: 'Exponent of 2 is $n/2={{n/2}}$.' }
+
+  # ── Quaternions ───────────────────────────────────────────────────────────
+  - id: quat-norm
+    topic: quaternion
+    category: quaternion
+    title: Norm of a pure quaternion
+    variables:
+      - { name: s, kind: int, min: 1, max: 3 }
+    prompt: 'Find the norm $|q|$ of $q = {{2*s}}i + {{3*s}}j + {{6*s}}k$.'
+    answer: "7 * s"
+    hints:
+      - '$|ai+bj+ck| = \sqrt{a^2+b^2+c^2}$.'
+      - '$2^2+3^2+6^2 = 4+9+36 = 49$.'
+    solution: '$|q| = \sqrt{({{2*s}})^2+({{3*s}})^2+({{6*s}})^2} = \sqrt{49 {{s}}^2} = {{7*s}}$.'
+    explain: 'Norm generalises the complex modulus to four components.'
+    mistakes:
+      - { value: "11 * s", tag: "Added components", reason: 'Use the square root of sum of squares, not sum of components.' }
+      - { value: "6 * s", tag: "Used only k coefficient", reason: 'Include all three vector coefficients.' }
+      - { value: "36 * s * s", tag: "Forgot square root", reason: 'Take the square root of $49s^2$.' }
+
+  - id: quat-real-product
+    topic: quaternion
+    category: quaternion
+    title: Real part of pure-quaternion product
+    variables:
+      - { name: a, kind: int, min: -3, max: 3 }
+      - { name: b, kind: int, min: -3, max: 3 }
+      - { name: c, kind: int, min: -3, max: 3 }
+      - { name: d, kind: int, min: -3, max: 3 }
+      - { name: e, kind: int, min: -3, max: 3 }
+      - { name: f, kind: int, min: -3, max: 3 }
+    prompt: 'For pure quaternions $u = {{a}}i + {{b}}j + {{c}}k$ and $v = {{d}}i + {{e}}j + {{f}}k$, what is the real part of $uv$?'
+    answer: "-(a*d + b*e + c*f)"
+    hints:
+      - 'For pure quaternions, $uv = u\times v - (u\cdot v)$.'
+      - '$i^2=j^2=k^2=-1$, so the real part is the negative dot product.'
+    solution: 'The real part is $-({{a}}\cdot{{d}} + {{b}}\cdot{{e}} + {{c}}\cdot{{f}}) = -{{a*d+b*e+c*f}} = {{-(a*d+b*e+c*f)}}$.'
+    explain: 'Pure quaternion product = cross product (vector part) − dot product (real part).'
+    mistakes:
+      - { value: "a * d + b * e + c * f", tag: "Forgot minus sign", reason: 'Since $i^2=j^2=k^2=-1$, the real part is negative dot product.' }
+      - { value: "a * d - b * e + c * f", tag: "Mixed signs", reason: 'All three squares contribute $-1$; use $-(ad+be+cf)$.' }
+      - { value: "a * d", tag: "Only i term", reason: 'Include $be$ and $cf$ too.' }
+
+  - id: quat-rotation-angle
+    topic: quaternion
+    category: quaternion
+    title: Rotation angle from a unit quaternion
+    variables:
+      - { name: h, kind: choice, choices: [15, 30, 45, 60] }
+    derived:
+      - { name: ans, expr: "2 * h" }
+    prompt: 'A unit quaternion has scalar part $\cos(\theta/2)=\cos({{h}}^\circ)$. What is the rotation angle $\theta$ in degrees?'
+    answer: "ans"
+    hints:
+      - 'A unit quaternion is $q=\cos(\theta/2)+\sin(\theta/2)u$.'
+      - 'If $\theta/2={{h}}^\circ$, then $\theta={{2*h}}^\circ$.'
+    solution: 'From $\theta/2 = {{h}}^\circ$, we get $\theta = 2\cdot{{h}}^\circ = {{ans}}^\circ$.'
+    explain: 'Quaternions encode half-angles — a $2\theta$ rotation appears as $\theta$ in $q$.'
+    mistakes:
+      - { value: "h", tag: "Forgot factor 2", reason: 'Scalar part is $\cos(\theta/2)$; the actual rotation angle is twice that.' }
+      - { value: "180 - h", tag: "Used supplement", reason: 'No supplement here: $\theta=2\cdot{{h}}^\circ$.' }
+      - { value: "90 - h", tag: "Complement", reason: 'Complement has no role in $\cos(\theta/2)$.' }
+
+  # ── Geometry ──────────────────────────────────────────────────────────────
+  - id: geo-distance
+    topic: geometry
+    category: geometry
+    title: Distance between points
+    variables:
+      - { name: s, kind: int, min: 1, max: 4 }
+    prompt: 'Find the distance between $(1, 2)$ and $({{1+3*s}}, {{2+4*s}})$.'
+    answer: "5 * s"
+    hints:
+      - 'Distance $= \sqrt{(x_2-x_1)^2 + (y_2-y_1)^2}$.'
+      - 'Differences are ${{3*s}}$ and ${{4*s}}$, a scaled $3$-$4$-$5$ triangle.'
+    solution: '$\Delta x={{3*s}}$, $\Delta y={{4*s}}$; distance $=\sqrt{({{3*s}})^2+({{4*s}})^2} = \sqrt{25 {{s}}^2} = {{5*s}}$.'
+    explain: 'Pythagoras gives the Euclidean distance.'
+    mistakes:
+      - { value: "7 * s", tag: "Added deltas", reason: 'Add squares, then square root — not add side lengths.' }
+      - { value: "12 * s * s", tag: "Forgot square root", reason: 'Distance is $\sqrt{25s^2}=5s$.' }
+      - { value: "3 * s + 4 * s", tag: "Used Manhattan distance", reason: 'Use Euclidean $\sqrt{\Delta x^2+\Delta y^2}$.' }
+
+  - id: geo-midpoint
+    topic: geometry
+    category: geometry
+    title: Midpoint coordinate sum
+    variables:
+      - { name: a, kind: int, min: 1, max: 5 }
+      - { name: b, kind: int, min: 1, max: 5 }
+      - { name: m, kind: int, min: 1, max: 4 }
+      - { name: n, kind: int, min: 1, max: 4 }
+    derived:
+      - { name: x2, expr: "a + 2 * m" }
+      - { name: y2, expr: "b + 2 * n" }
+    prompt: 'Find the sum of the coordinates of the midpoint of $P({{a}}, {{b}})$ and $Q({{x2}}, {{y2}})$.'
+    answer: "a + m + b + n"
+    hints:
+      - 'Midpoint $= (\frac{x_1+x_2}{2}, \frac{y_1+y_2}{2})$.'
+      - 'Here differences are even: $x_2-x_1={{2*m}}$, $y_2-y_1={{2*n}}$.'
+    solution: 'Midpoint $= ({{a+m}}, {{b+n}})$; sum $= {{a+m}} + {{b+n}} = {{a+m+b+n}}$.'
+    explain: 'Average each coordinate.'
+    mistakes:
+      - { value: "a + b + x2 + y2", tag: "Forgot divide by 2", reason: 'Midpoint averages the endpoints.' }
+      - { value: "a + b + 2 * m + n", tag: "One coordinate not halved", reason: 'Both increments are halved: midpoint is $({{a+m}}, {{b+n}})$.' }
+      - { value: "a + b + m + 2 * n", tag: "Mixed increments", reason: 'Both increments are $m$ and $n$: $({{a+m}},{{b+n}})$.' }
+
+  - id: geo-triangle-area
+    topic: geometry
+    category: geometry
+    title: Triangle area
+    variables:
+      - { name: k, kind: int, min: 1, max: 6 }
+      - { name: h, kind: int, min: 1, max: 6 }
+    derived:
+      - { name: b, expr: "2 * k" }
+    prompt: 'A triangle has base ${{b}}$ and height ${{h}}$. Find its area.'
+    answer: "k * h"
+    hints:
+      - 'Area $= \frac12 \cdot \text{base}\cdot\text{height}$.'
+      - 'Here $\frac12\cdot{{b}} = {{k}}$.'
+    solution: 'Area $= \frac12\cdot{{b}}\cdot{{h}} = {{k}}\cdot{{h}} = {{k*h}}$.'
+    explain: 'Triangle area is half the rectangle.'
+    mistakes:
+      - { value: "b * h", tag: "Forgot half", reason: 'Triangle area is half of base × height.' }
+      - { value: "k * h / 2", tag: "Halved twice", reason: 'Base is already ${{b}} = 2\cdot{{k}}$, so half gives ${{k}}h$.' }
+      - { value: "b + h", tag: "Added", reason: 'Area uses multiplication, not addition.' }
+
+  - id: geo-circle-area
+    topic: geometry
+    category: geometry
+    title: Circle area coefficient
+    variables:
+      - { name: r, kind: int, min: 2, max: 9 }
+    prompt: 'A circle has radius ${{r}}$. Its area is $k\pi$. Find $k$.'
+    answer: "r^2"
+    hints:
+      - 'Area $= \pi r^2$.'
+      - 'Substitute $r={{r}}$.'
+    solution: '$A = \pi\cdot{{r}}^2 = {{r^2}}\pi$, so $k={{r^2}}$.'
+    explain: 'Area scales with the square of the radius.'
+    mistakes:
+      - { value: "2 * r", tag: "Used circumference", reason: 'Circumference is $2\pi r$; area is $\pi r^2$.' }
+      - { value: "r", tag: "Dropped square", reason: 'Square the radius.' }
+      - { value: "4 * r^2", tag: "Used diameter factor", reason: 'Use $r^2$, not $(2r)^2$.' }
+
+  # ── Graphs ────────────────────────────────────────────────────────────────
+  - id: graph-euler-faces
+    topic: graphs
+    category: graphs
+    title: Faces from Euler’s formula
+    variables:
+      - { name: v, kind: int, min: 5, max: 10 }
+      - { name: extra, kind: int, min: 1, max: 4 }
+    derived:
+      - { name: e, expr: "v + extra" }
+    prompt: 'A connected planar graph has $V={{v}}$ vertices and $E={{e}}$ edges. Find the number of faces $F$ (including the outer face).'
+    answer: "e - v + 2"
+    hints:
+      - 'Euler’s formula: $V - E + F = 2$.'
+      - 'Solve for $F = 2 - V + E$.'
+    solution: '$F = 2 - V + E = 2 - {{v}} + {{e}} = {{e-v+2}}$.'
+    explain: 'Every connected planar map satisfies $V-E+F=2$.'
+    mistakes:
+      - { value: "e - v", tag: "Forgot +2", reason: 'Euler’s formula is $V-E+F=2$, so $F=E-V+2$.' }
+      - { value: "v - e + 2", tag: "Sign flipped", reason: 'Rearrange carefully: $F=2-V+E$.' }
+      - { value: "e + v - 2", tag: "Added instead of subtracted", reason: 'Use $F=2-V+E$, not $E+V-2$.' }
+
+  - id: graph-tree-edges
+    topic: graphs
+    category: graphs
+    title: Edges in a tree
+    variables:
+      - { name: v, kind: int, min: 4, max: 12 }
+    prompt: 'A tree has ${{v}}$ vertices. How many edges does it have?'
+    answer: "v - 1"
+    hints:
+      - 'A tree is connected and acyclic.'
+      - 'Every new vertex adds exactly one edge: $E=V-1$.'
+    solution: 'For a tree, $E=V-1={{v}}-1={{v-1}}$.'
+    explain: 'Subtracting one edge from a cycle gives a tree; with no cycles, $E=V-1$.'
+    mistakes:
+      - { value: "v", tag: "Cycle edges", reason: 'A connected graph with $V$ edges contains a cycle.' }
+      - { value: "v + 1", tag: "Extra edge", reason: 'Trees have exactly $V-1$ edges.' }
+      - { value: "2 * v", tag: "Doubled", reason: 'Each edge has two ends, but count edges not incidences.' }
+
+  - id: graph-kn-edges
+    topic: graphs
+    category: graphs
+    title: Edges in a complete graph
+    variables:
+      - { name: n, kind: int, min: 4, max: 9 }
+    prompt: 'How many edges does the complete graph $K_{ {{n}} }$ have?'
+    answer: "n * (n - 1) / 2"
+    hints:
+      - 'Each unordered pair of vertices is an edge.'
+      - 'Choose 2 vertices from ${{n}}$: $\binom{ {{n}} }{2}$.'
+    solution: '$\binom{ {{n}} }{2} = \frac{ {{n}}({{n}}-1)}{2} = {{n*(n-1)/2}}$.'
+    explain: 'Count unordered pairs of vertices.'
+    mistakes:
+      - { value: "n * (n - 1)", tag: "Counted ordered pairs", reason: 'Divide by 2 because an edge is unordered.' }
+      - { value: "n * n", tag: "Included loops", reason: 'Simple graphs have no loops; count distinct pairs.' }
+      - { value: "n * (n + 1) / 2", tag: "Off-by-one", reason: 'Each vertex connects to $n-1$ others, not $n$.' }
+
+  # ── Patterns & tricks ─────────────────────────────────────────────────────
+  - id: pat-diff-squares
+    topic: patterns
+    category: patterns
+    title: Difference of squares
+    variables:
+      - { name: a, kind: int, min: 11, max: 25 }
+      - { name: b, kind: int, min: 1, max: 9 }
+    prompt: 'Compute ${{a}}^2 - {{b}}^2$ mentally.'
+    answer: "a^2 - b^2"
+    hints:
+      - 'Use $a^2-b^2=(a-b)(a+b)$.'
+      - 'Multiply ${{a-b}}$ by ${{a+b}}$.'
+    solution: '${{a}}^2-{{b}}^2 = ({{a-b}})({{a+b}}) = {{a^2-b^2}}$.'
+    explain: 'Difference of squares factors into sum × difference.'
+    mistakes:
+      - { value: "(a - b)^2", tag: "Squared the difference", reason: '$(a-b)^2=a^2-2ab+b^2$, not $a^2-b^2$.' }
+      - { value: "a^2 + b^2", tag: "Added squares", reason: 'Subtract $b^2$, do not add.' }
+      - { value: "(a + b)^2", tag: "Squared the sum", reason: 'Use $(a-b)(a+b)$.' }
+
+  - id: pat-near100
+    topic: patterns
+    category: patterns
+    title: Multiply numbers just below 100
+    variables:
+      - { name: a, kind: int, min: 1, max: 9 }
+      - { name: b, kind: int, min: 1, max: 9 }
+    derived:
+      - { name: x, expr: "100 - a" }
+      - { name: y, expr: "100 - b" }
+    prompt: 'Compute ${{x}} \times {{y}}$ mentally.'
+    answer: "x * y"
+    hints:
+      - 'Write ${{x}}=100-{{a}}$ and ${{y}}=100-{{b}}$.'
+      - '$(100-a)(100-b) = 100(100-a-b)+ab$.'
+    solution: '${{x}}\cdot{{y}} = 100(100-{{a}}-{{b}}) + {{a}}\cdot{{b}} = {{100*(100-a-b)}} + {{a*b}} = {{x*y}}$.'
+    explain: 'Near-100 products use deficits from 100.'
+    mistakes:
+      - { value: "10000 - (a + b)", tag: "Forgot place value", reason: 'The cross terms are hundreds: $100(100-a-b)$.' }
+      - { value: "10000 - 100 * (a + b)", tag: "Forgot +ab", reason: 'Add the small product $ab={{a*b}}$ back.' }
+      - { value: "x * y + 100", tag: "Extra 100", reason: 'Recheck the expansion $(100-a)(100-b)$.' }
+
+  - id: pat-square-end5
+    topic: patterns
+    category: patterns
+    title: Square a number ending in 5
+    variables:
+      - { name: a, kind: int, min: 1, max: 9 }
+    derived:
+      - { name: n, expr: "10 * a + 5" }
+    prompt: 'Compute ${{n}}^2$.'
+    answer: "n^2"
+    hints:
+      - 'For $(10a+5)^2$, compute $a(a+1)$ then append 25.'
+      - 'Here $a={{a}}$, so $a(a+1)={{a*(a+1)}}$.'
+    solution: '${{n}}^2 = (10\cdot{{a}}+5)^2 = 100\cdot{{a*(a+1)}} + 25 = {{n^2}}$.'
+    explain: 'Numbers ending in 5 follow the $a(a+1)$-then-25 shortcut.'
+    mistakes:
+      - { value: "100 * a^2 + 25", tag: "Missed middle term", reason: 'Use $a(a+1)$: the middle term is $100a$.' }
+      - { value: "n * 10 * a + 25", tag: "Wrong cross term", reason: '$100a(a+1) = 100a^2+100a$; add 25.' }
+      - { value: "10 * a^2 + 25", tag: "Missing factor 100", reason: 'The prefix shifts two digits: multiply by 100.' }
+
+  - id: pat-sum-odds
+    topic: patterns
+    category: patterns
+    title: Sum of the first n odd numbers
+    variables:
+      - { name: n, kind: int, min: 3, max: 12 }
+    prompt: 'Compute $1 + 3 + 5 + \cdots + {{2*n-1}}$.'
+    answer: "n^2"
+    hints:
+      - 'The sum of the first $n$ odd numbers is a perfect square.'
+      - 'There are ${{n}}$ terms; try $n^2$.'
+    solution: 'The first ${{n}}$ odd numbers sum to ${{n}}^2 = {{n^2}}$.'
+    explain: 'Each square is built by adding the next odd number (gnomon).'
+    mistakes:
+      - { value: "2 * n - 1", tag: "Gave last term", reason: 'The last term is the ${{n}}$-th odd number; the sum is $n^2$.' }
+      - { value: "n * (n + 1) / 2", tag: "Sum of integers", reason: 'That sums $1+2+\cdots+n$, not odd numbers.' }
+      - { value: "2 * n^2", tag: "Extra factor 2", reason: '$1+3+\cdots+(2n-1)=n^2$.' }
+
+  # ── Mental math & trainer templates ───────────────────────────────────────
+  - id: mental-add
+    topic: mental
+    category: mental
+    title: Two-digit addition
+    variables:
+      - { name: a, kind: int, min: 12, max: 89 }
+      - { name: b, kind: int, min: 12, max: 89 }
+    prompt: 'Compute ${{a}} + {{b}}$.'
+    answer: "a + b"
+    hints:
+      - 'Round one number to a friendly ten, then adjust.'
+      - 'Example: ${{a}} + {{b}} = {{a}} + {{b}}$.'
+    solution: '${{a}} + {{b}} = {{a+b}}$.'
+    explain: 'Break into tens and ones, then add.'
+    mistakes:
+      - { value: "a + b - 10", tag: "Carry slip", reason: 'Check the tens column: the sum is ${{a+b}}$.' }
+      - { value: "a + b + 10", tag: "Extra ten", reason: 'Recount the tens digit.' }
+      - { value: "a - b", tag: "Subtracted", reason: 'The sign is plus.' }
+
+  - id: mental-mul
+    topic: mental
+    category: mental
+    title: Multiply by a one-digit number
+    variables:
+      - { name: a, kind: int, min: 12, max: 29 }
+      - { name: b, kind: int, min: 3, max: 9 }
+    prompt: 'Compute ${{a}} \times {{b}}$.'
+    answer: "a * b"
+    hints:
+      - 'Split ${{a}}$ into tens and ones: $({{a-a%10}} + {{a%10}})\cdot{{b}}$.'
+      - 'Multiply each part by ${{b}}$, then add.'
+    solution: '${{a}}\times{{b}} = {{a*b}}$.'
+    explain: 'Distribute multiplication over tens and ones.'
+    mistakes:
+      - { value: "a * (b - 1)", tag: "One group short", reason: 'Add one more group of ${{a}}$: the product is ${{a*b}}$.' }
+      - { value: "a * (b + 1)", tag: "One group extra", reason: 'Use exactly ${{b}}$ groups.' }
+      - { value: "a + b", tag: "Added", reason: 'Multiplication is repeated addition; use $a\cdot b$.' }

@@ -1,0 +1,290 @@
+# Hand-authored YAML task sets for the four visual training grounds.
+version: 1
+sets:
+  forge:
+    - id: forge-1
+      type: choice
+      topic: forge
+      subtopic: transformations
+      title: Translation right & up
+      prompt: 'The graph of $f(x)=x^2$ is shifted 3 units right and 2 units up. Which rule gives the new function?'
+      options:
+        - { text: '$g(x)=(x-3)^2+2$', reason: 'Correct: right 3 means $x-3$; up 2 means $+2$.' }
+        - { text: '$g(x)=(x+3)^2+2$', reason: 'Inside the function, $x+3$ shifts left, not right.' }
+        - { text: '$g(x)=(x-3)^2-2$', reason: 'The outside $-2$ shifts down, not up.' }
+        - { text: '$g(x)=x^2-3x+2$', reason: 'That changes the shape; it is not a rigid translation.' }
+      correct_index: 0
+      hints:
+        - 'Horizontal shifts act inside the function on $x$; vertical shifts add outside.'
+        - '“Right 3” replaces $x$ by $x-3$; “up 2” adds 2 outside.'
+      solution: 'Right 3: $f(x-3)=(x-3)^2$. Up 2: $(x-3)^2+2$.'
+      explain: 'Translations: $f(x-h)+k$ shifts right $h$, up $k$.'
+    - id: forge-2
+      type: choice
+      topic: forge
+      subtopic: transformations
+      title: Reflection and stretch
+      prompt: 'Start with $f(x)=\sqrt{x}$. Reflect in the x-axis and stretch vertically by factor 2. Which rule matches?'
+      options:
+        - { text: '$g(x)=-2\sqrt{x}$', reason: 'Correct: stretch by 2 multiplies outside; reflection negates outside.' }
+        - { text: '$g(x)=2\sqrt{-x}$', reason: 'Negating the input reflects horizontally across the y-axis, not the x-axis.' }
+        - { text: '$g(x)=-\sqrt{2x}$', reason: 'A factor inside the root compresses horizontally; vertical stretch is outside.' }
+        - { text: '$g(x)=2-\sqrt{x}$', reason: 'That is a vertical shift, not a stretch and reflection.' }
+      correct_index: 0
+      hints:
+        - 'Outside transformations multiply the whole function value.'
+        - 'Reflection in the x-axis sends $y$ to $-y$; a vertical stretch multiplies $y$ by 2.'
+      solution: 'Multiply the output by $-2$: $g(x)=-2\sqrt{x}$.'
+      explain: 'Vertical operations act on the output: $g(x)=a f(x)$ with $a=-2$.'
+    - id: forge-3
+      type: numeric
+      topic: forge
+      subtopic: blocks
+      title: Evaluate a composed rule
+      prompt: 'A Forge chain is $g(x)=2(x-1)^2+3$. What is $g(4)$?'
+      answer: 21
+      answer_display: '21'
+      tolerance: 1.0e-6
+      hints:
+        - 'First compute $4-1=3$.'
+        - 'Square 3, multiply by 2, then add 3.'
+      solution: '$g(4)=2(3)^2+3=2\cdot9+3=21$.'
+      explain: 'Inside → square → multiply → add.'
+      mistakes:
+        - { value: 19, tag: 'Forgot +3', reason: 'Add the outside constant: $18+3=21$.' }
+        - { value: 11, tag: 'Used 2x−1', reason: 'Subtract inside the square before squaring: $(4-1)^2=9$.' }
+        - { value: 35, tag: 'Added before squaring', reason: 'Square first: $4-1=3$, $3^2=9$.' }
+    - id: forge-4
+      type: numeric
+      topic: forge
+      subtopic: blocks
+      title: Solve from the graph
+      prompt: 'For $g(x)=|x+2|-5$, which value of $x$ makes $g(x)=0$? Give the larger solution.'
+      answer: 3
+      answer_display: '3'
+      tolerance: 1.0e-6
+      hints:
+        - 'Set $|x+2|-5=0$, so $|x+2|=5$.'
+        - 'Solve $x+2=5$ or $x+2=-5$.'
+      solution: '$|x+2|=5$ gives $x=3$ or $x=-7$; the larger is $3$.'
+      explain: 'Absolute value equations split into two cases.'
+      mistakes:
+        - { value: -7, tag: 'Chose the smaller solution', reason: 'The two solutions are 3 and −7; the larger is 3.' }
+        - { value: 5, tag: 'Forgot shift inside', reason: 'Solve $x+2=5$ to get $x=3$.' }
+        - { value: 7, tag: 'Sign error', reason: '$x+2=5\Rightarrow x=3$.' }
+
+  systems:
+    - id: systems-1
+      type: choice
+      topic: systems
+      subtopic: conics
+      title: Identify the conic
+      prompt: 'Which curve is $x^2/25 + y^2/9 = 1$?'
+      options:
+        - { text: 'Ellipse', reason: 'Correct: both squares have positive coefficients summing to 1 with unequal denominators.' }
+        - { text: 'Hyperbola', reason: 'A hyperbola needs opposite signs between the $x^2$ and $y^2$ terms.' }
+        - { text: 'Parabola', reason: 'A parabola has only one squared variable (or an eccentricity of 1).' }
+        - { text: 'Circle', reason: 'A circle needs equal denominators; 25 ≠ 9.' }
+      correct_index: 0
+      hints:
+        - 'Both squared terms are positive; compare denominators.'
+        - 'Unequal denominators ⇒ ellipse; equal ⇒ circle.'
+      solution: 'Both coefficients positive and denominators unequal: ellipse with semi-axes 5 and 3.'
+      explain: 'Standard form $\frac{x^2}{a^2}+\frac{y^2}{b^2}=1$ (a>b) is an ellipse.'
+    - id: systems-2
+      type: choice
+      topic: systems
+      subtopic: linear-systems
+      title: Classify the system
+      prompt: 'For the system $2x+3y=12$ and $4x+6y=24$, what is true?'
+      options:
+        - { text: 'Infinitely many solutions', reason: 'Correct: the second equation is twice the first.' }
+        - { text: 'No solution', reason: 'No solution requires parallel distinct lines with the same slope but different intercepts.' }
+        - { text: 'Exactly one solution $(0,4)$', reason: 'The second equation is dependent, so solutions form a whole line.' }
+        - { text: 'Exactly one solution $(3,2)$', reason: 'That point works, but every point on the line works.' }
+      correct_index: 0
+      hints:
+        - 'Compare the two equations: multiply the first by 2.'
+        - 'Dependent equations represent the same line.'
+      solution: 'Equation 2 is $2\times$ equation 1, so both describe the line $2x+3y=12$: infinitely many solutions.'
+      explain: 'Dependent system ⇒ same line ⇒ infinitely many solutions.'
+    - id: systems-3
+      type: numeric
+      topic: systems
+      subtopic: linear-systems
+      title: Intersection point
+      prompt: 'Solve the system $x+y=7$ and $x-y=1$. What is $x$?'
+      answer: 4
+      answer_display: '4'
+      tolerance: 1.0e-6
+      hints:
+        - 'Add the two equations to eliminate $y$.'
+        - '$2x=8$.'
+      solution: 'Adding: $2x=8\Rightarrow x=4$ (and $y=3$).'
+      explain: 'Elimination by adding equations.'
+      mistakes:
+        - { value: 3, tag: 'Found y instead', reason: 'Adding gives $2x=8$, so $x=4$; $y=3$.' }
+        - { value: 8, tag: 'Forgot divide by 2', reason: '$2x=8$, so $x=4$.' }
+        - { value: 1, tag: 'Used difference', reason: '$x-y=1$ is a difference, not $x$.' }
+    - id: systems-4
+      type: choice
+      topic: systems
+      subtopic: dynamics
+      title: Equilibrium stability
+      prompt: 'For $y''=(y-1)(3-y)$, which equilibrium is stable?'
+      options:
+        - { text: '$y=3$', reason: 'Correct: for $1<y<3$, $y''>0$; for $y>3$, $y''<0$ — solutions move toward 3.' }
+        - { text: '$y=1$', reason: 'Near $y=1$ below it, $(y-1)<0$ and $(3-y)>0$, so $y''<0$ and solutions move away.' }
+        - { text: '$y=2$', reason: '$y=2$ is not an equilibrium: $(2-1)(3-2)=1\ne0$.' }
+        - { text: 'Both $y=1$ and $y=3$', reason: 'Only one has the restoring sign on both sides.' }
+      correct_index: 0
+      hints:
+        - 'Equilibria solve $y''=0$: here $y=1$ and $y=3$.'
+        - 'Check the sign of $y''$ just below and above each equilibrium.'
+      solution: 'Near 3, $y''$ is positive below and negative above, so trajectories converge to $y=3$. Near 1 they diverge.'
+      explain: 'Stable when the vector field points toward the equilibrium on both sides.'
+
+  matrix:
+    - id: matrix-1
+      type: numeric
+      topic: matrix
+      subtopic: determinant
+      title: Read the determinant
+      prompt: 'A linear map has matrix $[[3, 1], [2, 4]]$. What is its determinant?'
+      answer: 10
+      answer_display: '10'
+      tolerance: 1.0e-6
+      hints:
+        - 'For $[[a,b],[c,d]]$, $\det=ad-bc$.'
+        - '$3\cdot4 - 1\cdot2$.'
+      solution: '$\det = 3\cdot4 - 1\cdot2 = 12-2=10$.'
+      explain: 'The determinant scales area by 10 (and preserves orientation).'
+      mistakes:
+        - { value: 14, tag: 'Added products', reason: 'Subtract the off-diagonal product: $12-2=10$.' }
+        - { value: 5, tag: 'Used half', reason: 'No halving in a 2×2 determinant.' }
+        - { value: -10, tag: 'Flipped order', reason: 'Main diagonal minus off-diagonal: $12-2=10$.' }
+    - id: matrix-2
+      type: numeric
+      topic: matrix
+      subtopic: matrix-vector
+      title: Image of e₁
+      prompt: 'A matrix sends $e_1=(1,0)$ to $(3,-2)$ and $e_2=(0,1)$ to $(1,5)$. What is the bottom-left entry $c$?'
+      answer: -2
+      answer_display: '−2'
+      tolerance: 1.0e-6
+      hints:
+        - 'The first column is the image of $e_1$.'
+        - 'Column 1 is $(a,c)^T$.'
+      solution: 'First column $=(3,-2)^T$, so $c=-2$.'
+      explain: 'Columns of a matrix are the images of the standard basis vectors.'
+      mistakes:
+        - { value: 3, tag: 'Top-left entry', reason: '3 is the top entry $a$; the bottom-left is $c=-2$.' }
+        - { value: 5, tag: 'Bottom-right entry', reason: '5 comes from the image of $e_2$.' }
+        - { value: 2, tag: 'Dropped sign', reason: 'The image is $(3,-2)$, so $c=-2$.' }
+    - id: matrix-3
+      type: choice
+      topic: matrix
+      subtopic: classification
+      title: Transformation type
+      prompt: 'Which matrix is a pure rotation by 90° counterclockwise?'
+      options:
+        - { text: '$[[0,-1],[1,0]]$', reason: 'Correct: it sends $(1,0)\to(0,1)$ and $(0,1)\to(-1,0)$.' }
+        - { text: '$[[1,0],[0,1]]$', reason: 'That is the identity map, not a 90° rotation.' }
+        - { text: '$[[0,1],[1,0]]$', reason: 'That reflects across the line $y=x$.' }
+        - { text: '$[[0,1],[-1,0]]$', reason: 'That rotates clockwise by 90°.' }
+      correct_index: 0
+      hints:
+        - 'A 90° CCW rotation sends $e_1$ to $e_2$ and $e_2$ to $-e_1$.'
+        - 'Build columns from those images.'
+      solution: 'Columns are images of $e_1=(0,1)$ and $e_2=(-1,0)$: $[[0,-1],[1,0]]$.'
+      explain: 'Read transformation matrices column by column.'
+    - id: matrix-4
+      type: numeric
+      topic: matrix
+      subtopic: eigen
+      title: Trace and eigenvalues
+      prompt: 'For $A=[[4,1],[2,3]]$, what is the sum of its eigenvalues?'
+      answer: 7
+      answer_display: '7'
+      tolerance: 1.0e-6
+      hints:
+        - 'Sum of eigenvalues equals the trace.'
+        - 'Trace = sum of diagonal entries.'
+      solution: '$\lambda_1+\lambda_2=\operatorname{tr} A=4+3=7$.'
+      explain: 'Trace = eigenvalue sum; determinant = eigenvalue product.'
+      mistakes:
+        - { value: 10, tag: 'Used determinant', reason: '$4\cdot3-1\cdot2=10$ is the determinant (product), not the sum.' }
+        - { value: 3.5, tag: 'Averaged', reason: 'The sum itself is the trace: 7.' }
+        - { value: 1, tag: 'Used difference', reason: 'Trace adds diagonal entries.' }
+
+  numberline:
+    - id: numberline-1
+      type: choice
+      topic: numberline
+      subtopic: transformations
+      title: Map the endpoints
+      prompt: 'A number-line transformation sends $0\mapsto 3$ and $4\mapsto 11$. Which rule is it?'
+      options:
+        - { text: '$x\mapsto 2x+3$', reason: 'Correct: $2(0)+3=3$ and $2(4)+3=11$.' }
+        - { text: '$x\mapsto 3x+2$', reason: 'That sends $0\mapsto2$, not 3.' }
+        - { text: '$x\mapsto 2x-3$', reason: 'That sends $0\mapsto-3$, not 3.' }
+        - { text: '$x\mapsto x+7$', reason: 'A translation cannot map $0\mapsto3$ and also $4\mapsto11$.' }
+      correct_index: 0
+      hints:
+        - 'Affine map $x\mapsto mx+b$: use $x=0$ to find $b$.'
+        - 'Then use $x=4$ to find the stretch $m$.'
+      solution: '$b=3$. Then $4m+3=11\Rightarrow m=2$, so $x\mapsto2x+3$.'
+      explain: 'Two points determine an affine map.'
+    - id: numberline-2
+      type: numeric
+      topic: numberline
+      subtopic: slope
+      title: Scale factor
+      prompt: 'A number-line map sends $2\mapsto 4$ and $5\mapsto 10$. What is the scale factor?'
+      answer: 2
+      answer_display: '2'
+      tolerance: 1.0e-6
+      hints:
+        - 'Scale factor = change in output / change in input.'
+        - '$(10-4)/(5-2)$.'
+      solution: '$(10-4)/(5-2)=6/3=2$.'
+      explain: 'The slope of the affine map is the stretch factor.'
+      mistakes:
+        - { value: 3, tag: 'Used input gap', reason: 'Divide output gap 6 by input gap 3 to get 2.' }
+        - { value: 6, tag: 'Used output gap', reason: 'Scale is a ratio, not just the output difference.' }
+        - { value: 0.5, tag: 'Inverted ratio', reason: 'Use output change over input change: $6/3=2$.' }
+    - id: numberline-3
+      type: choice
+      topic: numberline
+      subtopic: reflections
+      title: Reflection
+      prompt: 'Which map is a reflection of the number line about $x=2$?'
+      options:
+        - { text: '$x\mapsto 4-x$', reason: 'Correct: midpoint of $x$ and $4-x$ is 2.' }
+        - { text: '$x\mapsto x+2$', reason: 'That is a translation by 2.' }
+        - { text: '$x\mapsto 2-x$', reason: 'That reflects about $x=1$, not 2.' }
+        - { text: '$x\mapsto -x$', reason: 'That reflects about $x=0$.' }
+      correct_index: 0
+      hints:
+        - 'A reflection about $c$ maps $c+t\mapsto c-t$.'
+        - 'Here $c=2$, so $2+t\mapsto2-t$.'
+      solution: '$2+t\mapsto2-t$ simplifies to $x\mapsto4-x$.'
+      explain: 'Reflection about $c$: $x\mapsto 2c-x$.'
+    - id: numberline-4
+      type: numeric
+      topic: numberline
+      subtopic: fixed-point
+      title: Fixed point
+      prompt: 'The map $x\mapsto 3x-6$ is a stretch about a fixed point. What is that fixed point?'
+      answer: 3
+      answer_display: '3'
+      tolerance: 1.0e-6
+      hints:
+        - 'A fixed point satisfies $T(x)=x$.'
+        - 'Solve $3x-6=x$.'
+      solution: '$3x-6=x\Rightarrow2x=6\Rightarrow x=3$.'
+      explain: 'Fixed points solve $T(x)=x$; stretches leave the center fixed.'
+      mistakes:
+        - { value: 2, tag: 'Divided by 3', reason: '$3x-6=x$ gives $2x=6$, so $x=3$.' }
+        - { value: 6, tag: 'Used constant', reason: 'Solve $3x-6=x$ rather than reading the constant.' }
+        - { value: 1.5, tag: 'Halved 3', reason: 'Check: $3(3)-6=3$, so 3 is fixed.' }

@@ -1,0 +1,416 @@
+openapi: 3.1.0
+info:
+  title: Lattice — Rust + Dioxus YAML API
+  version: 0.4.0
+  description: |
+    Every endpoint speaks YAML (`Content-Type: application/yaml`, `Accept: application/yaml`).
+    Errors return `{ error: string }` with an HTTP 4xx/5xx status.
+    Interactive clients also generate tasks locally from the same embedded YAML if this API is offline.
+servers:
+  - url: http://127.0.0.1:4180
+tags:
+  - { name: meta }
+  - { name: quiz }
+  - { name: saves }
+  - { name: exams }
+  - { name: blitz }
+paths:
+  /api/health:
+    get:
+      tags: [meta]
+      summary: Service info + available blitz modes + YAML flag
+      responses:
+        '200':
+          description: HealthResponse (YAML)
+          content:
+            application/yaml:
+              schema: { $ref: '#/components/schemas/HealthResponse' }
+  /api/config:
+    get:
+      tags: [meta]
+      summary: App config + topic registry
+      responses:
+        '200':
+          description: ConfigResponse (YAML)
+          content:
+            application/yaml:
+              schema: { $ref: '#/components/schemas/ConfigResponse' }
+  /api/topics:
+    get:
+      tags: [meta]
+      summary: Topic registry + generator counts
+      responses:
+        '200':
+          description: TopicsFile (YAML)
+  /api/openapi.yaml:
+    get:
+      tags: [meta]
+      summary: This document
+      responses:
+        '200': { description: OpenAPI YAML }
+  /api/quiz/generate:
+    post:
+      tags: [quiz]
+      summary: Generate seeded YAML tasks from templates + curated gems
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema: { $ref: '#/components/schemas/QuizGenerateRequest' }
+            examples:
+              mixed:
+                value: { topic: mixed, level: 2, count: 10, seed: lattice-demo }
+              unit:
+                value: { topic: calculus, unit: limits, level: 2, count: 10, seed: limits-1 }
+      responses:
+        '200':
+          description: QuizGenerateResponse (YAML)
+          content:
+            application/yaml:
+              schema: { $ref: '#/components/schemas/QuizGenerateResponse' }
+        '400':
+          description: Invalid YAML request
+          content:
+            application/yaml:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /api/save:
+    get:
+      tags: [saves]
+      summary: Read server-side YAML save (or default save)
+      responses:
+        '200':
+          description: SaveFile (YAML)
+          content:
+            application/yaml:
+              schema: { $ref: '#/components/schemas/SaveFile' }
+    post:
+      tags: [saves]
+      summary: Persist YAML save to saves/profile.yaml (atomic write)
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema:
+              oneOf:
+                - { $ref: '#/components/schemas/SaveFile' }
+                - { $ref: '#/components/schemas/SaveData' }
+      responses:
+        '200':
+          description: SaveResponse (YAML)
+          content:
+            application/yaml:
+              schema: { $ref: '#/components/schemas/SaveResponse' }
+  /api/exams:
+    get:
+      tags: [exams]
+      summary: List exam summaries
+      responses:
+        '200':
+          description: '{ exams: ExamSummary[] } (YAML)'
+  /api/exams/{id}:
+    get:
+      tags: [exams]
+      summary: Public exam paper (no answers)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: PublicExam (YAML)
+        '404': { description: Unknown exam id }
+  /api/exams/{id}/check:
+    post:
+      tags: [exams]
+      summary: Check one answer, return solution + skill suggestion
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema: { $ref: '#/components/schemas/ExamCheckRequest' }
+      responses:
+        '200':
+          description: ExamCheckResponse (YAML)
+  /api/exams/{id}/submit:
+    post:
+      tags: [exams]
+      summary: Grade the full paper, return diagnostic report
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema: { $ref: '#/components/schemas/ExamSubmitRequest' }
+      responses:
+        '200':
+          description: ExamReport (YAML)
+  /api/blitz/start:
+    post:
+      tags: [blitz]
+      summary: Start a timed blitz session
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema: { $ref: '#/components/schemas/BlitzStartRequest' }
+      responses:
+        '200':
+          description: BlitzStartResponse (YAML)
+  /api/blitz/answer:
+    post:
+      tags: [blitz]
+      summary: Submit answer fields; a miss keeps the same task active
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema: { $ref: '#/components/schemas/BlitzAnswerRequest' }
+      responses:
+        '200':
+          description: BlitzAnswerResponse (YAML)
+  /api/blitz/finish:
+    post:
+      tags: [blitz]
+      summary: Finish session, return rank/coach/skill split
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema: { $ref: '#/components/schemas/BlitzFinishRequest' }
+      responses:
+        '200':
+          description: BlitzSummary (YAML)
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+    HealthResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        service: { type: string }
+        version: { type: string }
+        edition: { type: string }
+        exams: { type: integer }
+        blitz_modes: { type: array, items: { type: string } }
+        media_type: { type: string, const: application/yaml }
+        yaml: { type: boolean }
+    ConfigResponse:
+      type: object
+      properties:
+        app: { type: object, description: config/app.yaml }
+        topics: { type: object, description: data/config/topics.yaml }
+    QuizGenerateRequest:
+      type: object
+      properties:
+        topic: { type: string, default: mixed, enum: [mixed, calculus, curated, linearalgebra, probability, numbertheory, trig, complex, quaternion, geometry, graphs, patterns, mental] }
+        unit: { type: string, nullable: true, enum: [limits, derivatives, applications, integrals, techniques, series, odes] }
+        level: { type: integer, minimum: 1, maximum: 3, default: 2 }
+        count: { type: integer, minimum: 1, maximum: 40, default: 10 }
+        seed: { type: string, default: lattice }
+    QuizGenerateResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        version: { type: integer }
+        topic: { type: string }
+        level: { type: integer }
+        count: { type: integer }
+        seed: { type: string }
+        source: { type: string, example: 'yaml-api:lattice-core::quiz' }
+        tasks:
+          type: array
+          items: { $ref: '#/components/schemas/Task' }
+    Task:
+      type: object
+      required: [prompt, type]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [numeric, choice] }
+        topic: { type: string }
+        unit: { type: string, nullable: true }
+        subtopic: { type: string }
+        title: { type: string }
+        prompt: { type: string, description: 'TeX subset — rendered to readable Unicode/HTML-style math' }
+        difficulty: { type: integer, minimum: 1, maximum: 3 }
+        answer: { type: number, nullable: true }
+        answer_display: { type: string, nullable: true }
+        tolerance: { type: number, nullable: true }
+        options: { type: array, items: { type: object, properties: { text: { type: string }, reason: { type: string } } } }
+        correct_index: { type: integer, nullable: true }
+        hints: { type: array, items: { type: string } }
+        solution: { type: string }
+        explain: { type: string }
+        mistakes:
+          type: array
+          items:
+            type: object
+            properties: { value: { type: number }, tag: { type: string }, reason: { type: string }, hint: { type: string } }
+        concept: { type: object, nullable: true, properties: { label: { type: string }, formula: { type: string } } }
+        meta: { type: object, nullable: true }
+    SaveFile:
+      type: object
+      properties:
+        version: { type: integer, const: 1 }
+        saved_at: { type: string, nullable: true }
+        save: { $ref: '#/components/schemas/SaveData' }
+    SaveData:
+      type: object
+      properties:
+        version: { type: integer }
+        profile: { type: object, properties: { name: { type: string }, theme: { type: string, enum: [paper, midnight] }, daily_goal: { type: integer } } }
+        xp: { type: integer }
+        solved: { type: integer }
+        attempts: { type: integer }
+        sessions: { type: integer }
+        day_streak: { type: integer }
+        last_day: { type: string, nullable: true }
+        daily: { type: object, properties: { date: { type: string }, xp: { type: integer }, goal: { type: integer } } }
+        modes: { type: object, additionalProperties: { type: object, properties: { solved: { type: integer }, attempts: { type: integer }, best: { type: integer } } } }
+        course:
+          type: object
+          properties:
+            units: { type: object }
+            final: { type: object, properties: { best_pct: { type: integer }, passed: { type: boolean }, attempts: { type: integer }, last_pct: { type: integer, nullable: true } } }
+            deep_lessons: { type: object, additionalProperties: { type: boolean } }
+            history: { type: array, items: { type: object } }
+        blitz: { type: object, properties: { bests: { type: object }, runs: { type: array } } }
+        exams: { type: object, properties: { bests: { type: object }, attempts: { type: array } } }
+        daily_attempt: { type: integer }
+    SaveResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        path: { type: string }
+        saved_at: { type: string }
+        version: { type: integer }
+        bytes: { type: integer }
+    ExamCheckRequest:
+      type: object
+      required: [question_id, answer]
+      properties:
+        question_id: { type: string, example: q1 }
+        answer: { type: string, example: '2/9' }
+    ExamCheckResponse:
+      type: object
+      properties:
+        question_id: { type: string }
+        correct: { type: boolean }
+        expected_display: { type: string }
+        expected_choice_index: { type: integer, nullable: true }
+        your_display: { type: string }
+        solution: { type: string }
+        suggestion: { type: string }
+        skill: { type: string }
+        topic: { type: string }
+    ExamSubmitRequest:
+      type: object
+      properties:
+        answers: { type: object, additionalProperties: { type: string }, example: { q1: '3', q2: '5' } }
+        elapsed_secs: { type: integer, nullable: true }
+    ExamReport:
+      type: object
+      properties:
+        exam_id: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        total: { type: integer }
+        correct_count: { type: integer }
+        answered_count: { type: integer }
+        skipped_count: { type: integer }
+        score_pct: { type: number }
+        elapsed_secs: { type: integer }
+        duration_secs: { type: integer }
+        rank: { type: string }
+        rank_tier: { type: string }
+        by_topic: { type: array, items: { type: object, properties: { topic: { type: string }, correct: { type: integer }, total: { type: integer }, pct: { type: number } } } }
+        suggestions: { type: array, items: { type: object, properties: { title: { type: string }, body: { type: string }, action_kind: { type: string }, action_target: { type: string }, action_label: { type: string } } } }
+        questions: { type: array, items: { type: object } }
+    BlitzStartRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [gauss, det, products, gauntlet, trig, complex, quaternion, geometry, graphs] }
+        duration_secs: { type: integer, minimum: 10, maximum: 1800, default: 300 }
+    BlitzTask:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        level: { type: integer, minimum: 1, maximum: 3 }
+        title: { type: string }
+        instruction: { type: string }
+        data: { type: object, description: 'Matrix / vector / expression payload for display' }
+        answer_shape:
+          type: object
+          properties:
+            type: { type: string, enum: [scalar, vector, matrix, quaternion] }
+            labels: { type: array, items: { type: string } }
+            rows: { type: integer }
+            cols: { type: integer }
+        fields: { type: array, items: { type: string } }
+    BlitzStartResponse:
+      type: object
+      properties:
+        session_id: { type: string }
+        mode: { type: string }
+        duration_secs: { type: integer }
+        task: { $ref: '#/components/schemas/BlitzTask' }
+    BlitzAnswerRequest:
+      type: object
+      required: [session_id, task_id, answer]
+      properties:
+        session_id: { type: string }
+        task_id: { type: string }
+        answer: { type: array, items: { type: string }, example: ['3', '2'] }
+        elapsed_ms: { type: integer, nullable: true }
+    BlitzAnswerResponse:
+      type: object
+      properties:
+        correct: { type: boolean }
+        expected: { type: array, items: { type: integer } }
+        explanation: { type: string }
+        hint: { type: string }
+        show_solution: { type: boolean }
+        attempts_on_task: { type: integer }
+        xp_gained: { type: integer }
+        xp_total: { type: integer }
+        combo: { type: integer }
+        best_combo: { type: integer }
+        solved: { type: integer }
+        first_try_solved: { type: integer }
+        attempts: { type: integer }
+        accuracy: { type: number, description: percent 0–100 }
+        level: { type: integer }
+        level_streak: { type: integer }
+        next_task: { allOf: [{ $ref: '#/components/schemas/BlitzTask' }], nullable: true }
+        finished: { type: boolean }
+        late: { type: boolean }
+        time_left_ms: { type: integer }
+    BlitzFinishRequest:
+      type: object
+      required: [session_id]
+      properties: { session_id: { type: string } }
+    BlitzSummary:
+      type: object
+      properties:
+        session_id: { type: string }
+        mode: { type: string }
+        duration_secs: { type: integer }
+        elapsed_secs: { type: number }
+        solved: { type: integer }
+        first_try_solved: { type: integer }
+        attempts: { type: integer }
+        accuracy: { type: number }
+        best_combo: { type: integer }
+        xp: { type: integer }
+        avg_time_ms: { type: integer }
+        level: { type: integer }
+        rank: { type: string }
+        rank_tier: { type: string }
+        targets: { type: object, properties: { gold: { type: integer }, silver: { type: integer }, bronze: { type: integer } } }
+        by_kind: { type: array, items: { type: object, properties: { kind: { type: string }, label: { type: string }, attempts: { type: integer }, correct: { type: integer }, accuracy: { type: number }, avg_time_ms: { type: integer } } } }
+        coach: { type: array, items: { type: string } }

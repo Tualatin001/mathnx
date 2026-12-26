@@ -1,0 +1,37 @@
+# Default Lattice save document (also written by the UI to localStorage and
+# POSTed to /api/save as YAML). Every field has a serde default.
+version: 1
+saved_at: null
+save:
+  version: 1
+  profile:
+    name: Learner
+    theme: paper
+    daily_goal: 60
+  xp: 0
+  solved: 0
+  attempts: 0
+  sessions: 0
+  day_streak: 0
+  last_day: null
+  daily:
+    date: ''
+    xp: 0
+    goal: 60
+  modes: {}
+  course:
+    units: {}
+    final:
+      best_pct: 0
+      passed: false
+      attempts: 0
+      last_pct: null
+    deep_lessons: {}
+    history: []
+  blitz:
+    bests: {}
+    runs: []
+  exams:
+    bests: {}
+    attempts: []
+  daily_attempt: 0

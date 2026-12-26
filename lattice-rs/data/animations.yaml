@@ -1,0 +1,108 @@
+# Animated explanation registry (14).
+version: 1
+animations:
+- id: limit-approach
+  topic: Limits · continuity
+  title: 'Limits: sneaking up on a hole'
+  blurb: f(x) = (x² − 1)/(x − 1) is undefined at x = 1 — yet from both sides its values home in on the same number. Shrink
+    the window ε and watch the two arrows close in.
+  prompt: 'Predict: plugging x = 1 gives 0/0. What number do the values approach from the left and from the right?'
+  lesson: calc-limits
+- id: secant-to-tangent
+  topic: Derivatives · limits
+  title: 'Secant → tangent: the derivative is a limit'
+  blurb: Drag the secant point Q toward P. The slope Δy/Δx settles onto the tangent slope f′(a) — that limit is the derivative.
+  prompt: 'Predict first: for f(x) = x² at a = 1, what number should the secant slope approach as h → 0?'
+  lesson: calc-derivatives
+- id: riemann-sums
+  topic: Integration · accumulation
+  title: 'Riemann sums: rectangles becoming area'
+  blurb: One rectangle, then two, then forty. The staircase hugs the curve and its total settles onto the exact integral.
+  prompt: 'Before sliding: f(x) = 0.4x² + 0.8 is increasing on [0, 3]. Will left rectangles overestimate or underestimate
+    the area?'
+  lesson: calc-integrals
+- id: ftc-sweep
+  topic: Integration · derivatives
+  title: 'The Fundamental Theorem: area grows at rate f(x)'
+  blurb: Sweep the boundary x. The top panel accumulates area under f; the bottom panel plots that area A(x). The tangent
+    slope below is exactly the height f(x) above.
+  prompt: 'Predict: when f(x) is large, how steep is the growing area curve A(x)? Watch the two panels while x sweeps.'
+  lesson: calc-ftc
+- id: chain-reaction
+  topic: Derivatives · composition
+  title: 'Chain rule: rates multiply through a composition'
+  blurb: x feeds g(x) = x², then u feeds f(u) = sin u. The input rate gets stretched by g′ and again by f′ — final sensitivity
+    is their product.
+  prompt: 'Predict: at x = 1, g′(1) = 2 and f′(1) ≈ 0.540. What should d/dx sin(x²) equal at x = 1?'
+  lesson: calc-rules
+- id: taylor-sine
+  topic: Series · approximation
+  title: 'Taylor polynomials: building sin x one term at a time'
+  blurb: Each odd term bends the polynomial closer to the sine wave around 0. Slide the term count and watch the faithful
+    window widen.
+  prompt: 'Predict: the first term is x, the next is −x³/6. For x = 1, does adding −x³/6 make the estimate too high or too
+    low?'
+  lesson: calc-series
+- id: derivative-walk
+  topic: Derivatives · curve analysis
+  title: Sign of f′ paints the shape of f
+  blurb: Walk x along f(x) = x³ − 3x. Where the tangent slopes up, f′ is positive; where it slopes down, f′ is negative. Extrema
+    appear exactly where f′ = 0.
+  prompt: 'Predict: f(x) = x³ − 3x has turning points at x = −1 and x = 1. Which one is a maximum? Read the sign of f′ on
+    each side.'
+  lesson: calc-curve-analysis
+- id: related-rates-ripple
+  topic: Applications · related rates
+  title: 'Related rates: how fast does area grow?'
+  blurb: A ripple expands at dr/dt. The thin new ring has area roughly 2πr · dr, so the area growth rate is dA/dt = 2πr ·
+    dr/dt — larger when the ripple is larger.
+  prompt: 'Predict: as the ripple grows, dr/dt stays constant. Does dA/dt stay constant, grow, or shrink? Press play and check
+    the ring.'
+  lesson: calc-applications
+- id: slope-field
+  topic: Differential equations · modelling
+  title: 'Differential equations: slope fields show the flow'
+  blurb: At every point (t, y) the equation y′ = y(1 − y) sets a tiny slope. Follow the slopes and a solution curve appears;
+    varying the start y₀ shows every solution bending toward the stable equilibrium y = 1.
+  prompt: 'Predict: start a little above y = 1, say y₀ = 1.15. Does the solution curve rise toward infinity or fall back toward
+    1?'
+  lesson: calc-diffeq
+- id: solid-revolution
+  topic: Applications of integration · volume
+  title: 'Slice, stack, integrate: solids of revolution'
+  blurb: Rotate y = √x on [0, 4] around the x-axis. Each thin slice becomes a disk of radius √x and area πx; stacking disks
+    turns a sum into π∫₀⁴ x dx = 8π.
+  prompt: 'Predict: one fat disk (n = 1) uses radius √4 = 2 along the whole interval. Does it overshoot or undershoot the
+    true volume 8π?'
+  lesson: calc-integration-apps
+- id: phasor-euler
+  topic: Complex numbers · trigonometry
+  title: 'Euler''s formula: rotation is a wave in disguise'
+  blurb: A point e^(iθ) circles the unit circle at constant speed. Its shadow on the real axis traces cos θ; on the imaginary
+    axis it traces sin θ.
+  prompt: 'Predict: as θ passes π/2, which projection reaches its first peak, and what is e^(iπ/2)?'
+  lesson: complex-euler
+- id: modular-clock
+  topic: Number theory · modular arithmetic
+  title: 'Modular multiplication: orbits on a clock'
+  blurb: On a clock with N hours, multiplying by k permutes the residues into cycles. When gcd(k, N) = 1 the map is a permutation;
+    when not, some orbits collapse.
+  prompt: 'Predict for N = 7 and k = 3: starting at 1 and repeatedly multiplying by 3, which residues do you visit before
+    returning to 1?'
+  lesson: nt-modular
+- id: euler-characteristic
+  topic: Graph theory · planar graphs
+  title: 'Why V − E + F = 2: each edge closes one face'
+  blurb: 'Start with a spanning tree: 4 vertices, 3 edges, 1 face. Add the remaining edges one by one. Every new edge adds
+    exactly one new face, so V − E + F never changes.'
+  prompt: 'Predict: before pressing play there are V = 4, E = 3, F = 1. After all three remaining edges are added, E jumps
+    to 6 — what must F be to keep V − E + F = 2?'
+  lesson: graphs-euler
+- id: pythagoras-pieces
+  topic: Geometry · visual proof
+  title: 'Proof without words: a² + b² = c²'
+  blurb: Four copies of the same 3–4–5 right triangle sit inside a 7×7 square. Rearranged, they leave a tilted 5×5 square
+    instead of 3² + 4² — the empty area must be equal.
+  prompt: 'Predict: the four triangles never change size. If they leave 3² + 4² at rest, what area must they leave when rearranged
+    around the tilted square?'
+  lesson: geometry-pythagoras

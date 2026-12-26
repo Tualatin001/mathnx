@@ -1,0 +1,79 @@
+# Marathon Arena — 9 blitz mode metadata + durations.
+version: 1
+durations:
+  - { secs: 180, label: "3:00", name: Sprint }
+  - { secs: 300, label: "5:00", name: Blitz }
+  - { secs: 600, label: "10:00", name: Long haul }
+modes:
+  - id: gauss
+    name: Gauss Blitz
+    short: Gauss
+    color: '#3B63F6'
+    icon: layers
+    tag: Linear systems
+    blurb: Solve 2×2 and 3×3 linear systems with Gaussian elimination. Fields auto-check; hints keep the task open until you solve it.
+    tip: Look for a pivot of ±1 before eliminating. Swap rows to bring it into place, clear its column, then back-substitute.
+  - id: det
+    name: Determinant Rush
+    short: Determinants
+    color: '#D6820B'
+    icon: grid
+    tag: Determinants
+    blurb: Blaze through 2×2 and 3×3 determinants, then crack sparse 4×4 matrices by expanding along zeros.
+    tip: Create zeros with row/column operations, then expand along the zero-rich line; count row swaps as sign flips.
+  - id: products
+    name: Product Blitz
+    short: Products
+    color: '#7A54E8'
+    icon: transform
+    tag: Matrices · vectors · scalars
+    blurb: Dot and cross products, scalar–vector, matrix–vector and matrix–matrix products, with letter-bound fields.
+    tip: Matrices are row × column. Dot products pair matching entries. Cross products follow i → j → k.
+  - id: gauntlet
+    name: Operative Gauntlet
+    short: Gauntlet
+    color: '#0B9070'
+    icon: bolt
+    tag: Mixed marathon
+    blurb: A moving mix of mental arithmetic, remainders, GCD, percentages, determinants, systems and matrix products.
+    tip: Name the operation before you compute. Keep the clock moving and review worked solutions after the run.
+  - id: trig
+    name: Trig Blitz
+    short: Trig
+    color: '#D9532B'
+    icon: function
+    tag: Identities · equations · applications
+    blurb: Unit-circle identities, trig equations and wave applications with a vivid hint and formula playbook.
+    tip: Look for Pythagoras, double-angle or reciprocal pairs; for equations use reference angles and quadrants.
+  - id: complex
+    name: Complex Blitz
+    short: Complex
+    color: '#0E8FA8'
+    icon: orbit
+    tag: Multiply · divide · powers · modulus
+    blurb: Multiply/divide with FOIL and conjugates, evaluate powers of i, spot moduli from Pythagorean triples.
+    tip: Use FOIL with i² = −1; divide by the conjugate; for |a+bi| look for a Pythagorean triple.
+  - id: quaternion
+    name: Quaternion Blitz
+    short: Quaternions
+    color: '#B65A1F'
+    icon: layers
+    tag: Add · subtract · Hamilton product · rotations
+    blurb: Add, subtract, multiply quaternions with Hamilton rules and act on vectors by rotations q v q*.
+    tip: Use i² = j² = k² = ijk = −1 and collect 1, i, j, k.
+  - id: geometry
+    name: Geometry Blitz
+    short: Geometry
+    color: '#0E9E7B'
+    icon: shapes
+    tag: Triangles · sections · curves · planes
+    blurb: Section formula, centroids, right-triangle radii, circles/ellipses and distance to a plane.
+    tip: Write the formula first; cross-weight the section formula and average the centroid.
+  - id: graphs
+    name: Euler Graph Blitz
+    short: Graphs
+    color: '#C0266D'
+    icon: transform
+    tag: V − E + F = 2 · planar graphs
+    blurb: Euler's formula for connected planar graphs, Platonic solids, trees and triangulations.
+    tip: For connected planar graphs V − E + F = 2; trees E = V − 1; triangulations E = 3V − 6.

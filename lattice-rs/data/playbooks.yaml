@@ -1,0 +1,302 @@
+# Blitz playbook pages per mode.
+version: 1
+playbooks:
+  gauss:
+  - label: Example
+    lines:
+    - Solve by elimination
+    - 2x + 3y = 12
+    - x − y = 1
+    - '• From R₂: x = y + 1.'
+    - '• Substitute into R₁: 2(y + 1) + 3y = 12 → 5y = 10 → y = 2.'
+    - '• Back-substitute: x = 3. Check: 2·3 + 3·2 = 12 ✓'
+    - Pivot of ±1? Use it — no fractions needed.
+  - label: Formulas
+    lines:
+    - Rᵢ ← Rᵢ − c·Rⱼ (solution set unchanged)
+    - Rᵢ ↔ Rⱼ (row swap, det changes sign)
+    - Rᵢ ← k·Rᵢ (k ≠ 0)
+    - '2×2 shortcut. For ax + by = e, cx + dy = f with Δ = ad − bc ≠ 0:'
+    - x = (ed − bf)/Δ y = (af − ec)/Δ
+    - Rank rule. A consistent n×n system is unique ⇔ det A ≠ 0. Fewer pivots than unknowns ⇒ at least one free variable.
+  - label: Algorithm
+    lines:
+    - • Scan for a ±1 pivot in column x. Swap its row to the top if needed.
+    - '• Clear below: Rⱼ ← Rⱼ − (aⱼ₁/a₁₁)·R₁ for each lower row.'
+    - • Repeat on the remaining 2×2 block for y, then z.
+    - • Back-substitute from the last equation upward.
+    - • Check in the original first or second row (one line, 3 seconds).
+  - label: Refs
+    lines:
+    - Gaussian elimination — the standard row-reduction algorithm; named after Carl Friedrich Gauss (though known earlier
+      in China).
+    - Gauss–Jordan / RREF — continue clearing above pivots to read solutions directly.
+    - Partial pivoting — in numerical work, swap in the largest-magnitude pivot to reduce round-off error.
+    - Gilbert Strang, Introduction to Linear Algebra, Ch. 1–2; David Lay, Linear Algebra and Its Applications, Ch. 1.
+  det:
+  - label: Example
+    lines:
+    - Expand along a sparse row
+    - '| 2 1 0 ; 1 3 1 ; 0 1 2 |'
+    - '• Row 1 has a zero: det = 2·(3·2 − 1·1) − 1·(1·2 − 1·0) + 0'
+    - • = 2·5 − 1·2 = 8.
+    - 'Cofactor sign board: + − + / − + − / + − +'
+  - label: Formulas
+    lines:
+    - '2×2: |a b; c d| = ad − bc'
+    - '3×3: a(ei − fh) − b(di − fg) + c(dh − eg)'
+    - det(AB) = det A · det B det(A⁻¹) = 1/det A
+    - det(kA) = kⁿ det A det(Aᵀ) = det A
+    - Row swap flips the sign; adding a multiple of one row to another leaves det unchanged; scaling a row by k scales det
+      by k. Triangular ⇒ product of diagonal entries.
+  - label: Algorithm
+    lines:
+    - • Hunt for zeros in a row or column — each zero removes a cofactor.
+    - • Optionally create zeros with row operations, counting swaps.
+    - • Expand along that line using the checkerboard signs.
+    - • For sparse 4×4, reduce to three 3×3 determinants (or two if two zeros).
+    - '• Sanity check: parity of row swaps and sign of each product.'
+  - label: Refs
+    lines:
+    - Leibniz formula — det A = Σ sign(σ) ∏ aᵢ,σ(i) over all permutations.
+    - Laplace expansion — cofactor expansion along any row or column.
+    - Bareiss algorithm — fraction-free Gaussian elimination (used by this app's Rust engine).
+    - Cramer's rule — solve linear systems with ratios of determinants; also the Vandermonde determinant.
+  products:
+  - label: Example
+    lines:
+    - 'Three products, one habit: row × column'
+    - (2, −1, 3) · (1, 4, −2) = 2 − 4 − 6 = −8
+    - '[1 2; 3 4]·[2 0; −1 1] = [0 2; 2 4]'
+    - (1, 2, 3) × (4, 5, 6) = (−3, 6, −3)
+    - Row i of A dotted with column j of B gives entry cᵢⱼ.
+  - label: Formulas
+    lines:
+    - u · v = u₁v₁ + u₂v₂ + u₃v₃ = |u||v| cos θ
+    - u × v = (u₂v₃ − u₃v₂, u₃v₁ − u₁v₃, u₁v₂ − u₂v₁)
+    - (Av)ᵢ = Σⱼ aᵢⱼ vⱼ (AB)ᵢⱼ = Σₖ aᵢₖ bₖⱼ
+    - 'k·(x, y, z) = (kx, ky, kz). Cross product is anti-commutative: v × u = −(u × v); u × v is orthogonal to both.'
+  - label: Algorithm
+    lines:
+    - • Identify dimensions first. (m×k)(k×n) → m×n; inner sizes must match.
+    - '• Row × column: sweep A''s row across B''s columns, accumulating products.'
+    - '• Cross product: write i, j, k, repeat the first two columns, then use the zig-zag diagonals — or the three-component
+      formula.'
+    - '• Sign sweep: re-check every minus before submitting.'
+  - label: Refs
+    lines:
+    - Inner product spaces — dot products generalise to any dimension; Cauchy–Schwarz bounds |u·v| ≤ |u||v|.
+    - Matrix multiplication — composition of linear maps; associative but not commutative.
+    - 'Cross product — a 3D Lie-algebra product tied to quaternions: pure quaternions multiply as u×v − u·v.'
+    - Strang, Ch. 1–4; 3Blue1Brown, Essence of Linear Algebra (matrix multiplication as composition).
+  gauntlet:
+  - label: Example
+    lines:
+    - Mixed-mode openers
+    - '106 mod 7: 7·15 = 105 → 1'
+    - 'gcd(84, 36): 84 mod 36 = 12, 36 mod 12 = 0 → 12'
+    - 28 × 5 = 140 · 20% of 65 = 13
+    - det[3 −1; 7 −3] = −9 + 7 = −2
+    - Every miss is a hint, not a skip. Use it, then finish the task.
+  - label: Formulas
+    lines:
+    - a = qm + r, 0 ≤ r < m → a mod m = r
+    - gcd(a, b) = gcd(b, a mod b)
+    - p% of n = (p/100)·n · 10% = ÷10, 20% = 2×10%, 25% = ¼
+    - det[ad−bc] · u·v · row×column (the blitz staples)
+  - label: Algorithm
+    lines:
+    - '• Name the operation before touching the keys: remainder, gcd, percent, dot, determinant, system, product?'
+    - • Estimate the size/sign in one second.
+    - • Execute the shortest route (split tens/ones, Euclid, sparse expansion).
+    - • Auto-check fires when complete — fix with the hint if needed and keep the rhythm.
+  - label: Refs
+    lines:
+    - Operative thinking — selecting and executing the right procedure under time pressure; the core skill of mathematical
+      fluency.
+    - Euclid's Elements (c. 300 BCE) — gcd algorithm and geometric algebra.
+    - 'Deliberate practice — Ericsson''s research on expert performance: short, focused, feedback-rich reps.'
+    - Pair this gauntlet with the Number Theory trainer and Exam Hall for transfer.
+  trig:
+  - label: Example
+    lines:
+    - Identity and equation in one breath
+    - cos 2θ + 2 sin²θ = (1 − 2 sin²θ) + 2 sin²θ = 1
+    - 2 sin θ = 1 → sin θ = 1/2 → θ = 30°, 150°
+    - '• Spot the identity: double-angle, Pythagorean or reciprocal pair.'
+    - • For equations, isolate the trig function and take the reference angle (here 30°).
+    - • Place it in the quadrants where the sign fits, and count only angles in the interval.
+    - sin positive → QI & QII; cos positive → QI & QIV; tan positive → QI & QIII.
+  - label: Formulas
+    lines:
+    - sin²θ + cos²θ = 1 · 1 + tan²θ = sec²θ · sec²θ − tan²θ = 1
+    - tan θ = sin θ / cos θ · cot θ = 1/tan θ · csc θ = 1/sin θ
+    - sin(α ± β) = sin α cos β ± cos α sin β
+    - cos(α ± β) = cos α cos β ∓ sin α sin β
+    - sin 2θ = 2 sin θ cos θ · cos 2θ = 1 − 2 sin²θ = 2 cos²θ − 1
+    - Wave y = A sin(B(x − C)) + D. Amplitude |A| · period 360°/B (degrees) or 2π/B (radians) · max D + |A| · min D − |A|.
+    - 'Exact values: sin 30° = 1/2, sin 45° = cos 45° = √2/2, sin 60° = cos 30° = √3/2, cos 60° = 1/2, tan 45° = 1, tan 60°
+      = √3.'
+  - label: Algorithm
+    lines:
+    - • Identity? Convert everything to sin/cos, or match a Pythagorean / double-angle pattern.
+    - '• Equation? Isolate the trig function. If the argument is 2θ, let u = 2θ and widen the interval: 0° ≤ u < 720°.'
+    - • Reference angle from the positive value; then ASTC decides the quadrants.
+    - • Count solutions inside the half-open interval — 360° itself is excluded; out-of-range like sin θ = 2 gives 0.
+    - '• Application? Draw the triangle or wave: SOH-CAH-TOA, or read |A|, period and centre line.'
+  - label: Refs
+    lines:
+    - Unit circle. (cos θ, sin θ) traces the circle of radius 1; tangent is the slope of the radius line.
+    - ASTC rule. All · Sine · Tangent · Cosine positive in quadrants I · II · III · IV.
+    - Euler’s formula. e^(iθ) = cos θ + i sin θ — open Complex Lab to see the bridge.
+    - OpenStax Algebra and Trigonometry, ch. 7–8; Khan Academy “Trigonometric equations and identities”.
+  complex:
+  - label: Example
+    lines:
+    - Product and quotient
+    - (2 + 3i)(1 − 4i) = 2 − 8i + 3i − 12i² = 14 − 5i
+    - (5 + 10i) ÷ (2 + i) = (5 + 10i)(2 − i)/5 = (20 + 15i)/5 = 4 + 3i
+    - '|3 − 4i| = √(9 + 16) = 5'
+    - • FOIL and replace i² by −1.
+    - • For division, multiply top and bottom by the conjugate of the denominator.
+    - '• The denominator becomes a real number: c² + d².'
+    - Fields are Re and Im — type integers or fractions like 7/5.
+  - label: Formulas
+    lines:
+    - z = a + bi, z̄ = a − bi, |z| = √(a² + b²), z·z̄ = |z|²
+    - (a + bi)(c + di) = (ac − bd) + (ad + bc)i
+    - (a + bi)/(c + di) = [(ac + bd) + (bc − ad)i] / (c² + d²)
+    - (a + bi)² = (a² − b²) + 2ab·i
+    - 'z = r(cos θ + i sin θ) = r e^(iθ) · z·w: multiply r, add θ · z/w: divide r, subtract θ'
+    - 'De Moivre: (r e^(iθ))ⁿ = rⁿ e^(inθ)'
+    - 'Powers of i: i¹ = i, i² = −1, i³ = −i, i⁴ = 1 — reduce the exponent mod 4.'
+  - label: Algorithm
+    lines:
+    - '• Multiply: FOIL four terms, change i² to −1, collect real and imaginary parts.'
+    - '• Divide: write the conjugate of the bottom; multiply both parts; set the real denominator c² + d².'
+    - '• Modulus: square both components, add, take the root — watch for 3–4–5, 6–8–10, 5–12–13 and 8–15–17.'
+    - '• Powers: replace iⁿ by its residue mod 4; square with (a² − b²) + 2ab·i.'
+    - '• Sanity check: multiply your quotient by the divisor — you should recover the numerator.'
+  - label: Refs
+    lines:
+    - Argand plane. z = a + bi is the point (a, b); multiplication rotates by arg z and scales by |z|.
+    - Euler & De Moivre. e^(iθ) = cos θ + i sin θ turns multiplication into adding angles.
+    - Fundamental theorem of algebra. Every degree-n polynomial has n complex roots, counted with multiplicity.
+    - Beautiful fact. i^(i) = e^(−π/2) is real — the principal value is about 0.2079.
+    - Open Complex Lab for the live Argand plane, function maps and formulas.
+  quaternion:
+  - label: Example
+    lines:
+    - Hamilton product and a 90° rotation
+    - q = 1 + 2i + 3j + 4k, r = 5 + 6i + 7j + 8k
+    - q·r = −60 + 12i + 30j + 24k
+    - 'q = cos 45° + k sin 45° → 90° about z: i → j, j → −i'
+    - • Expand all 16 products with i² = j² = k² = ijk = −1.
+    - • ij = k, ji = −k, jk = i, kj = −i, ki = j, ik = −j.
+    - • Collect real, i, j and k coefficients.
+    - '• For rotation: read θ = 2·atan2(|v|, w) and axis u = v/|v| from the unit quaternion.'
+    - 'Order matters: q·r ≠ r·q in general!'
+  - label: Formulas
+    lines:
+    - q = a + bi + cj + dk · i² = j² = k² = ijk = −1
+    - q·r = (a₁a₂ − b₁b₂ − c₁c₂ − d₁d₂)
+    - + (a₁b₂ + b₁a₂ + c₁d₂ − d₁c₂)i
+    - + (a₁c₂ − b₁d₂ + c₁a₂ + d₁b₂)j
+    - + (a₁d₂ + b₁c₂ − c₁b₂ + d₁a₂)k
+    - q* = a − bi − cj − dk · |q| = √(a² + b² + c² + d²) · q⁻¹ = q*/|q|²
+    - 'Rotation: q = cos(θ/2) + u sin(θ/2), v′ = q v q*'
+    - 'Use-cases: 3D graphics & game engines (no gimbal lock), robotics and drone attitude, spacecraft guidance (Apollo),
+      GPS/INS, computer vision and molecular geometry.'
+  - label: Algorithm
+    lines:
+    - '• Add / subtract: combine the 1, i, j, k slots independently.'
+    - '• Multiply: write q = (a, v) and r = (e, w). Then q·r = (ae − v·w, a w + e v + v × w) — scalar part, then vector part.'
+    - '• Rotation: θ from the half-angle, axis = vector part direction. Rotate by the right-hand rule; a pure vector is a
+      quaternion with real part 0.'
+    - '• Check: |q·r| = |q|·|r|; for unit q, q⁻¹ = q* and q v q* has the same length as v.'
+  - label: Refs
+    lines:
+    - Hamilton (1843). Carved i² = j² = k² = ijk = −1 into Brougham Bridge in Dublin. Quaternions form a 4-dimensional division
+      algebra over ℝ.
+    - 'n-dimensional complex? ℂ lives inside ℍ: a + bi = a + b·i. Hamilton tried to build a 3D number system and found he
+      needed four coordinates. Beyond ℍ sit the octonions 𝕆 (8D, non-associative). Frobenius: the only finite-dimensional
+      real division algebras are ℝ, ℂ and ℍ.'
+    - 'Double cover. Unit quaternions are the 3-sphere S³ and cover 3D rotations two-to-one: q and −q are the same rotation.
+      A 360° turn gives −1 — Dirac’s belt trick / spin-½.'
+    - Beautiful facts. Unit quaternions form a group under multiplication; the commutator subgroup is the whole group (not
+      solvable); S³ → SO(3) is the Hopf fibration with circle fibres.
+    - Open Quaternion Lab for the live rotation stage and algebra table.
+  geometry:
+  - label: Example
+    lines:
+    - Section formula and triangle centres
+    - 'A(1, 2), B(7, 5), AP : PB = 2 : 1'
+    - P = (1·A + 2·B)/3 = (15/3, 12/3) = (5, 4)
+    - 'A(0,0), B(6,0), C(0,8): O(3,4), H(0,0), I(2,2), G(2, 8/3), r = 2, R = 5'
+    - '• AP : PB = m : n weights the far endpoint by m: P = (nA + mB)/(m+n).'
+    - • Centroid = average of the vertices.
+    - '• Right triangle: circumcentre O = midpoint of the hypotenuse, orthocentre H = right-angle vertex, inradius r = (a
+      + b − c)/2.'
+    - 'Euler line: O, G, H are collinear and OG : GH = 1 : 2.'
+  - label: Formulas
+    lines:
+    - 'Section: P = (nA + mB)/(m+n) for AP : PB = m : n · midpoint = (A + B)/2'
+    - Centroid G = (A + B + C)/3 · Incenter I = (aA + bB + cC)/(a + b + c)
+    - Inradius r = Area/s (s = semiperimeter) · Circumradius R = abc/(4·Area)
+    - 'Right triangle: r = (leg₁ + leg₂ − hyp)/2, R = hyp/2, Area = ½·leg₁·leg₂'
+    - 'Angle bisector from A: BD/DC = AB/AC · Euler line: H = A + B + C − 2O, OG : GH = 1 : 2'
+    - 'Distance: √(Δx² + Δy²) · Plane ax + by + cz = d: dist(origin) = |d|/√(a² + b² + c²)'
+    - 'Conics. Circle: (x − h)² + (y − k)² = r². Ellipse x²/a² + y²/b² = 1 (a > b): c² = a² − b², foci (±c, 0), e = c/a. Parabola
+      y² = 4px: focus (p, 0), directrix x = −p.'
+  - label: Algorithm
+    lines:
+    - '• Divide a segment: cross-weight endpoints by n and m; add and divide by m + n.'
+    - '• Triangle centres: draw it; O from perpendicular bisectors (or hypotenuse midpoint for right triangles), H = A + B
+      + C − 2O, G = average, I = side-length weighted average.'
+    - • Curve? Complete the square, read centre and radius; for an ellipse read a², b², compute c² = a² − b².
+    - • Plane? Read normal n = (a, b, c); unit normal n/|n|; distance = |d|/|n|; foot of perpendicular from origin = d·n/|n|².
+  - label: Refs
+    lines:
+    - Euclid’s Elements (c. 300 BCE) — angle bisectors, incentre, circumcircle, similar triangles.
+    - 'Euler line (1765) — circumcentre, centroid and orthocentre always collinear, with OG : GH = 1 : 2.'
+    - Nine-point circle & Feuerbach — midpoints, feet of altitudes and midpoints from H to vertices lie on one circle through
+      O, G, H midpoints; tangent to incircle and excircles.
+    - Apollonius & conics — circle as distance locus; ellipse as sum of focal distances = 2a; parabola as equal focus/directrix
+      distances.
+    - Open Geometry Lab to drag triangles and switch centre layers live.
+  graphs:
+  - label: Example
+    lines:
+    - Euler’s formula on a cube
+    - V = 8, E = 12, F = 6 → 8 − 12 + 6 = 2
+    - 'Tree: V − (V − 1) + 1 = 2'
+    - 'Triangulation: E = 3V − 6, F = 2V − 4'
+    - • Count vertices V and edges E.
+    - • Count bounded regions and add 1 for the outer face → F.
+    - • Check V − E + F = 2.
+    - Faces count the unbounded outside region too!
+  - label: Formulas
+    lines:
+    - 'Connected planar graph: V − E + F = 2'
+    - 'With C connected components: V − E + F = 1 + C'
+    - 'Triangulation (all faces triangles): E = 3V − 6, F = 2V − 4'
+    - 'Simple planar graph (V ≥ 3): E ≤ 3V − 6 · bipartite: E ≤ 2V − 4'
+    - 'Dual graph: V* = F, E* = E, F* = V'
+    - 'Platonic solids: tetrahedron (4, 6, 4) · cube (8, 12, 6) · octahedron (6, 12, 8) · dodecahedron (20, 30, 12) · icosahedron
+      (12, 30, 20).'
+  - label: Algorithm
+    lines:
+    - • Missing face? F = E − V + 2.
+    - • Missing edge? E = V + F − 2.
+    - • Missing vertex? V = E − F + 2.
+    - • Tree? E = V − 1 and F = 1.
+    - • Triangulation? E = 3V − 6 (derived from 3F = 2E plus Euler).
+    - • Platonic solid? Substitute the known two counts — every one is a connected planar graph.
+  - label: Refs
+    lines:
+    - Euler (1750/1758). For a convex polyhedron V − E + F = 2; Cauchy turned it into a rigorous proof for polyhedra.
+    - 'Planarity. Kuratowski’s theorem: a graph is planar iff it has no subdivision of K₅ or K₃,₃. Wagner’s theorem uses contractions
+      instead.'
+    - 'Duality & Steinitz. Dual graphs swap vertices and faces; Steinitz: 3-connected planar graphs are exactly the graphs
+      of convex polyhedra. The four-colour theorem colours every planar map with 4 colours.'
+    - Open Graph Lab to drag planar graphs, light up faces, see the dual and test V − E + F = 2 live.

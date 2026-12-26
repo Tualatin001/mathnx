@@ -1,0 +1,18 @@
+[package]
+name = "lattice-server"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "lattice-server"
+path = "src/main.rs"
+
+[dependencies]
+lattice-core = { path = "../core" }
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "time"] }
+serde = { workspace = true }
+serde_yaml = { workspace = true }
+serde_json = { workspace = true }
+rand = "0.8"
+mime_guess = "2"

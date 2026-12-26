@@ -1,0 +1,14 @@
+session_id: blitz-1
+mode: gauss
+duration_secs: 300
+task:
+  id: t1
+  kind: system2
+  level: 1
+  title: 2 × 2 system
+  instruction: Solve the system for x and y.
+  data:
+    matrix: [[-2, 0], [4, 4]]
+    rhs: [0, 4]
+  answer_shape: { type: vector, labels: [x, y] }
+  fields: [x, y]

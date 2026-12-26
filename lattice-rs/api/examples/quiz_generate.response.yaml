@@ -1,0 +1,26 @@
+ok: true
+version: 1
+topic: mixed
+level: 2
+count: 3
+seed: hello
+source: yaml-api:lattice-core::quiz
+tasks:
+  - id: calc-series-geom#463132
+    type: numeric
+    topic: calculus
+    unit: series
+    subtopic: series
+    title: Infinite geometric series
+    prompt: 'Evaluate $\sum_{n=0}^{\infty} 5\left(\frac{1}{ 4 }\right)^n$.'
+    difficulty: 2
+    answer: 6.666666666666667
+    answer_display: 5 / (1 - 1/4)
+    tolerance: 0.0001
+    hints:
+      - Geometric series with first term $a=5$ and ratio $r=1/4$.
+      - Since $|r|<1$, the sum is $a/(1-r)$.
+    solution: '$S = \frac{ 5 }{1 - 1/4 } = 6.6667$.'
+    explain: '$\sum ar^n = a/(1-r)$ for $|r|<1$.'
+    mistakes:
+      - { value: 5.0, tag: Only first term, reason: Infinitely many positive terms add to more than the first term. }

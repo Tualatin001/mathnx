@@ -1,0 +1,51 @@
+# Six visual training grounds.
+version: 1
+trainers:
+- mode: forge
+  title: Function Forge
+  tag: Block builder
+  icon: function
+  color: '#3B63F6'
+  desc: Stack transformation blocks on basic functions until your curve lands on the target.
+  meta: 4 curve puzzles
+  preview: forge
+- mode: systems
+  title: System Detective
+  tag: Visual quiz
+  icon: orbit
+  color: '#855CF8'
+  desc: Read live orbits and systems like a detective — then pick the property that must be true.
+  meta: 5 visual cases
+  preview: systems
+- mode: matrix
+  title: Matrix Forge
+  tag: Linear algebra
+  icon: transform
+  color: '#FF6B4A'
+  desc: Read a transformed plane and write the 2×2 matrix that produces it. Watch your answer move the grid.
+  meta: 5 matrix puzzles
+  preview: matrix
+- mode: numberline
+  title: Number Line
+  tag: Drag & match
+  icon: numberLine
+  color: '#0D9FBD'
+  desc: Reposition, stretch, reflect and shear a number line by dragging its endpoints onto the target.
+  meta: 5 drag challenges
+  preview: numberline
+- mode: mental
+  title: Mental Math
+  tag: Speed sprint
+  icon: calculator
+  color: '#E29212'
+  desc: Add, subtract, multiply and divide in your head while a visual scratchpad shows the structure.
+  meta: 10 questions · speed bonus
+  preview: mental
+- mode: numbertheory
+  title: Number Theory
+  tag: Pattern hunt
+  icon: shapes
+  color: '#0E9E7B'
+  desc: Primes, factors, gcds, lcms and remainders — see why numbers behave the way they do.
+  meta: 8 questions
+  preview: numbertheory

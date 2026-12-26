@@ -1,0 +1,22 @@
+version: 1
+saved_at: unix:1798315067
+save:
+  version: 1
+  profile: { name: Learner, theme: paper, daily_goal: 60 }
+  xp: 5
+  solved: 1
+  attempts: 3
+  sessions: 0
+  day_streak: 1
+  last_day: '2026-12-26'
+  daily: { date: '2026-12-26', xp: 5, goal: 60 }
+  modes:
+    autoquiz:mixed: { solved: 1, attempts: 3, best: 0 }
+  course:
+    units: {}
+    final: { best_pct: 0, passed: false, attempts: 0, last_pct: null }
+    deep_lessons: {}
+    history: []
+  blitz: { bests: {}, runs: [] }
+  exams: { bests: {}, attempts: [] }
+  daily_attempt: 0

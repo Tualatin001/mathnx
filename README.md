@@ -106,6 +106,8 @@ Keyboard: `1–8` routes · `?` field guide · `Enter` check/next · `H` hint ·
 
 Tertiary: `aux/` (research, content packs, audits, prototypes) · `tools/lattice-tui/README.md` (debug TUI).
 
+Pure Rust + Dioxus + YAML edition: [`lattice-rs/README.md`](lattice-rs/README.md).
+
 ---
 
 ## Persistence keys
