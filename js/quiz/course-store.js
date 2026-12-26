@@ -9,6 +9,7 @@ function fresh() {
   return {
     units: {},
     final: { bestPct: 0, passed: false, attempts: 0, last: null },
+    deepLessons: {},
     history: [],
   };
 }
@@ -35,6 +36,7 @@ function load() {
       ...parsed,
       units: parsed.units || {},
       final: { ...freshState.final, ...(parsed.final || {}) },
+      deepLessons: parsed.deepLessons || {},
       history: Array.isArray(parsed.history) ? parsed.history : [],
     };
   } catch {
@@ -182,14 +184,59 @@ export function unitMastery(unitId, generatorCount = 1) {
   };
 }
 
-export function courseCompletion(unitIds) {
+export function courseCompletion(unitIds, deepIds = []) {
   const s = ensure();
   const unitsPassed = unitIds.filter((id) => Boolean(s.units[id]?.testPassed)).length;
+  const deep = deepLessonProgress(deepIds);
   return {
     unitsPassed,
     totalUnits: unitIds.length,
     finalPassed: Boolean(s.final?.passed),
     complete: unitsPassed === unitIds.length && Boolean(s.final?.passed),
     finalBestPct: s.final?.bestPct || 0,
+    deepDone: deep.done,
+    deepTotal: deep.total,
+  };
+}
+
+/** Deep-dive lesson progress (the 18-lesson library). */
+export function getDeepLessonState(id) {
+  const s = ensure();
+  return s.deepLessons?.[id] || { completed: false, lastOpened: null };
+}
+
+export function openDeepLesson(id) {
+  const s = ensure();
+  if (!s.deepLessons) s.deepLessons = {};
+  const e = s.deepLessons[id] || { completed: false, lastOpened: null };
+  e.lastOpened = new Date().toISOString();
+  s.deepLessons[id] = e;
+  save();
+  return e;
+}
+
+export function setDeepLessonComplete(id, completed = true) {
+  const s = ensure();
+  if (!s.deepLessons) s.deepLessons = {};
+  const e = s.deepLessons[id] || { completed: false, lastOpened: null };
+  e.completed = Boolean(completed);
+  e.completedAt = completed ? new Date().toISOString() : null;
+  s.deepLessons[id] = e;
+  save();
+  return e;
+}
+
+export function toggleDeepLessonComplete(id) {
+  return setDeepLessonComplete(id, !getDeepLessonState(id).completed);
+}
+
+export function deepLessonProgress(ids = []) {
+  const s = ensure();
+  const doneIds = ids.filter((id) => Boolean(s.deepLessons?.[id]?.completed));
+  return {
+    done: doneIds.length,
+    total: ids.length,
+    pct: ids.length ? Math.round((doneIds.length / ids.length) * 100) : 0,
+    doneIds,
   };
 }

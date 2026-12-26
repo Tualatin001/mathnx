@@ -9,13 +9,14 @@
 import { icon } from '../icons.js';
 import { esc } from '../ui.js';
 import { renderMathText, renderInlineMathText } from '../math/tex.js';
-import { CALC_UNITS, CALC_FINAL, CALC_GENERATORS } from '../quiz/calculus.js';
-import { generateQuestions } from '../quiz/banks.js';
+import { CALC_UNITS, CALC_FINAL } from '../quiz/calculus.js';
+import { generateQuestions, getTopicGenerators } from '../quiz/banks.js';
 import { createRng } from '../quiz/core.js';
 import { QuizRunner } from '../quiz/runner.js';
 import {
   getUnitStats, unitMastery, courseCompletion, recordPractice, recordUnitTest,
-  recordFinalExam,
+  recordFinalExam, getDeepLessonState, openDeepLesson, toggleDeepLessonComplete,
+  deepLessonProgress,
 } from '../quiz/course-store.js';
 import { mountAnimation } from '../animations/index.js';
 import { CALCULUS_COURSE } from '../quiz/calc_course.js';
@@ -37,8 +38,6 @@ const UNIT_ANIMATIONS = Object.fromEntries(CALC_UNITS.map((u) => [
   u.id, (u.lesson.animations && u.lesson.animations.length ? u.lesson.animations : FALLBACK_ANIMATIONS[u.id]) || [],
 ]));
 const TOTAL_ANIMATIONS = new Set(Object.values(UNIT_ANIMATIONS).flat()).size;
-const TOTAL_GENERATORS = Object.values(CALC_GENERATORS).flat().length;
-
 // Full deep-dive lessons (12 calculus + 6 cross-topic = 18 lessons) from the
 // aux/newversion course pack, surfaced as a browsable lesson library.
 const DEEP_CALC_LESSONS = CALCULUS_COURSE.lessons || [];
@@ -62,17 +61,19 @@ const DEEP_LAB_LINK = {
 };
 const DEEP_QUIZ_TOPIC = {
   'nt-modular': 'numbertheory', 'complex-euler': 'complex', 'quaternion-rotation': 'quaternion',
-  'geometry-pythagoras': 'geometry', 'graphs-euler': 'graphs', 'la-eigen': 'mixed',
+  'geometry-pythagoras': 'geometry', 'graphs-euler': 'graphs', 'la-eigen': 'linearalgebra',
   'calc-capstone': 'curated',
 };
 const DEEP_LABELS = { concept: 'CONCEPT', formula: 'FORMULA', procedure: 'PROCEDURE', insight: 'INSIGHT', caution: 'CAUTION', story: 'STORY' };
 
 function unitGenerators(unitId) {
-  return CALC_GENERATORS[unitId] || [];
+  return getTopicGenerators('calculus').filter((g) => !g.curated && g.unit === unitId);
 }
 
+const TOTAL_GENERATORS = CALC_UNITS.reduce((n, u) => n + unitGenerators(u.id).length, 0);
+
 function prettyId(id) {
-  return String(id).replace(/^(lim|deriv|app|int|series|ode)-/, '').replace(/-/g, ' ');
+  return String(id).replace(/^aux-/, '').replace(/^(lim|deriv|app|int|series|ode)-/, '').replace(/-/g, ' ');
 }
 
 function cleanFormula(s) {
@@ -142,7 +143,8 @@ export function mountCalculus(root, ctx) {
   // Hub
   // -------------------------------------------------------------------------
   function renderHub() {
-    const completion = courseCompletion(UNIT_IDS);
+    const completion = courseCompletion(UNIT_IDS, DEEP_LESSONS.map((l) => l.id));
+    const deepProg = deepLessonProgress(DEEP_LESSONS.map((l) => l.id));
     const firstOpen = CALC_UNITS.find((u) => !unitMastery(u.id, unitGenerators(u.id).length).testPassed) || CALC_UNITS[0];
     const totalPractice = CALC_UNITS.reduce((a, u) => a + (getUnitStats(u.id).solved || 0), 0);
     root.innerHTML = `
@@ -220,8 +222,9 @@ export function mountCalculus(root, ctx) {
             <div class="calc-deep-strip-pills">
               ${DEEP_GROUPS.map((g) => `<span><strong>${g.lessons.length}</strong> ${esc(g.id === 'calc' ? 'calculus deep dives' : 'beyond-calculus lessons')}</span>`).join('')}
               <span><strong>${new Set(DEEP_LESSONS.map((l) => l.animation?.id).filter(Boolean)).size}</strong> linked animations</span>
+              <span><strong>${deepProg.done}/${deepProg.total}</strong> completed</span>
             </div>
-            <button type="button" class="btn btn-dark btn-lg" id="calc-deep-open">Open the lesson library ${icon('arrowRight', 16)}</button>
+            <button type="button" class="btn btn-dark btn-lg" id="calc-deep-open">${deepProg.done > 0 ? 'Continue the lesson library' : 'Open the lesson library'} ${icon('arrowRight', 16)}</button>
           </div>
         </section>
 
@@ -449,21 +452,30 @@ export function mountCalculus(root, ctx) {
   }
 
   function lessonCardHTML(lesson, accent = '#7A54E8') {
-    return `<button type="button" class="calc-deep-card" data-open-deep="${esc(lesson.id)}" style="--dc:${accent}">
+    const st = getDeepLessonState(lesson.id);
+    return `<button type="button" class="calc-deep-card ${st.completed ? 'is-complete' : ''}" data-open-deep="${esc(lesson.id)}" style="--dc:${accent}">
       <div class="calc-deep-card-top">
         <span class="calc-deep-num">${String(lesson.order || 1).padStart(2, '0')}</span>
         <span class="calc-deep-chip">${esc(String(lesson.level || 'Core').toUpperCase())}</span>
         <span class="calc-deep-chip">${lesson.minutes || 20} min</span>
         ${lesson.animation?.id ? `<span class="calc-deep-chip is-anim">${icon('play', 10)} animation</span>` : ''}
+        ${st.completed ? `<span class="calc-deep-done-chip">${icon('check', 10, 2.6)} done</span>` : ''}
       </div>
       <strong>${esc(lesson.title)}</strong>
       <em>${esc(lesson.subtitle || '')}</em>
-      <span class="calc-deep-card-foot">${icon('library', 12)} Open lesson ${icon('arrowRight', 13)}</span>
+      <span class="calc-deep-card-foot">${st.completed ? `${icon('check', 12, 2.4)} Completed · revisit` : `${icon('library', 12)} Open lesson`} ${icon('arrowRight', 13)}</span>
     </button>`;
   }
 
   function renderDeepIndex() {
     const calAnimCount = new Set(DEEP_LESSONS.map((l) => l.animation?.id).filter(Boolean)).size;
+    const deepProg = deepLessonProgress(DEEP_LESSONS.map((l) => l.id));
+    const firstIncomplete = DEEP_LESSONS.find((l) => !getDeepLessonState(l.id).completed) || DEEP_LESSONS[0];
+    const lastOpened = DEEP_LESSONS
+      .map((l) => ({ l, at: getDeepLessonState(l.id).lastOpened || '' }))
+      .filter((x) => x.at)
+      .sort((a, b) => b.at.localeCompare(a.at))[0]?.l;
+    const continueLesson = firstIncomplete || lastOpened || DEEP_LESSONS[0];
     root.innerHTML = `
       <div class="view calc-view calc-deep-index" style="--uc:#7A54E8">
         <header class="calc-lesson-top">
@@ -480,8 +492,12 @@ export function mountCalculus(root, ctx) {
             <h2>Read the story.<br><em>Then drill the idea.</em></h2>
             <p>${esc(CALCULUS_COURSE.subtitle || '')} ${esc(EXTRA_LESSONS.subtitle || '')}</p>
             <div class="calc-lesson-actions">
-              <button type="button" class="btn btn-primary btn-lg" id="calc-deep-start">${icon('play', 16)} Start with ${esc(DEEP_LESSONS[0].title)}</button>
+              <button type="button" class="btn btn-primary btn-lg" id="calc-deep-start">${icon('play', 16)} ${deepProg.done > 0 ? `Continue: ${esc(continueLesson.title)}` : `Start with ${esc(DEEP_LESSONS[0].title)}`}</button>
               <button type="button" class="btn btn-ghost btn-lg" id="calc-deep-hub">${icon('layers', 16)} Back to course map</button>
+            </div>
+            <div class="calc-deep-progress">
+              <div class="calc-deep-progress-head"><span>${icon('check', 13, 2.4)} Deep-dive progress</span><strong>${deepProg.done} / ${deepProg.total} lessons complete · ${deepProg.pct}%</strong></div>
+              <div class="calc-unit-bar"><i style="width:${deepProg.pct}%"></i></div>
             </div>
           </div>
           <div class="calc-deep-hero-stats">
@@ -514,12 +530,14 @@ export function mountCalculus(root, ctx) {
 
     root.querySelector('#calc-deep-back').addEventListener('click', () => ctx.navigate('calculus'));
     root.querySelector('#calc-deep-hub').addEventListener('click', () => ctx.navigate('calculus'));
-    root.querySelector('#calc-deep-start').addEventListener('click', () => ctx.navigate(`calculus/lessons/${DEEP_LESSONS[0].id}`));
+    root.querySelector('#calc-deep-start').addEventListener('click', () => ctx.navigate(`calculus/lessons/${continueLesson.id}`));
     root.querySelectorAll('[data-open-deep]').forEach((btn) => btn.addEventListener('click', () => ctx.navigate(`calculus/lessons/${btn.dataset.openDeep}`)));
     window.scrollTo(0, 0);
   }
 
   function renderDeepLesson(lesson) {
+    openDeepLesson(lesson.id);
+    const deepState = getDeepLessonState(lesson.id);
     const group = lessonGroup(lesson);
     const mod = lessonModule(group, lesson);
     const idx = DEEP_LESSONS.indexOf(lesson);
@@ -562,6 +580,7 @@ export function mountCalculus(root, ctx) {
               ${lesson.id === 'calc-capstone' ? `<button type="button" class="btn btn-primary btn-lg" id="deep-final-btn">${icon('trophy', 16)} Open the final exam</button>` : ''}
               ${labId ? `<button type="button" class="btn btn-primary btn-lg" data-deep-action="lab" data-lab="${esc(labId)}">${icon('orbit', 16)} Open the interactive lab</button>` : ''}
               <button type="button" class="btn btn-dark btn-lg" data-deep-action="quiz" data-topic="${esc(quizTopic)}">${icon('shuffle', 16)} Auto Quiz on this topic</button>
+              <button type="button" class="btn btn-ghost-light btn-lg ${deepState.completed ? 'is-complete' : ''}" data-deep-complete>${deepState.completed ? `${icon('check', 16, 2.5)} Lesson complete — click to reopen` : `${icon('check', 16, 2.4)} Mark lesson complete`}</button>
             </div>
           </div>
           <div class="calc-deep-hero-side">
@@ -570,6 +589,7 @@ export function mountCalculus(root, ctx) {
               <strong>${esc(mod.title || 'Deep dive')}</strong>
               <small>${(lesson.sections || []).length} sections · ${(lesson.examples || []).length} worked examples · ${(lesson.objectives || []).length} objectives</small>
               ${anim ? `<span class="calc-deep-anim-tag">${icon('play', 12)} ${esc(anim.id)}</span>` : '<span class="calc-deep-anim-tag is-muted">text + worked examples</span>'}
+              <span class="calc-deep-complete-status ${deepState.completed ? 'is-done' : ''}">${deepState.completed ? `${icon('circleCheck', 13)} Completed` : 'Not completed yet'}</span>
             </div>
           </div>
         </section>
@@ -690,6 +710,29 @@ export function mountCalculus(root, ctx) {
     root.querySelector('#deep-finish-library')?.addEventListener('click', () => ctx.navigate('calculus/lessons'));
     root.querySelector('#deep-final-btn')?.addEventListener('click', () => ctx.navigate('calculus/final'));
     root.querySelectorAll('[data-deep-nav]').forEach((btn) => btn.addEventListener('click', () => ctx.navigate(`calculus/lessons/${btn.dataset.deepNav}`)));
+    root.querySelectorAll('[data-deep-complete]').forEach((btn) => btn.addEventListener('click', () => {
+      const next = toggleDeepLessonComplete(lesson.id);
+      root.querySelectorAll('[data-deep-complete]').forEach((b) => {
+        b.classList.toggle('is-complete', next.completed);
+        b.innerHTML = next.completed
+          ? `${icon('check', 16, 2.5)} Lesson complete — click to reopen`
+          : `${icon('check', 16, 2.4)} Mark lesson complete`;
+      });
+      const card = root.querySelector('.calc-deep-hero-card');
+      if (card) {
+        let status = card.querySelector('.calc-deep-complete-status');
+        if (!status) {
+          status = document.createElement('span');
+          status.className = 'calc-deep-complete-status';
+          card.appendChild(status);
+        }
+        status.innerHTML = next.completed ? `${icon('circleCheck', 13)} Completed` : 'Not completed yet';
+        status.classList.toggle('is-done', next.completed);
+      }
+      const prog = deepLessonProgress(DEEP_LESSONS.map((l) => l.id));
+      const top = root.querySelector('.calc-progress-top');
+      if (top) top.querySelector('strong').textContent = `${prog.done}/${prog.total} done`;
+    }));
     root.querySelectorAll('[data-deep-action]').forEach((btn) => btn.addEventListener('click', () => {
       const act = btn.dataset.deepAction;
       if (act === 'unit-practice') ctx.navigate(`calculus/${btn.dataset.unit}/practice`);

@@ -7,7 +7,7 @@ import { icon } from '../icons.js';
 import { esc } from '../ui.js';
 import {
   QUIZ_TOPICS, TOPIC_BY_ID, topicGeneratorCount, allGenerators,
-  PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT,
+  PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT, getCuratedProblem,
 } from '../quiz/banks.js';
 import { generateQuestions, generateDailyMix } from '../quiz/banks.js';
 import { QuizRunner } from '../quiz/runner.js';
@@ -68,6 +68,35 @@ export function mountAutoQuiz(root, ctx) {
           reviewNote: 'Each diagnosis below is matched to the exact wrong value or option chosen for this generated variant.',
         };
       },
+    });
+    runner.start();
+    window.scrollTo(0, 0);
+  }
+
+  function startCuratedProblem(problemId) {
+    cleanupRunner();
+    const q = getCuratedProblem(problemId, `potd-${dayStamp()}`);
+    runner = new QuizRunner(root, {
+      questions: [q],
+      meta: {
+        mode: 'potd',
+        title: 'Problem of the Day',
+        eyebrow: `PROBLEM OF THE DAY · ${String(q.topicLabel || 'MATHEMATICS').toUpperCase()} · CURATED GEM`,
+        icon: 'star',
+        color: '#E44C8C',
+      },
+      backLabel: 'Practice',
+      onBack: () => ctx.navigate('practice'),
+      onRetry: () => ctx.navigate('practice', { mode: 'quiz', topic: 'curated' }),
+      retryLabel: `Browse all ${CURATED_GENERATOR_COUNT} interesting problems`,
+      onFinish: (result) => ({
+        headline: result.firstTryCount ? 'Beautifully solved.' : 'Completed — the idea sticks once you see it.',
+        subline: 'One curated “interesting problem” from the aux/newversion bank. The full Interesting Problems topic has all 32 gems with staged hints, worked solutions and mistake-specific feedback.',
+        reviewNote: 'Curated gems keep their hand-authored mistake feedback and target next step.',
+        actions: [
+          { label: 'Try the Daily Mix', icon: 'spark', onClick: () => ctx.navigate('practice', { mode: 'daily' }) },
+        ],
+      }),
     });
     runner.start();
     window.scrollTo(0, 0);
@@ -168,7 +197,7 @@ export function mountAutoQuiz(root, ctx) {
         </section>
 
         <section class="quiz-builder-info">
-          <div class="qbi-card"><span>${icon('shuffle', 18)}</span><h3>Procedural by default</h3><p>Number theory, trig, complex, quaternions, geometry, graphs, patterns and all 46 calculus families regenerate from a seed — ${PROCEDURAL_GENERATOR_COUNT} procedural families versus ${CURATED_GENERATOR_COUNT} hand-picked gems.</p></div>
+          <div class="qbi-card"><span>${icon('shuffle', 18)}</span><h3>Procedural by default</h3><p>Calculus, linear algebra, number theory, trig, complex numbers, quaternions, geometry, graphs and patterns regenerate from a seed — ${PROCEDURAL_GENERATOR_COUNT} procedural families versus ${CURATED_GENERATOR_COUNT} hand-picked gems.</p></div>
           <div class="qbi-card"><span>${icon('target', 18)}</span><h3>Specific slip feedback</h3><p>Wrong values that match a classic error (e.g. forgetting i² = −1, the ½ in a triangle area, or the outer face in Euler) get a targeted diagnosis.</p></div>
           <div class="qbi-card"><span>${icon('layers', 18)}</span><h3>Hints keep the task open</h3><p>A miss shows a nudge and keeps the question live — auto-check pauses so you edit and press Enter. A second miss unlocks the worked answer; retype it to finish.</p></div>
         </section>
@@ -201,7 +230,9 @@ export function mountAutoQuiz(root, ctx) {
     });
   }
 
-  if (ctx.params?.start === '1') {
+  if (ctx.params?.problem) {
+    startCuratedProblem(ctx.params.problem);
+  } else if (ctx.params?.start === '1') {
     seed = ctx.params.seed || seed;
     startQuiz({ customSeed: seed });
   } else {

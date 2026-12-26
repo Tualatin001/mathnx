@@ -12,6 +12,8 @@ import {
 } from './core.js';
 import { CALC_GENERATORS, CALC_UNITS } from './calculus.js';
 import { CURATED_BANK_DEFS } from './curated.js';
+import { AUX_BANK_GENERATORS } from './aux_bank.js';
+import { LINEAR_ALGEBRA_GENERATORS } from './linearalgebra.js';
 
 // ---------------------------------------------------------------------------
 // Small local formatting / cleanup helpers
@@ -1630,10 +1632,31 @@ for (const g of CURATED_GENERATORS) {
 }
 BANKS.curated = CURATED_GENERATORS;
 
+// 40 procedural generators adapted from aux/newversion (29 calculus + 11 mixed
+// cross-topic families). They extend existing subject pools and create the new
+// Linear Algebra topic.
+for (const g of AUX_BANK_GENERATORS) {
+  if (!BANKS[g.topic]) BANKS[g.topic] = [];
+  BANKS[g.topic].push(g);
+}
+BANKS.linearalgebra = BANKS.linearalgebra || [];
+for (const def of LINEAR_ALGEBRA_GENERATORS) {
+  BANKS.linearalgebra.push({
+    id: def.id,
+    topic: 'linearalgebra',
+    subtopic: def.id,
+    gen: (rng, level) => {
+      const q = def.gen(rng, level);
+      return { ...q, topic: 'linearalgebra', subtopic: def.id, generatorId: def.id };
+    },
+  });
+}
+
 export const QUIZ_TOPICS = [
   { id: 'mixed', name: 'Mixed Everything', icon: 'spark', color: '#3B63F6', desc: 'Balanced interleaving across every topic — the best daily workout.' },
   { id: 'calculus', name: 'Calculus', icon: 'function', color: '#7A54E8', desc: 'Limits, derivatives, integrals, series, ODEs and applications — procedural + curated gems.' },
   { id: 'curated', name: 'Interesting Problems', icon: 'star', color: '#E44C8C', desc: '32 curated gems: surprising classics with staged hints, worked solutions and per-mistake feedback.' },
+  { id: 'linearalgebra', name: 'Linear Algebra', icon: 'transform', color: '#FF6B4A', desc: 'Determinants, inverses, eigenvalues, matrix–vector products and linear systems.' },
   { id: 'numbertheory', name: 'Number Theory', icon: 'shapes', color: '#10B981', desc: 'Power cycles, divisors, totients, CRT and linear congruences.' },
   { id: 'trig', name: 'Trigonometry', icon: 'orbit', color: '#3B63F6', desc: 'Identities, quadrant signs, waves, equations and triangles.' },
   { id: 'complex', name: 'Complex Numbers', icon: 'spark', color: '#855CF8', desc: 'Products, quotients, moduli, powers, roots of unity and arguments.' },
@@ -1644,6 +1667,23 @@ export const QUIZ_TOPICS = [
 ];
 
 export const TOPIC_BY_ID = Object.fromEntries(QUIZ_TOPICS.map((t) => [t.id, t]));
+export const CURATED_GEM_IDS = CURATED_GENERATORS.map((g) => g.id);
+export function getCuratedProblem(id, seed = 'potd') {
+  const g = CURATED_GENERATORS.find((x) => x.id === id || x.id === `curated-${id}`) || CURATED_GENERATORS[0];
+  const qRng = createRng(`${String(seed)}:${g.id}`);
+  const q = g.gen(qRng, 2);
+  return {
+    ...q,
+    id: `${g.id}#${String(seed)}`,
+    topic: g.topic,
+    unit: q.unit || null,
+    subtopic: q.subtopic || g.subtopic,
+    generatorId: g.id,
+    curated: true,
+    difficulty: q.difficulty || 2,
+    topicLabel: q.topicLabel || TOPIC_BY_ID[g.topic]?.name || g.topic,
+  };
+}
 // Core subject topics used for interleaving. `curated` is a selectable
 // problem-set topic, while its 32 gems also live in their subject pools.
 export const TOPIC_IDS = QUIZ_TOPICS.filter((t) => t.id !== 'mixed' && t.id !== 'curated').map((t) => t.id);
@@ -1652,6 +1692,7 @@ export const CURATED_GENERATOR_COUNT = CURATED_GENERATORS.length;
 export const PROCEDURAL_GENERATOR_COUNT = TOPIC_IDS.reduce(
   (n, id) => n + getTopicGenerators(id).filter((g) => !g.curated).length, 0,
 );
+export const CALCULUS_GENERATOR_COUNT = getTopicGenerators('calculus').filter((g) => !g.curated).length;
 
 export function getTopicGenerators(topicId) {
   if (topicId === 'mixed') {
@@ -1849,13 +1890,14 @@ export function generateDailyMix({ seed = `daily-${new Date().toDateString()}`, 
 }
 
 export const BANK_META = {
-  calculus: '46 procedural families + 13 curated gems',
-  numbertheory: '8 procedural families + 4 curated gems',
+  calculus: '75 procedural families + 13 curated gems',
+  linearalgebra: '7 procedural families',
+  numbertheory: '11 procedural families + 4 curated gems',
   trig: '6 procedural families',
-  complex: '6 procedural families + 1 curated gem',
-  quaternion: '6 procedural families + 1 curated gem',
-  geometry: '9 procedural families + 4 curated gems',
-  graphs: '8 procedural families + 2 curated gems',
+  complex: '9 procedural families + 1 curated gem',
+  quaternion: '7 procedural families + 1 curated gem',
+  geometry: '10 procedural families + 4 curated gems',
+  graphs: '9 procedural families + 2 curated gems',
   patterns: '5 procedural families + 7 curated gems',
   curated: '32 curated gems',
 };

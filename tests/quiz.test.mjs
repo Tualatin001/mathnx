@@ -12,10 +12,13 @@ import {
 import {
   TOPIC_IDS, QUIZ_TOPICS, getTopicGenerators, generateQuestions, generateDailyMix,
   allGenerators, topicGeneratorCount, PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT,
+  CURATED_GEM_IDS, getCuratedProblem,
 } from '../js/quiz/banks.js';
 import {
   recordPractice, recordUnitTest, recordFinalExam, getUnitStats, unitMastery,
   courseCompletion, resetCourseProgress, recordFinalExam as recordFinal,
+  openDeepLesson, setDeepLessonComplete, toggleDeepLessonComplete, deepLessonProgress,
+  getDeepLessonState,
 } from '../js/quiz/course-store.js';
 import { renderMathText } from '../js/math/tex.js';
 import { CALCULUS_COURSE } from '../js/quiz/calc_course.js';
@@ -120,10 +123,12 @@ test('registry metadata is consistent', () => {
   assert.equal(QUIZ_TOPICS[0].id, 'mixed');
   assert.ok(TOPIC_IDS.length >= 8);
   assert.ok(allGenerators().length >= 90);
-  assert.ok(topicGeneratorCount('calculus') >= 46);
-  assert.equal(PROCEDURAL_GENERATOR_COUNT, 94);
+  assert.ok(topicGeneratorCount('calculus') >= 75);
+  assert.equal(PROCEDURAL_GENERATOR_COUNT, 139);
   assert.equal(CURATED_GENERATOR_COUNT, 32);
   assert.equal(topicGeneratorCount('curated'), 32);
+  assert.equal(topicGeneratorCount('linearalgebra'), 7);
+  assert.equal(allGenerators().filter((g) => g.id.startsWith('aux-')).length, 40);
   const ids = new Set();
   for (const g of allGenerators()) {
     assert.ok(!ids.has(g.id), `duplicate generator id ${g.id}`);
@@ -153,8 +158,9 @@ test('daily mix is 10 interleaved, non-trivial procedural tasks', () => {
   for (const seed of ['daily-2026-01-01', 'daily-2026-12-26', 'daily-test-3']) {
     const mix = generateDailyMix({ seed, count: 10 });
     assert.equal(mix.length, 10);
-    assert.equal(new Set(mix.map((q) => q.topic)).size, 8, 'daily mix should cover every topic');
     assert.ok(mix.every((q) => q.topic !== 'mental' && q.subtopic && q.track === 'daily'));
+    const topicCount = new Set(mix.map((q) => q.topic)).size;
+    assert.ok(topicCount >= 8 && topicCount <= 9, `daily mix should span 8-9 domains, got ${topicCount}`);
     assert.equal(mix.filter((q) => q.curated).length, 2, 'two curated gems per daily mix');
     const again = generateDailyMix({ seed, count: 10 });
     assert.deepEqual(mix.map((q) => q.prompt), again.map((q) => q.prompt));
@@ -290,4 +296,76 @@ test('18 deep-dive lessons are complete and linked to valid animations', () => {
     if (l.animation?.id) assert.ok(animIds.has(l.animation.id), `${l.id} animation ${l.animation.id} missing`);
   }
   assert.equal(new Set(lessons.map((l) => l.animation?.id).filter(Boolean)).size, 14);
+});
+
+
+test('aux/newversion generators are adapted with hints, solutions and mistake diagnoses', () => {
+  const all = allGenerators();
+  const aux = all.filter((g) => g.id.startsWith('aux-'));
+  assert.equal(aux.length, 40);
+  assert.deepEqual(new Set(aux.map((g) => g.topic)), new Set(['calculus', 'linearalgebra', 'numbertheory', 'complex', 'quaternion', 'geometry', 'graphs']));
+  const calcAux = getTopicGenerators('calculus').filter((g) => g.id.startsWith('aux-'));
+  assert.equal(calcAux.length, 29);
+  assert.ok(calcAux.every((g) => g.unit));
+  const laAux = getTopicGenerators('linearalgebra').filter((g) => g.id.startsWith('aux-'));
+  assert.equal(laAux.length, 2);
+  // choice + numeric adapter check
+  const choiceDef = aux.find((g) => g.id === 'aux-deriv-choice-rules');
+  const cq = choiceDef.gen(createRng('aux-choice-test'), 2);
+  assert.equal(cq.type, 'choice');
+  assert.equal(cq.options.length, 4);
+  assert.ok(cq.options.every((o) => o.reason && o.source));
+  assert.ok(cq.options[cq.correctIndex].reason.length > 5);
+  const mq = aux.find((g) => g.id === 'aux-la-det-2x2').gen(createRng('aux-det-test'), 2);
+  assert.equal(mq.type, 'numeric');
+  assert.ok(mq.hints.length >= 2 && mq.solution);
+  assert.ok(mq.mistakes.length >= 1);
+  const d = diagnoseMistake(mq, { raw: String(mq.mistakes[0].value), parsed: mq.mistakes[0].value });
+  assert.equal(d?.specific, true);
+  assert.ok(d.hint && d.hint.length > 3);
+});
+
+test('linear algebra procedural topic generates fresh matrix/eigen tasks', () => {
+  const qs = generateQuestions({ topic: 'linearalgebra', count: 7, level: 2, seed: 'la-test' });
+  assert.equal(qs.length, 7);
+  assert.ok(qs.every((q) => q.topic === 'linearalgebra' && q.topicLabel === 'Linear Algebra'));
+  assert.equal(new Set(qs.map((q) => q.subtopic)).size, 7);
+  const mixed = generateQuestions({ topic: 'mixed', count: 12, seed: 'mixed-la', level: 2 });
+  assert.ok(mixed.some((q) => q.topic === 'linearalgebra'));
+  assert.ok(mixed.filter((q) => q.curated).length <= 3);
+});
+
+test('problem-of-the-day helper is deterministic, curated and well-formed', () => {
+  const id = CURATED_GEM_IDS[0];
+  const a = getCuratedProblem(id, '2026-12-26');
+  const b = getCuratedProblem(id, '2026-12-26');
+  assert.equal(a.generatorId, id);
+  assert.equal(a.curated, true);
+  assert.deepEqual(a.prompt, b.prompt);
+  assert.ok(a.title && a.prompt && a.hints.length >= 2 && a.solution);
+  // Unknown id falls back to a valid curated gem instead of crashing
+  const fallback = getCuratedProblem('does-not-exist', 'x');
+  assert.ok(fallback.curated && fallback.prompt);
+});
+
+test('deep-lesson completion tracking persists and aggregates', () => {
+  installStorage();
+  resetCourseProgress();
+  const ids = ['calc-limits', 'calc-derivatives', 'nt-modular'];
+  let prog = deepLessonProgress(ids);
+  assert.equal(prog.done, 0);
+  assert.equal(prog.total, 3);
+  openDeepLesson('calc-limits');
+  assert.ok(getDeepLessonState('calc-limits').lastOpened);
+  setDeepLessonComplete('calc-limits', true);
+  toggleDeepLessonComplete('calc-derivatives');
+  prog = deepLessonProgress(ids);
+  assert.equal(prog.done, 2);
+  assert.deepEqual(prog.doneIds.sort(), ['calc-derivatives', 'calc-limits']);
+  assert.equal(getDeepLessonState('nt-modular').completed, false);
+  toggleDeepLessonComplete('calc-derivatives');
+  assert.equal(deepLessonProgress(ids).done, 1);
+  const comp = courseCompletion(['limits'], ids);
+  assert.equal(comp.deepDone, 1);
+  assert.equal(comp.deepTotal, 3);
 });

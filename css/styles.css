@@ -3015,3 +3015,54 @@ body.modal-open { overflow: hidden; }
   .calc-deep-grid { grid-template-columns: 1fr; }
   .calc-deep-hero-stats { grid-template-columns: 1fr 1fr; }
 }
+
+/* ==========================================================================
+   Problem of the Day & deep-dive completion
+   ========================================================================== */
+.home-potd { padding: 22px 2px 0; }
+.home-potd-card {
+  position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: stretch;
+  padding: 20px 22px; border-radius: 22px; border: 1px solid color-mix(in srgb, #E44C8C 24%, var(--line));
+  background: linear-gradient(120deg, color-mix(in srgb, #E44C8C 7%, var(--panel)), var(--panel) 62%);
+  box-shadow: var(--shadow-sm);
+}
+.home-potd-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #E44C8C, #FF9A83); }
+.home-potd-copy { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.home-potd-copy h2 { font-family: var(--font-serif); font-weight: 600; font-size: clamp(23px, 2.4vw, 30px); line-height: 1.08; letter-spacing: -0.02em; }
+.home-potd-prompt {
+  padding: 9px 11px; border-radius: 11px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 78%, transparent);
+  font-size: 13.6px; line-height: 1.58; font-weight: 600; color: var(--ink); max-height: 150px; overflow-y: auto;
+}
+.home-potd-prompt p { margin: 0 0 5px; }
+.home-potd-prompt p:last-child { margin-bottom: 0; }
+.home-potd-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+.home-potd-side {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 13px 14px;
+  border-radius: 16px; border: 1px solid color-mix(in srgb, #E44C8C 24%, var(--line));
+  background: color-mix(in srgb, #E44C8C 6%, var(--panel)); align-self: stretch;
+}
+.home-potd-badge { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: #E44C8C; color: #fff; box-shadow: 0 6px 16px rgba(228, 76, 140, 0.25); }
+.home-potd-side strong { font-family: var(--font-serif); font-weight: 600; font-size: 18px; letter-spacing: -0.012em; }
+.home-potd-side p { font-size: 11px; line-height: 1.52; font-weight: 600; color: var(--muted); }
+.home-potd-date { margin-top: auto; padding-top: 7px; border-top: 1px dashed var(--line); width: 100%; font-family: var(--font-mono); font-size: 8.8px; font-weight: 600; color: var(--muted); }
+@media (max-width: 900px) {
+  .home-potd-card { grid-template-columns: 1fr; }
+  .home-potd-side { min-height: 120px; }
+}
+@media (max-width: 600px) {
+  .home-potd-card { padding: 16px 15px; }
+  .home-potd-prompt { max-height: 200px; }
+}
+
+.calc-deep-progress { margin-top: 14px; max-width: 520px; }
+.calc-deep-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 5px; font-size: 10.5px; font-weight: 700; color: rgba(248, 244, 234, 0.7); }
+.calc-deep-progress-head span { display: inline-flex; align-items: center; gap: 5px; }
+.calc-deep-progress-head strong { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: #FBF8F2; }
+.calc-deep-progress .calc-unit-bar { background: rgba(255, 255, 255, 0.14); }
+.calc-deep-progress .calc-unit-bar i { background: linear-gradient(90deg, #C7B4FF, #FF9A83); }
+.calc-deep-done-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 99px; background: var(--emerald-soft); color: var(--emerald); font-size: 8.4px; font-weight: 800; letter-spacing: 0.03em; }
+.calc-deep-card.is-complete { border-color: color-mix(in srgb, var(--emerald) 32%, var(--line)); background: color-mix(in srgb, var(--emerald-soft) 42%, var(--panel-2)); }
+.calc-deep-card.is-complete .calc-deep-card-foot { color: var(--emerald); }
+.calc-deep-complete-status { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 10px; font-weight: 700; color: var(--muted); }
+.calc-deep-complete-status.is-done { color: var(--emerald); }
+.calc-deep-hero .btn-ghost-light.is-complete { border-color: rgba(94, 219, 184, 0.5); background: rgba(94, 219, 184, 0.14); color: #B9F4E2; }

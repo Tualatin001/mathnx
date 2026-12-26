@@ -18,7 +18,9 @@ import { mountDailyMix, mountAutoQuiz } from './quiz.js';
 import { apiGet } from '../api.js';
 import { BLITZ_META, BLITZ_MODE_IDS, getBlitzData, getExamData } from '../arena-store.js';
 import { LABS } from '../labs/shared.js';
-import { QUIZ_TOPICS, PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT } from '../quiz/banks.js';
+import { QUIZ_TOPICS, PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT, CALCULUS_GENERATOR_COUNT, CURATED_GEM_IDS, getCuratedProblem } from '../quiz/banks.js';
+import { hashSeed } from '../quiz/core.js';
+import { renderMathText } from '../math/tex.js';
 
 const SESSION_MOUNTS = {
   mental: mountMental,
@@ -114,6 +116,10 @@ function renderHome(root, ctx) {
   let destroyed = false;
   let graph = null;
   let unsub = null;
+  const dayNow = new Date();
+  const potdDay = `${dayNow.getFullYear()}-${String(dayNow.getMonth() + 1).padStart(2, '0')}-${String(dayNow.getDate()).padStart(2, '0')}`;
+  const potdId = CURATED_GEM_IDS[hashSeed(potdDay) % CURATED_GEM_IDS.length];
+  const potd = getCuratedProblem(potdId, potdDay);
 
   root.innerHTML = `
     <div class="view trainer-home">
@@ -183,12 +189,32 @@ function renderHome(root, ctx) {
             <p>Seven units from limits to differential equations: tight lessons, animated explanations, adaptive procedural practice, fresh-seed unit tests and a timed comprehensive final.</p>
             <div class="hlc-stats">
               <span><strong>7</strong> units</span>
-              <span><strong>46</strong> generator families</span>
+              <span><strong>${CALCULUS_GENERATOR_COUNT}</strong> generator families</span>
               <span><strong>10</strong> animations</span>
               <span><strong>1</strong> final</span>
             </div>
             <div class="hlc-foot"><span>Open the course ${icon('arrowRight', 15)}</span><span class="hlc-sub">70% first-try to pass each test</span></div>
           </button>
+        </div>
+      </section>
+
+      <section class="home-potd">
+        <div class="home-potd-card">
+          <div class="home-potd-copy">
+            <div class="eyebrow"><span class="eyebrow-dot" style="background:#E44C8C"></span>PROBLEM OF THE DAY · ${esc(potd.topicLabel || 'MATHEMATICS')} · ~${potd.meta?.minutes || 4} MIN</div>
+            <h2>${esc(potd.title || 'An interesting problem')}</h2>
+            <div class="home-potd-prompt">${renderMathText(potd.prompt)}</div>
+            <div class="home-potd-actions">
+              <button type="button" class="btn btn-primary btn-lg" id="home-potd-solve">${icon('star', 16)} Solve today's problem ${icon('arrowRight', 15)}</button>
+              <button type="button" class="btn btn-ghost btn-lg" id="home-potd-all">All ${CURATED_GENERATOR_COUNT} interesting problems</button>
+            </div>
+          </div>
+          <div class="home-potd-side">
+            <div class="home-potd-badge">${icon('star', 26)}</div>
+            <strong>One gem a day</strong>
+            <p>A curated, non-routine problem from the auxiliary content pack. Step-by-step hints, specific slip diagnosis and a worked solution await — no timer, just thinking.</p>
+            <span class="home-potd-date">${esc(potdDay)} · curated #${CURATED_GEM_IDS.indexOf(potdId) + 1} of ${CURATED_GENERATOR_COUNT}</span>
+          </div>
         </div>
       </section>
 
@@ -328,6 +354,8 @@ function renderHome(root, ctx) {
   root.querySelector('#hero-calculus').addEventListener('click', () => ctx.navigate('calculus'));
   root.querySelector('#home-quiz-card').addEventListener('click', () => ctx.navigate('practice', { mode: 'quiz' }));
   root.querySelector('#home-calc-card').addEventListener('click', () => ctx.navigate('calculus'));
+  root.querySelector('#home-potd-solve').addEventListener('click', () => ctx.navigate('practice', { mode: 'quiz', problem: potd.generatorId }));
+  root.querySelector('#home-potd-all').addEventListener('click', () => ctx.navigate('practice', { mode: 'quiz', topic: 'curated' }));
   root.querySelector('#hero-expand').addEventListener('click', () => ctx.navigate('studio', { preset: 'orbit' }));
   root.querySelector('#hero-open').addEventListener('click', () => ctx.navigate('studio', { preset: 'orbit' }));
   root.querySelector('#track-grid').addEventListener('click', (e) => {
