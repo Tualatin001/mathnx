@@ -9,6 +9,7 @@ import { icon } from '../icons.js';
 import { esc, toast, openModal, closeModal, isModalOpen } from '../ui.js';
 import { getExamData, saveExamAttempt } from '../arena-store.js';
 import { renderMathText, renderInlineMathText } from '../math/tex.js';
+import { enterFocus, leaveFocus } from '../focus.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -38,13 +39,20 @@ export function mountExams(root, ctx) {
   let destroyed = false;
   let state = null; // active exam player state
   let keyHandler = null;
+  let focusOn = false;
 
   function setOwnKeys(v) { root.dataset.ownKeys = v ? 'true' : 'false'; }
+
+  function setFocus(on) {
+    if (on && !focusOn) { enterFocus(); focusOn = true; }
+    else if (!on && focusOn) { leaveFocus(); focusOn = false; }
+  }
 
   function teardownExam() {
     if (state?.timerInt) clearInterval(state.timerInt);
     if (state) state.destroyed = true;
     state = null;
+    setFocus(false);
   }
 
   function renderErrorView(err, { retry, backHash = '#/exams' } = {}) {
@@ -199,6 +207,7 @@ export function mountExams(root, ctx) {
       submitting: false,
     };
     setOwnKeys(true);
+    setFocus(true);
 
     root.innerHTML = `
       <div class="view exam-player-view" style="--ec:${exam.accent || '#3B63F6'}">

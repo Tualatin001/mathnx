@@ -72,13 +72,8 @@ export function mountInlineCheck(container, {
 
   function autoLineText() {
     if (!st) return '';
-    if (st.phase === 'success') return 'Check complete.';
-    if (st.phase === 'hint') {
-      return st.editedSinceMiss && isCompleteNumber(st.raw)
-        ? 'Edited — press Enter (or Check) to verify.'
-        : 'Edit your answer, then press Enter to check (auto-check paused after a miss).';
-    }
-    return 'Type the value — auto-checks when complete · Enter checks now';
+    if (st.phase === 'success') return '';
+    return 'Enter to check';
   }
 
   function render() {
@@ -108,53 +103,76 @@ export function mountInlineCheck(container, {
     } else {
       answerHTML = `
         <div class="quiz-answer-row ic-answer-row">
-          <span class="quiz-field-key" style="background:${accent}">A</span>
-          <input class="quiz-input ic-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${st.phase === 'success' ? 'disabled' : ''} aria-label="Check answer (shortcut A)" placeholder="integer, decimal or fraction">
-          ${st.phase !== 'success' ? `<button type="button" class="btn btn-primary btn-sm quiz-check-btn" data-ic-submit>${icon('check', 14, 2.4)} Check <kbd>Enter</kbd></button>` : ''}
-        </div>
-        <div class="quiz-autoline"><span class="auto-dot" style="background:${st.phase === 'checking' ? accent : ''}"></span><span>${esc(autoLineText())}</span></div>`;
+          <input class="quiz-input ic-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${st.phase === 'success' ? 'disabled' : ''} aria-label="Your answer" placeholder="Your answer">
+          ${st.phase !== 'success' ? `<button type="button" class="quiz-check-btn" data-ic-submit>Check</button>` : ''}
+        </div>`;
     }
 
-    let hintRow = '';
-    if (st.phase !== 'success' && hints.length && st.hintsShown < hints.length) {
-      hintRow = `<div class="quiz-hint-row"><button type="button" class="quiz-hint-btn" data-ic-hint>${icon('bulb', 14)}${st.hintsShown === 0 ? 'Need a hint?' : `Next hint (${st.hintsShown + 1}/${hints.length})`}</button></div>`;
+    let hintHTML = '';
+    if (st.phase !== 'success' && !st.showSolution && hints.length && st.hintsShown < hints.length) {
+      hintHTML = `<button type="button" class="quiz-hint-btn" data-ic-hint>${st.hintsShown === 0 ? 'Need a hint?' : `Another hint (${st.hintsShown + 1}/${hints.length})`}</button>`;
     }
+    let quietTip = '';
+    if (st.phase !== 'success') {
+      if (st.showSolution) quietTip = 'Enter to continue';
+      else if (isChoice) quietTip = 'A–D choose';
+      else quietTip = `<span id="quiz-autoline">${esc(autoLineText())}</span>${hints.length ? ' · H hint' : ''}`;
+    }
+    const quietRow = (hintHTML || quietTip)
+      ? `<div class="quiz-quiet-row">${hintHTML || '<span></span>'}<span class="quiz-quiet-tip">${quietTip}</span></div>`
+      : '';
+    const shownHints = (st.phase !== 'success' && !st.showSolution && st.hintsShown > 0)
+      ? hints.slice(0, Math.min(st.hintsShown, hints.length)) : [];
+    const hintsHTML = shownHints.length
+      ? `<div class="quiz-hint-list">${shownHints.map((h) => `<div class="quiz-hint-line">${renderInlineMathText(h)}</div>`).join('')}</div>`
+      : '';
 
     let feedback = '';
     if (st.phase === 'hint') {
       const d = st.diagnosis;
-      const shownHints = hints.slice(0, Math.max(1, Math.min(st.hintsShown || 1, hints.length)));
-      feedback = `<div class="quiz-feedback is-hint ${st.showSolution ? 'is-solution' : ''}">
-        <div class="quiz-fb-head">
-          <span class="fb-ico">${icon(st.showSolution ? 'bulb' : 'circleX', 16, 2.3)}</span>
-          <strong>${st.showSolution ? 'Worked answer unlocked — finish the check' : (d?.specific ? esc(d.title) : 'Not quite — here’s a nudge')}</strong>
-          <span class="fb-attempt">Attempt ${st.attempts}</span>
-        </div>
-        ${d?.specific && d.reason ? `<div class="quiz-diagnosis"><span class="mini-label">SLIP DIAGNOSIS</span><div>${renderInlineMathText(d.reason)}</div>${d.hint ? `<div class="quiz-targeted-hint"><span class="mini-label">TARGETED NEXT STEP</span><div>${renderInlineMathText(d.hint)}</div></div>` : ''}</div>` : ''}
-        ${!st.showSolution && shownHints.length ? `<div class="quiz-hint-list"><span class="mini-label">HINT</span>${shownHints.map((h) => `<div class="quiz-hint-line">${renderInlineMathText(h)}</div>`).join('')}</div>` : ''}
-        ${st.showSolution ? `<div class="quiz-solution">
-          <div class="quiz-answer-reveal">Correct answer: <strong>${answerDisplayHTML(q)}</strong></div>
-          <div class="mini-label">WORKED SOLUTION</div>
-          <div class="quiz-solution-body">${renderMathText(q.solution || q.explain || '')}</div>
-          <div class="quiz-finish-note">${isChoice ? 'Choose the correct option above to finish the check.' : 'Edit the answer and press Enter to finish the check.'}</div>
-        </div>` : ''}
-      </div>`;
+      const hasDiag = Boolean(d?.specific && d.reason);
+      if (st.showSolution) {
+        feedback = `<div class="quiz-feedback is-hint is-solution">
+          <div class="quiz-fb-head">
+            <span class="fb-ico">${icon('bulb', 16, 2.3)}</span>
+            <strong>Worked answer</strong>
+            <span class="fb-attempt">Attempt ${st.attempts}</span>
+          </div>
+          ${hasDiag ? `<div class="quiz-diagnosis"><div>${renderInlineMathText(d.reason)}</div>${d.hint ? `<div class="quiz-targeted-hint"><span>Next step</span> ${renderInlineMathText(d.hint)}</div>` : ''}</div>` : ''}
+          <div class="quiz-solution">
+            <div class="quiz-answer-reveal">Correct answer: <strong>${answerDisplayHTML(q)}</strong></div>
+            <div class="quiz-solution-body">${renderMathText(q.solution || q.explain || '')}</div>
+          </div>
+          <div class="quiz-reveal-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-ic-continue>${idx >= total - 1 ? 'Finish check' : 'Continue'} ${icon('arrowRight', 14)} <kbd>Enter</kbd></button>
+            <span>${isChoice ? 'or choose the correct option' : 'or enter it above'}</span>
+          </div>
+        </div>`;
+      } else {
+        feedback = `<div class="quiz-feedback is-hint">
+          <div class="quiz-fb-head">
+            <span class="fb-ico">${icon('circleX', 16, 2.3)}</span>
+            <strong>${hasDiag ? esc(d.title) : 'Not quite'}</strong>
+            <span class="fb-attempt">Attempt ${st.attempts}</span>
+          </div>
+          ${hasDiag ? `<div class="quiz-diagnosis"><div>${renderInlineMathText(d.reason)}</div>${d.hint ? `<div class="quiz-targeted-hint"><span>Next step</span> ${renderInlineMathText(d.hint)}</div>` : ''}</div>` : ''}
+        </div>`;
+      }
     } else if (st.phase === 'success') {
       const last = idx >= total - 1;
       feedback = `<div class="quiz-feedback is-ok">
         <div class="quiz-fb-head">
           <span class="fb-ico">${icon('circleCheck', 16, 2.3)}</span>
-          <strong>${st.attempts === 0 ? 'Correct!' : 'Solved — hint applied'}</strong>
+          <strong>${st.attempts === 0 ? 'Correct' : st.revealed ? 'Solution reviewed' : 'Solved with the hint'}</strong>
           ${st.xp ? `<span class="fb-xp">+${st.xp} XP</span>` : ''}
         </div>
         <div class="quiz-fb-body">
-          ${q.type !== 'choice' ? `<div class="quiz-answer-line">Answer: <strong>${answerDisplayHTML(q)}</strong></div>` : ''}
           <div class="quiz-explain">${renderInlineMathText(q.explain || q.solution || '')}</div>
           ${q.concept && q.concept.formula && String(q.concept.formula).trim() !== String(q.explain || '').trim() ? `<div class="quiz-concept"><span class="mini-label">${esc(q.concept.label || 'CONCEPT')}</span><span>${renderInlineMathText(q.concept.formula || '')}</span></div>` : ''}
         </div>
       </div>
       ${last
-        ? `<div class="ic-done">${icon('trophy', 17)}<div><strong>Quick check complete · ${firstTryCount}/${total} first try</strong><span>This lesson is marked complete. Keep going with the worked examples, or jump to practice below.</span></div></div>`
+        ? `<div class="ic-done">${icon('trophy', 17)}<div><strong>Quick check complete · ${firstTryCount}/${total} first try</strong><span>Lesson complete. Continue with the worked examples or practice below.</span></div></div>`
         : `<button type="button" class="btn btn-primary btn-sm ic-next" data-ic-next>Next check ${icon('arrowRight', 14)} <kbd>Enter</kbd></button>`}`;
     }
 
@@ -171,16 +189,15 @@ export function mountInlineCheck(container, {
         </div>
         <div class="quiz-prompt ic-prompt">${renderMathText(q.prompt)}</div>
         ${answerHTML}
-        ${hintRow}
+        ${quietRow}
+        ${hintsHTML}
         ${feedback}
       </div>`;
   }
 
   function updateAutoLine(textOverride) {
-    const el = container.querySelector('.ic-autoline, .quiz-autoline');
-    if (!el) return;
-    const span = el.querySelector('span:last-child');
-    if (span) span.textContent = textOverride || autoLineText();
+    const el = container.querySelector('#quiz-autoline');
+    if (el) el.textContent = textOverride || autoLineText();
   }
 
   function scheduleAuto() {
@@ -188,7 +205,7 @@ export function mountInlineCheck(container, {
     clearAuto();
     if (st.phase !== 'answering' || st.attempts > 0) { updateAutoLine(); return; }
     if (!isCompleteNumber(st.raw)) { updateAutoLine(); return; }
-    updateAutoLine('Complete — checking now · Enter checks immediately');
+    updateAutoLine('Checking…');
     autoTimer = setTimeout(() => {
       autoTimer = null;
       if (!destroyed && st && st.phase === 'answering' && st.attempts === 0 && isCompleteNumber(st.raw)) submitNumeric();
@@ -200,7 +217,7 @@ export function mountInlineCheck(container, {
     if (st.attempts > 0 && st.phase === 'hint' && !st.editedSinceMiss) {
       const inp = container.querySelector('.ic-input');
       if (inp) { inp.focus({ preventScroll: true }); inp.select?.(); }
-      updateAutoLine('Edit your answer, then press Enter to check.');
+      updateAutoLine('Edit, then Enter to check');
       return;
     }
     const raw = String(st.raw || '').trim();
@@ -208,7 +225,7 @@ export function mountInlineCheck(container, {
     if (!isCompleteNumber(raw) || parsed == null) {
       const inp = container.querySelector('.ic-input');
       if (inp) { inp.classList.add('is-invalid'); inp.focus(); }
-      updateAutoLine('Enter a complete number (integer, decimal, or fraction like 3/4).');
+      updateAutoLine('Enter a number (integer, decimal or fraction).');
       return;
     }
     clearAuto();
@@ -236,9 +253,10 @@ export function mountInlineCheck(container, {
     }
     st.mistakes.push({ attempt: st.attempts, input: raw, title: diagnosis.title, reason: diagnosis.reason, hint: diagnosis.hint || null, specific: Boolean(diagnosis.specific) });
     st.diagnosis = diagnosis;
+    st.lastWrongRaw = raw;
     st.editedSinceMiss = false;
     if (st.attempts >= 2) st.showSolution = true;
-    st.hintsShown = Math.max(st.hintsShown, st.attempts >= 2 ? (current.hints?.length || 0) : 1);
+    if (!diagnosis.specific) st.hintsShown = Math.max(st.hintsShown, 1);
     st.phase = 'hint';
     recordAnswer({ mode, correct: false, xp: 0 });
     render();
@@ -251,17 +269,23 @@ export function mountInlineCheck(container, {
     }
   }
 
-  function finishCorrect(raw) {
-    const firstTry = st.attempts === 0;
+  function finishRevealed() {
+    if (!st || st.phase !== 'hint' || !st.showSolution) return;
+    finishCorrect(st.lastWrongRaw || '', true);
+  }
+
+  function finishCorrect(raw, revealed = false) {
+    const firstTry = st.attempts === 0 && !revealed;
     const xp = firstTry ? xpFirst : xpRetry;
     st.phase = 'success';
     st.solved = true;
     st.firstTry = firstTry;
+    st.revealed = revealed;
     st.xp = xp;
     solvedCount += 1;
     if (firstTry) firstTryCount += 1;
     recordAnswer({ mode, correct: true, xp });
-    results[idx] = { firstTry, attempts: st.attempts, raw, xp };
+    results[idx] = { firstTry, attempts: st.attempts, raw, xp, revealed };
     render();
     if (solvedCount >= questions.length && !completed) {
       completed = true;
@@ -280,6 +304,7 @@ export function mountInlineCheck(container, {
     const choiceBtn = e.target.closest('[data-ic-choice]');
     if (choiceBtn && !choiceBtn.disabled) { submitChoice(Number(choiceBtn.dataset.icChoice)); return; }
     if (e.target.closest('[data-ic-submit]')) { submitNumeric(); return; }
+    if (e.target.closest('[data-ic-continue]')) { finishRevealed(); return; }
     if (e.target.closest('[data-ic-hint]')) {
       if (st.phase !== 'success' && st.hintsShown < (current.hints?.length || 0)) {
         st.hintsShown += 1;
@@ -315,10 +340,26 @@ export function mountInlineCheck(container, {
         if (idx < questions.length - 1) next();
         return;
       }
+      if (st.phase === 'hint' && st.showSolution) {
+        if (onControl) return;
+        e.preventDefault();
+        finishRevealed();
+        return;
+      }
       if (current.type !== 'choice') {
         if (onControl && !typing) return;
         e.preventDefault();
         submitNumeric();
+      }
+      return;
+    }
+    if ((e.key === 'h' || e.key === 'H') && st.phase !== 'success' && !typing && !onControl) {
+      const hintCount = current.hints?.length || 0;
+      if (st.hintsShown < hintCount) {
+        e.preventDefault();
+        st.hintsShown += 1;
+        render();
+        focusInput();
       }
       return;
     }

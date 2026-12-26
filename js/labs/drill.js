@@ -132,7 +132,7 @@ export class DrillRunner {
       const fieldsHTML = fields.map((f, i) => `
         <span class="drill-field-wrap">
           <span class="field-key" style="background:${this.accent}">${LETTERS[i]}</span>
-          <input class="drill-input ${st.attempts > 0 && st.phase === 'hint' ? 'is-wrong' : ''}" data-idx="${i}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw[i] || '')}" ${st.phase === 'checking' || answered ? 'disabled' : ''} aria-label="${esc(f.label || 'answer')} (shortcut ${LETTERS[i]})" placeholder="${esc(f.placeholder || '')}">
+          <input class="drill-input ${st.attempts > 0 && st.phase === 'hint' ? 'is-wrong' : ''}" data-idx="${i}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw[i] || '')}" ${st.phase === 'checking' || answered ? 'disabled' : ''} aria-label="${esc(f.label || 'answer')} (shortcut ${LETTERS[i]})" placeholder="${esc(f.placeholder || (fields.length === 1 ? 'Your answer' : ''))}">
         </span>`).join('');
       answerHTML = `
         <div class="drill-answer-row">
@@ -141,7 +141,7 @@ export class DrillRunner {
         </div>
         <div class="drill-autoline" id="drill-autoline">
           <span class="auto-dot" style="background:${st.phase === 'checking' ? this.accent : ''}"></span>
-          <span>${fields.length > 1 ? `Fields ${LETTERS[0]}–${LETTERS[fields.length - 1]} jump · Tab moves · auto-checks when all filled` : `Type the value — auto-checks when complete (or press Enter)`}</span>
+          <span>${fields.length > 1 ? `${LETTERS[0]}–${LETTERS[fields.length - 1]} jump · Tab moves` : 'Enter to check'}</span>
         </div>`;
     }
 
@@ -212,14 +212,12 @@ export class DrillRunner {
     if (st.phase === 'checking') { span.textContent = 'Checking…'; return; }
     if (textOverride) { span.textContent = textOverride; return; }
     if (st.phase === 'hint') {
-      span.textContent = st.editedSinceMiss ? 'Edited — press Enter to check (auto-check paused after a miss)' : 'Edit your answer, then press Enter to check (auto-check paused after a miss)';
+      span.textContent = 'Enter to check';
       return;
     }
     const fields = (this.task.fields || [{ label: 'answer' }]);
-    const filled = st.raw.filter((v) => String(v).trim() !== '').length;
-    if (st.raw.length === 1) span.textContent = 'Type the value — auto-checks when complete (or press Enter)';
-    else if (filled === 0) span.textContent = `Fields ${LETTERS[0]}–${LETTERS[fields.length - 1]} jump · Tab moves · auto-checks when all filled`;
-    else span.textContent = `${filled} of ${fields.length} filled — auto-checks when all are complete`;
+    if (st.raw.length === 1) span.textContent = 'Enter to check';
+    else span.textContent = `${LETTERS[0]}–${LETTERS[fields.length - 1]} jump · Tab moves`;
   }
 
   allComplete() {
@@ -234,7 +232,7 @@ export class DrillRunner {
     }
     this.clearAuto();
     if (!this.allComplete()) { this.updateAutoLine(); return; }
-    this.updateAutoLine('Complete — checking in 0.3s · Enter checks now');
+    this.updateAutoLine('Checking…');
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
       if (this.state && this.state.phase === 'answering' && this.state.attempts === 0 && this.allComplete()) this.submitNumeric();
@@ -245,7 +243,7 @@ export class DrillRunner {
     if (!this.state || !['answering', 'hint'].includes(this.state.phase)) return;
     this.clearAuto();
     if (this.state.phase === 'hint' && this.state.attempts > 0 && !this.state.editedSinceMiss) {
-      this.updateAutoLine('Edit your answer, then press Enter to check.');
+      this.updateAutoLine('Enter to check');
       this.focusField(0);
       return;
     }
@@ -298,7 +296,7 @@ export class DrillRunner {
     return {
       correct: false,
       tone: st.showSolution ? 'solution' : 'hint',
-      title: st.showSolution ? 'Worked answer unlocked — finish the task' : 'Not quite — here’s a quick nudge',
+      title: st.showSolution ? 'Worked answer' : 'Not quite',
       body,
       solution: '',
     };
@@ -331,7 +329,7 @@ export class DrillRunner {
     st.feedback = {
       correct: true,
       tone: 'ok',
-      title: firstTry ? 'Correct!' : 'Solved — hint applied.',
+      title: firstTry ? 'Correct' : 'Solved with the hint',
       xp,
       body: `<div class="drill-fb-copy">${this.task.display && this.task.type !== 'choice' ? `Answer: <strong>${esc(this.task.display)}</strong>. ` : ''}${esc(this.task.explain || '')}</div>`,
       next: true,

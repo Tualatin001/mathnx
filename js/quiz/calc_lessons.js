@@ -1,6 +1,6 @@
-/* Auto-generated deep-dive lesson objects matching js/quiz/calculus.js unit.lesson shape.
- * Merge into CALC_UNITS[].lesson or render alongside the existing tight lessons.
- * Source: aux/newversion/course/calculus_course.json (12 worked-example lessons).
+/* Unit lesson enrichments matching js/quiz/calculus.js unit.lesson shape.
+ * Merged into CALC_UNITS[].lesson as the tight unit sheet; the full versions
+ * live in calc_course.js (deep-dive library).
  */
 export const CALC_UNIT_LESSON_ENHANCEMENTS = {
   "limits": {
@@ -53,15 +53,11 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       "Explain why differentiability implies continuity but not conversely."
     ],
     "formulas": [
-      "Leibniz: $\\frac{dy}{dx}$ or $\\frac{df}{dx}$ suggests a ratio of tiny changes.",
-      "Prime: $f'(x)$, $y'$, $s'(t)$ for time rates.",
-      "Tangent line at $a$: $y=f(a)+f'(a)(x-a)$.",
-      "Linear approximation: $f(a+h)\\approx f(a)+f'(a)h$ for small $h$.",
-      "Power: $\\frac{d}{dx}x^n=nx^{n-1}$.",
-      "Product: $(fg)'=f'g+fg'$ — both terms matter.",
-      "Quotient: $\\left(\\frac fg\\right)'=\\frac{f'g-fg'}{g^2}$ — numerator order matters.",
-      "Chain: $\\frac{d}{dx}f(g(x))=f'(g(x))\\,g'(x)$.",
-      "Trig/exp/log: $(\\sin x)'=\\cos x$, $(\\cos x)'=-\\sin x$, $(e^x)'=e^x$, $(\\ln x)'=\\frac1x$."
+      "$\\frac{d}{dx}x^n=nx^{n-1}$",
+      "$(fg)'=f'g+fg'$ &nbsp;·&nbsp; $\\left(\\frac fg\\right)'=\\frac{f'g-fg'}{g^2}$",
+      "$\\frac{d}{dx}f(g(x))=f'(g(x))\\,g'(x)$",
+      "$(\\sin x)'=\\cos x$, $(\\cos x)'=-\\sin x$, $(e^x)'=e^x$, $(\\ln x)'=\\frac1x$",
+      "Tangent line at $a$: $y=f(a)+f'(a)(x-a)$"
     ],
     "example": {
       "title": "Derivative from the definition",
@@ -74,12 +70,9 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       ]
     },
     "pitfalls": [
-      "Using the average rate instead of the limit — For instantaneous rate, simplify the quotient first, then take the limit as $h\\to0$.",
-      "Treating a derivative as a fraction of finished numbers — In the chain rule or separable differential equations it behaves like a fraction because of the chain rule theorem — justify it, don't assume it.",
-      "Confusing $f(a)$ with $f'(a)$ — Write the point and slope explicitly before assembling $y-f(a)=f'(a)(x-a)$.",
-      "Using $(fg)'=f'g'$ — Write the product rule explicitly and verify with $x\\cdot x$ or $x^2\\sin x$.",
-      "Forgetting the inner derivative (chain rule) — Name the inside $u=g(x)$, write $f'(u)\\cdot u'$, then substitute back.",
-      "Reversing the quotient numerator — Use $u'v-uv'$ with $u$ on top; check with a simple function like $1/x$: derivative should be negative."
+      "Using $(fg)'=f'g'$ — apply the product rule term by term.",
+      "Forgetting the inner derivative in the chain rule — write $f'(u)\\,u'$.",
+      "Reversing the quotient numerator — use $u'v-uv'$ with $u$ on top."
     ],
     "animations": [
       "secant-to-tangent",
@@ -101,13 +94,11 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       "Recognise when an approximation or L'Hôpital's rule is appropriate."
     ],
     "formulas": [
-      "Constant acceleration: $v=v_0+at$, $s=s_0+v_0t+\\frac12at^2$.",
-      "Max/min on a closed interval: check critical points and endpoints.",
-      "Second derivative test: $f''>0$ local min, $f''<0$ local max.",
-      "Concave up when $f''>0$ (tangents turn upwards); concave down when $f''<0$.",
-      "Point of inflection where concavity changes (provided $f''$ changes sign).",
-      "Mean Value Theorem: if $f$ is continuous on $[a,b]$ and differentiable on $(a,b)$, some $c$ has $f'(c)=\\frac{f(b)-f(a)}{b-a}$.",
-      "Rolle's theorem is the special case $f(a)=f(b)$."
+      "Tangent: $y=f(a)+f'(a)(x-a)$ &nbsp;·&nbsp; normal slope $=-\\frac1{f'(a)}$",
+      "$v=s'(t)$, $a=s''(t)$",
+      "Closed interval: evaluate at critical points and endpoints",
+      "Extremum test: $f''>0$ min, $f''<0$ max",
+      "MVT: $f'(c)=\\frac{f(b)-f(a)}{b-a}$"
     ],
     "example": {
       "title": "Ladder sliding down a wall",
@@ -121,12 +112,9 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       ]
     },
     "pitfalls": [
-      "Treating a time-varying quantity as a constant — Differentiate every variable with respect to $t$: $\\frac{dA}{dt}=2\\pi r\\frac{dr}{dt}$.",
-      "Optimizing without using the constraint — Use the constraint to eliminate one variable and state the domain before differentiating.",
-      "Skipping endpoint checks — Compare all critical points and both endpoints before declaring the answer.",
-      "Assuming $f'(c)=0$ means an extremum — Check the sign change of $f'$ across $c$.",
-      "Calling every $f''=0$ point an inflection — Verify $f''$ changes sign; $x^4$ has $f''(0)=0$ but stays concave up.",
-      "Combining intervals across a discontinuity — Split at vertical asymptotes and holes before writing increasing/decreasing intervals."
+      "Optimizing without using the constraint — eliminate one variable first.",
+      "Skipping endpoint checks — compare critical points and both endpoints.",
+      "Treating a time-varying quantity as constant — differentiate every variable with respect to $t$."
     ],
     "animations": [
       "related-rates-ripple",
@@ -148,13 +136,11 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       "Use properties of definite integrals (splitting, linearity, order)."
     ],
     "formulas": [
-      "Linearity: $\\int(f+g)=\\int f+\\int g$ and $\\int cf=c\\int f$.",
-      "Split: $\\int_a^b f+\\int_b^c f=\\int_a^c f$.",
-      "Reverse bounds flip sign: $\\int_b^a f=-\\int_a^b f$; equal bounds give 0.",
-      "Area below the axis contributes a negative signed integral.",
-      "The derivative of accumulated area equals the height of the curve.",
-      "Evaluation turns an infinite limit into evaluating an antiderivative at two endpoints.",
-      "With a variable upper limit $g(x)$: $\\frac{d}{dx}\\int_a^{g(x)}f(t)\\,dt=f(g(x))\\,g'(x)$."
+      "$\\int_a^b f(x)\\,dx=F(b)-F(a)$ where $F'=f$",
+      "$\\int x^n\\,dx=\\frac{x^{n+1}}{n+1}+C$ ($n\\ne-1$)",
+      "$\\int_a^c f=\\int_a^b f+\\int_b^c f$ &nbsp;·&nbsp; $\\int_b^a f=-\\int_a^b f$",
+      "$\\int f(g(x))g'(x)\\,dx=\\int f(u)\\,du$",
+      "Area: $\\int_a^b(f-g)\\,dx$ between intersections"
     ],
     "example": {
       "title": "A polynomial area",
@@ -167,12 +153,9 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       ]
     },
     "pitfalls": [
-      "Forgetting $+C$ on indefinite integrals — Write $+C$ unless you are evaluating a definite integral (where it cancels).",
-      "Confusing integration with differentiation — $\\int x^2\\,dx=\\frac{x^3}{3}+C$, not $2x$; always differentiate your candidate to verify.",
-      "Ignoring signed area below the axis — If the graph dips below the x-axis, the integral subtracts that region; use symmetry or split the interval for geometric area.",
-      "Using the wrong bounds or variable — $\\int_0^1 t^2\\,dt$ is fine; $\\int_0^1 x^2\\,dt$ has an extra $x$ that is constant in $t$.",
-      "Forgetting the chain rule in variable upper limits — Use $f(g(x))\\,g'(x)$; write the inner derivative explicitly.",
-      "Treating $A(x)$ as if it were $f(x)$ — Plot or inspect both: $A'=f$, not $A=f$."
+      "Forgetting $+C$ on indefinite integrals — add it unless bounds are given.",
+      "Ignoring signed area below the axis — split where $f$ crosses the axis.",
+      "Forgetting the chain rule in variable upper limits — multiply by $g'(x)$."
     ],
     "animations": [
       "riemann-sums",
@@ -195,7 +178,6 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
     ],
     "formulas": [
       "$\\int f(g(x))g'(x)\\,dx=\\int f(u)\\,du$ with $u=g(x)$",
-      "$\\int_a^b f(g(x))g'(x)\\,dx=\\int_{g(a)}^{g(b)} f(u)\\,du$",
       "$\\int u\\,dv=uv-\\int v\\,du$",
       "$\\int_0^1\\ln x\\,dx=-1$ (improper, convergent)",
       "$\\int_1^\\infty x^{-p}dx$ converges iff $p>1$"
@@ -211,12 +193,10 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       ]
     },
     "pitfalls": [
-      "Forgetting $du$ or the outside constant — Explicitly write $u$ and $du$; if you have $x\\,dx$ and $du=2x\\,dx$, move the $\\frac12$ outside.",
-      "Mixing old bounds with new variable — Either transform bounds or back-substitute to $x$ before evaluating.",
-      "Sign error in integration by parts — Write the template explicitly before substituting; differentiate the final answer as a check.",
-      "Treating $\\infty$ as a number — Write $\\lim_{b\\to\\infty}$ and evaluate the finite integral first.",
-      "Forgetting π or squaring the radius — Write $dV=\\pi R^2dx$ before integrating; check units (length³).",
-      "Reversing top and bottom — Test a sample x between intersection points to determine which curve is larger."
+      "Forgetting $du$ or the outside constant — write $u$ and $du$ explicitly.",
+      "Mixing old bounds with new variable — transform bounds or substitute back.",
+      "Sign error in integration by parts — start from $uv-\\int v\\,du$.",
+      "Treating $\\infty$ as a number — write $\\lim_{b\\to\\infty}$ and evaluate the limit."
     ],
     "animations": [
       "chain-reaction",
@@ -238,12 +218,11 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       "Estimate error with alternating-series bounds and radius intuition."
     ],
     "formulas": [
-      "Divergence test: if $a_n\\not\\to0$, the series diverges.",
-      "Telescoping: $\\sum_{n=1}^\\infty\\left(\\frac1n-\\frac1{n+1}\\right)=1$.",
-      "p-series: $\\sum\\frac1{n^p}$ converges iff $p>1$.",
-      "Taylor's theorem: $f(x)=P_n(x)+R_n(x)$; the remainder $R_n$ measures the error.",
-      "Alternating series error: $|f(x)-P_n(x)|\\le$ next omitted term's size when terms alternate and shrink.",
-      "Radius of convergence is the half-width of x-values where the power series converges."
+      "Geometric: $\\sum_{n=0}^\\infty ar^n=\\frac{a}{1-r}$ for $|r|<1$",
+      "Telescoping: $\\sum_{n=1}^\\infty\\left(\\frac1n-\\frac1{n+1}\\right)=1$",
+      "p-series: $\\sum\\frac1{n^p}$ converges iff $p>1$",
+      "Taylor: $f(x)=\\sum_{n=0}^\\infty\\frac{f^{(n)}(a)}{n!}(x-a)^n$",
+      "Alternating error: $|f(x)-P_n(x)|\\le$ next omitted term"
     ],
     "example": {
       "title": "A geometric sum",
@@ -255,10 +234,9 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
       ]
     },
     "pitfalls": [
-      "Starting index off by one in geometric sums — Write out the first two terms before applying $a/(1-r)$.",
-      "Thinking $a_n\\to0$ means convergence — Use an appropriate test; the divergence test only detects non-zero limits.",
-      "Inverting the ratio test — Remember geometric intuition: ratios smaller than 1 shrink terms fast enough.",
-      "Forgetting factorials or alternating signs in Taylor coefficients — $\\sin x$ has only odd powers and alternating signs $(-1)^k$."
+      "Starting index off by one in geometric sums — write the first terms.",
+      "Thinking $a_n\\to0$ means convergence — check a convergence test instead.",
+      "Forgetting factorials or alternating signs in Taylor coefficients."
     ],
     "animations": [
       "taylor-sine"
@@ -309,5 +287,3 @@ export const CALC_UNIT_LESSON_ENHANCEMENTS = {
     ]
   }
 };
-
-export default CALC_UNIT_LESSON_ENHANCEMENTS;

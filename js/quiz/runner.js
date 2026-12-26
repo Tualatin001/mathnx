@@ -17,6 +17,7 @@ import {
   diagnoseMistake, questionAnswerCorrect, parseNumericAnswer, approx,
 } from './core.js';
 import { TOPIC_BY_ID } from './banks.js';
+import { enterFocus, leaveFocus } from '../focus.js';
 
 const LETTERS = 'ABCDEFGH';
 const AUTO_MS = 340;
@@ -97,6 +98,7 @@ export class QuizRunner {
     this._onClick = (e) => this.handleClick(e);
     this._onInput = (e) => this.handleInput(e);
     this._boundDelegated = false;
+    this._focusEntered = false;
   }
 
   start() {
@@ -107,12 +109,14 @@ export class QuizRunner {
     window.addEventListener('keydown', this.kbdHandler);
     this.bindDelegation();
     this.container.dataset.ownKeys = 'true';
+    if (!this._focusEntered) { enterFocus(); this._focusEntered = true; }
     this.loadQuestion();
     this.startTimer();
   }
 
   destroy() {
     this.destroyed = true;
+    if (this._focusEntered) { leaveFocus(); this._focusEntered = false; }
     this.clearAuto();
     if (this.timerInterval) { clearInterval(this.timerInterval); this.timerInterval = null; }
     window.removeEventListener('keydown', this.kbdHandler);
@@ -141,6 +145,7 @@ export class QuizRunner {
       else if (id === 'retry') this.options.onRetry?.();
       else if (id === 'next') this.next();
       else if (id === 'check') this.submitNumeric();
+      else if (id === 'reveal-next') this.finishRevealed();
       else if (this.summaryActions && this.summaryActions[id]) this.summaryActions[id].onClick?.();
       return;
     }
@@ -232,27 +237,18 @@ export class QuizRunner {
   renderHeader() {
     const m = this.meta;
     const total = this.questions.length;
-    const st = getState();
+    const timer = this.remaining != null
+      ? `<span class="session-stat quiz-timer" title="Time remaining">${icon('clock', 14)}<b id="quiz-timer">${fmtTime(this.remaining)}</b></span>`
+      : '';
     return `
       <header class="quiz-top">
         <button type="button" class="session-back" data-quiz-action="back" title="Leave quiz">${icon('arrowLeft', 17)}<span>${esc(this.options.backLabel || 'Back')}</span></button>
-        <div class="session-id">
-          <span class="session-ico" style="background:color-mix(in srgb, ${m.color} 14%, transparent);color:${m.color}">${icon(m.icon, 19)}</span>
-          <div>
-            <div class="eyebrow">${esc(m.eyebrow)}</div>
-            <h1>${esc(m.title)}</h1>
-          </div>
-        </div>
+        <div class="quiz-session-title"><h1>${esc(m.title)}</h1></div>
         <div class="quiz-progress-wrap">
           <div class="quiz-rail" aria-hidden="true">${this.renderRail()}</div>
-          <span class="progress-label">${this.finished ? `${this.results.length} solved` : `Question ${Math.min(this.idx + 1, total)} of ${total}`}</span>
+          <span class="progress-label">${this.finished ? `${this.results.length} of ${total} done` : `${Math.min(this.idx + 1, total)} of ${total}`}</span>
         </div>
-        <div class="session-stats">
-          ${this.remaining != null ? `<span class="session-stat quiz-timer" title="Time remaining">${icon('clock', 14)}<b id="quiz-timer">${fmtTime(this.remaining)}</b></span>` : ''}
-          <span class="session-stat streak ${this.streak >= 2 ? 'is-lit' : ''}" title="First-try streak">${icon('flame', 15)}<b>${this.streak}</b></span>
-          <span class="session-stat xp" title="XP earned this round">${icon('bolt', 14)}<b>+${this.xpEarned} XP</b></span>
-          <span class="quiz-total-xp" title="Total XP">${st.xp} XP</span>
-        </div>
+        ${timer}
       </header>`;
   }
 
@@ -265,6 +261,7 @@ export class QuizRunner {
     const total = this.questions.length;
     const hints = q.hints || [];
     const isChoice = q.type === 'choice';
+    const isCurated = Boolean(q.curated || q.meta?.curated);
     let answerHTML = '';
     if (isChoice) {
       answerHTML = `
@@ -287,71 +284,94 @@ export class QuizRunner {
     } else {
       answerHTML = `
         <div class="quiz-answer-row">
-          <span class="quiz-field-key" style="background:${accent}">A</span>
-          <input class="quiz-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" id="quiz-input" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${st.phase === 'success' ? 'disabled' : ''} aria-label="Answer (shortcut A)" placeholder="integer, decimal or fraction">
-          ${st.phase === 'hint' && st.attempts > 0 ? `<button type="button" class="btn btn-primary btn-sm quiz-check-btn" data-quiz-action="check">${icon('check', 14, 2.4)} Check <kbd>Enter</kbd></button>` : ''}
-        </div>
-        <div class="quiz-autoline" id="quiz-autoline">
-          <span class="auto-dot" style="background:${st.phase === 'checking' ? accent : ''}"></span>
-          <span>${st.phase === 'success' ? 'Answer locked in.' : st.phase === 'hint' ? 'Edit your answer, then press Enter to check (auto-check pauses after a miss)' : 'Type the value — auto-checks when complete · Enter checks now'}</span>
+          <input class="quiz-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" id="quiz-input" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${st.phase === 'success' ? 'disabled' : ''} aria-label="Your answer" placeholder="Your answer">
+          ${st.phase !== 'success' ? `<button type="button" class="quiz-check-btn" data-quiz-action="check">Check</button>` : ''}
         </div>`;
     }
 
-    let hintRow = '';
-    if (st.phase !== 'success' && hints.length) {
+    let hintHTML = '';
+    if (st.phase !== 'success' && !st.showSolution && hints.length) {
       const shown = Math.min(st.hintsShown, hints.length);
       if (shown < hints.length) {
-        hintRow = `<div class="quiz-hint-row"><button type="button" class="quiz-hint-btn" data-quiz-hint="1">${icon('bulb', 14)}${shown === 0 ? 'Need a hint?' : `Next hint (${shown + 1}/${hints.length})`}</button></div>`;
+        hintHTML = `<button type="button" class="quiz-hint-btn" data-quiz-hint="1">${shown === 0 ? 'Need a hint?' : `Another hint (${shown + 1}/${hints.length})`}</button>`;
+      } else if (shown > 0) {
+        hintHTML = `<span class="quiz-hint-btn is-spent">Hints shown</span>`;
       }
     }
+    let quietTip = '';
+    if (st.phase !== 'success') {
+      if (st.showSolution) quietTip = 'Enter to continue';
+      else if (isChoice) quietTip = 'A–D choose';
+      else quietTip = `<span id="quiz-autoline">Enter to check</span>${hints.length ? ' · H hint' : ''}`;
+    }
+    const quietRow = (hintHTML || quietTip)
+      ? `<div class="quiz-quiet-row">${hintHTML || '<span></span>'}<span class="quiz-quiet-tip">${quietTip}</span></div>`
+      : '';
+    const shownHints = (st.phase !== 'success' && !st.showSolution && st.hintsShown > 0)
+      ? hints.slice(0, Math.min(st.hintsShown, hints.length)) : [];
+    const hintsHTML = shownHints.length
+      ? `<div class="quiz-hint-list">${shownHints.map((h) => `<div class="quiz-hint-line">${renderInlineMathText(h)}</div>`).join('')}</div>`
+      : '';
 
     let feedbackHTML = '';
     if (st.phase === 'hint') {
       const d = st.diagnosis;
-      const hintList = hints.slice(0, Math.max(1, Math.min(st.hintsShown || 1, hints.length)));
-      feedbackHTML = `
-        <div class="quiz-feedback is-hint ${st.showSolution ? 'is-solution' : ''}">
-          <div class="quiz-fb-head">
-            <span class="fb-ico">${icon(st.showSolution ? 'bulb' : 'circleX', 16, 2.3)}</span>
-            <strong>${st.showSolution ? 'Worked answer unlocked — finish the task' : (d?.specific ? esc(d.title) : 'Not quite — here’s a nudge')}</strong>
-            <span class="fb-attempt">Attempt ${st.attempts}</span>
-          </div>
-          ${d?.specific && d.reason ? `<div class="quiz-diagnosis"><span class="mini-label">SLIP DIAGNOSIS</span><div>${renderInlineMathText(d.reason)}</div>${d.hint ? `<div class="quiz-targeted-hint"><span class="mini-label">TARGETED NEXT STEP</span><div>${renderInlineMathText(d.hint)}</div></div>` : ''}</div>` : ''}
-          ${!st.showSolution && hintList.length ? `<div class="quiz-hint-list"><span class="mini-label">HINT</span>${hintList.map((h) => `<div class="quiz-hint-line">${renderInlineMathText(h)}</div>`).join('')}</div>` : ''}
-          ${st.showSolution ? `
+      const hasDiag = Boolean(d?.specific && d.reason);
+      if (st.showSolution) {
+        feedbackHTML = `
+          <div class="quiz-feedback is-hint is-solution">
+            <div class="quiz-fb-head">
+              <span class="fb-ico">${icon('bulb', 16, 2.3)}</span>
+              <strong>Worked answer</strong>
+              <span class="fb-attempt">Attempt ${st.attempts}</span>
+            </div>
+            ${hasDiag ? `<div class="quiz-diagnosis"><div>${renderInlineMathText(d.reason)}</div>${d.hint ? `<div class="quiz-targeted-hint"><span>Next step</span> ${renderInlineMathText(d.hint)}</div>` : ''}</div>` : ''}
             <div class="quiz-solution">
               <div class="quiz-answer-reveal">Correct answer: <strong>${answerDisplayHTML(q)}</strong></div>
-              <div class="mini-label">WORKED SOLUTION</div>
               <div class="quiz-solution-body">${solutionHTML(q.solution || q.explain || '')}</div>
-              <div class="quiz-finish-note">${isChoice ? 'Choose the correct option above to complete the task.' : 'Enter the correct answer above to complete the task.'}</div>
-            </div>` : ''}
-        </div>`;
+            </div>
+            <div class="quiz-reveal-actions">
+              <button type="button" class="btn btn-primary btn-lg" data-quiz-action="reveal-next" id="quiz-reveal-next">${this.idx >= total - 1 ? 'See results' : 'Continue'} ${icon('arrowRight', 15)} <kbd>Enter</kbd></button>
+              <span>${isChoice ? 'or choose the correct option' : 'or enter it above'}</span>
+            </div>
+          </div>`;
+      } else {
+        feedbackHTML = `
+          <div class="quiz-feedback is-hint">
+            <div class="quiz-fb-head">
+              <span class="fb-ico">${icon('circleX', 16, 2.3)}</span>
+              <strong>${hasDiag ? esc(d.title) : 'Not quite'}</strong>
+              <span class="fb-attempt">Attempt ${st.attempts}</span>
+            </div>
+            ${hasDiag ? `<div class="quiz-diagnosis"><div>${renderInlineMathText(d.reason)}</div>${d.hint ? `<div class="quiz-targeted-hint"><span>Next step</span> ${renderInlineMathText(d.hint)}</div>` : ''}</div>` : ''}
+          </div>`;
+      }
     } else if (st.phase === 'success') {
       const firstTry = st.attempts === 0;
       feedbackHTML = `
         <div class="quiz-feedback is-ok">
           <div class="quiz-fb-head">
             <span class="fb-ico">${icon('circleCheck', 16, 2.3)}</span>
-            <strong>${firstTry ? 'Correct!' : 'Solved — hint applied'}</strong>
-            <span class="fb-xp">+${this.lastXp || 0} XP</span>
+            <strong>${firstTry ? 'Correct' : st.revealed ? 'Solution reviewed' : 'Solved with the hint'}</strong>
+            ${this.lastXp ? `<span class="fb-xp">+${this.lastXp} XP</span>` : ''}
           </div>
           <div class="quiz-fb-body">
-            ${q.type !== 'choice' ? `<div class="quiz-answer-line">Answer: <strong>${answerDisplayHTML(q)}</strong></div>` : ''}
             <div class="quiz-explain">${renderInlineMathText(q.explain || q.solution || '')}</div>
             ${conceptHTML(q)}
-            ${st.attempts > 0 && q.solution ? `<details class="quiz-worked-details"><summary>Open worked solution</summary><div>${solutionHTML(q.solution)}</div></details>` : ''}
+            ${st.attempts > 0 && !st.revealed && q.solution ? `<details class="quiz-worked-details"><summary>Open worked solution</summary><div>${solutionHTML(q.solution)}</div></details>` : ''}
           </div>
         </div>`;
     }
 
     const isLast = this.idx >= total - 1;
     const nextBtn = st.phase === 'success'
-      ? `<button type="button" class="btn btn-primary btn-lg quiz-next" data-quiz-action="next" id="quiz-next">${isLast ? 'See results' : 'Next task'} ${icon('arrowRight', 16)} <kbd>Enter</kbd></button>`
+      ? `<button type="button" class="btn btn-primary btn-lg quiz-next" data-quiz-action="next" id="quiz-next">${isLast ? 'See results' : 'Next'} ${icon('arrowRight', 16)} <kbd>Enter</kbd></button>`
       : '';
 
     const aside = this.options.asideHTML
       ? `<aside class="quiz-aside">${this.options.asideHTML}</aside>` : '';
 
+    const promptLen = String(q.prompt || '').length;
     this.container.innerHTML = `
       <div class="view quiz-view" style="--quiz-accent:${accent};--mode-accent:${this.meta.color}">
         ${this.renderHeader()}
@@ -359,14 +379,12 @@ export class QuizRunner {
           <section class="quiz-card" data-phase="${st.phase}" aria-live="polite">
             <div class="quiz-card-top">
               <span class="quiz-topic-chip" style="--tc:${topicMeta.color || accent}">${esc(topicMeta.name || q.topicLabel || 'MATH')}</span>
-              ${q.subtopic ? `<span class="quiz-subtopic">${esc(String(q.subtopic).replace(/^(calc-|nt-|cx-|quat-|geo-|graph-|pat-|trig-|lim-|deriv-|app-|int-|series-|ode-)/, '').replace(/-/g, ' '))}</span>` : ''}
-              ${q.curated || q.meta?.curated ? `<span class="quiz-curated-chip">${icon('star', 11)} CURATED GEM</span>` : ''}
-              <span class="quiz-diff">Level ${q.difficulty || 2}</span>
-              <span class="quiz-counter">${this.idx + 1} / ${total}</span>
+              ${isCurated ? `<span class="quiz-curated-chip">${icon('star', 11)} Picked</span>` : ''}
             </div>
-            <div class="quiz-prompt">${renderMathText(q.prompt)}</div>
+            <div class="quiz-prompt ${promptLen > 260 ? 'is-long' : ''}">${renderMathText(q.prompt)}</div>
             ${answerHTML}
-            ${hintRow}
+            ${quietRow}
+            ${hintsHTML}
             ${feedbackHTML}
             ${nextBtn}
           </section>
@@ -378,8 +396,9 @@ export class QuizRunner {
     this.updateTimer();
     if (st.phase === 'success') {
       setTimeout(() => { if (!this.destroyed) this.container.querySelector('#quiz-next')?.focus({ preventScroll: true }); }, 30);
+    } else if (st.showSolution) {
+      setTimeout(() => { if (!this.destroyed) this.container.querySelector('#quiz-reveal-next')?.focus({ preventScroll: true }); }, 30);
     } else if (q.type !== 'choice') {
-      // Put the caret at the end when the field is re-rendered after a miss/hint.
       const inp = this.container.querySelector('.quiz-input');
       if (inp) {
         inp.addEventListener('keydown', (e) => {
@@ -392,20 +411,11 @@ export class QuizRunner {
   updateAutoLine(textOverride) {
     const el = this.container.querySelector('#quiz-autoline');
     if (!el) return;
-    const span = el.querySelector('span:last-child');
-    if (!span) return;
-    if (textOverride) { span.textContent = textOverride; return; }
+    if (textOverride) { el.textContent = textOverride; return; }
     const st = this.state;
     if (!st) return;
-    if (st.phase === 'checking') span.textContent = 'Checking…';
-    else if (st.phase === 'hint') {
-      span.textContent = !st.editedSinceMiss
-        ? 'Edit your answer, then press Enter to check (auto-check pauses after a miss)'
-        : isCompleteNumber(st.raw)
-          ? 'Edited — press Enter (or Check) to verify'
-          : 'Edit your answer, then press Enter to check (auto-check pauses after a miss)';
-    } else if (st.phase === 'success') span.textContent = 'Answer locked in.';
-    else span.textContent = 'Type the value — auto-checks when complete · Enter checks now';
+    if (st.phase === 'checking') el.textContent = 'Checking…';
+    else el.textContent = 'Enter to check';
   }
 
   scheduleAuto() {
@@ -421,7 +431,7 @@ export class QuizRunner {
       this.updateAutoLine();
       return;
     }
-    this.updateAutoLine('Complete — checking in 0.3s · Enter checks now');
+    this.updateAutoLine('Checking…');
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
       if (this.state && this.state.phase === 'answering' && this.state.attempts === 0 && isCompleteNumber(this.state.raw)) {
@@ -435,7 +445,7 @@ export class QuizRunner {
     if (this.state.attempts > 0 && this.state.phase === 'hint' && !this.state.editedSinceMiss) {
       const inp0 = this.container.querySelector('.quiz-input');
       if (inp0) { inp0.focus({ preventScroll: true }); inp0.select?.(); }
-      this.updateAutoLine('Edit your answer, then press Enter to check.');
+      this.updateAutoLine('Edit, then Enter to check');
       return;
     }
     const raw = String(this.state.raw || '').trim();
@@ -443,7 +453,7 @@ export class QuizRunner {
     if (!isCompleteNumber(raw) || parsed == null) {
       const inp = this.container.querySelector('.quiz-input');
       if (inp) { inp.classList.add('is-invalid'); inp.focus(); }
-      this.updateAutoLine('Enter a complete number (integer, decimal or fraction like 3/4).');
+      this.updateAutoLine('Enter a number (integer, decimal or fraction).');
       return;
     }
     this.clearAuto();
@@ -504,7 +514,7 @@ export class QuizRunner {
     st.lastWrongInput = raw;
     st.editedSinceMiss = false;
     if (st.attempts >= 2) st.showSolution = true;
-    st.hintsShown = Math.max(st.hintsShown, st.attempts >= 2 ? (q.hints?.length || 0) : 1);
+    if (!diagnosis.specific) st.hintsShown = Math.max(st.hintsShown, 1);
     st.phase = 'hint';
     recordAnswer({ mode: this.meta.mode, correct: false, xp: 0 });
     this.renderQuestion();
@@ -517,10 +527,15 @@ export class QuizRunner {
     }
   }
 
-  finishCorrect({ raw, elapsed }) {
+  finishRevealed() {
+    if (!this.state || this.state.phase !== 'hint' || !this.state.showSolution || this.finished) return;
+    this.finishCorrect({ raw: this.state.lastWrongInput || '', elapsed: performance.now() - this.state.qStart, revealed: true });
+  }
+
+  finishCorrect({ raw, elapsed, revealed = false }) {
     const q = this.current;
     const st = this.state;
-    const firstTry = st.attempts === 0;
+    const firstTry = st.attempts === 0 && !revealed;
     const xp = firstTry ? this.xpFirst : this.xpRetry;
     this.lastXp = xp;
     this.xpEarned += xp;
@@ -529,6 +544,7 @@ export class QuizRunner {
       this.bestStreak = Math.max(this.bestStreak, this.streak);
     }
     st.phase = 'success';
+    st.revealed = revealed;
     recordAnswer({ mode: this.meta.mode, correct: true, xp });
     const result = {
       question: q,
@@ -538,6 +554,7 @@ export class QuizRunner {
       mistakes: st.mistakes.slice(),
       raw,
       xp,
+      revealed,
       timeMs: Math.round(elapsed),
       hintsUsed: st.hintsShown > 0,
     };
@@ -759,9 +776,25 @@ export class QuizRunner {
         this.next();
         return;
       }
+      if (st.phase === 'hint' && st.showSolution) {
+        if (onControl) return;
+        e.preventDefault();
+        this.finishRevealed();
+        return;
+      }
       if (this.current.type !== 'choice') {
         e.preventDefault();
         this.submitNumeric();
+      }
+      return;
+    }
+    if ((e.key === 'h' || e.key === 'H') && st.phase !== 'success' && !typing && !onControl) {
+      const hints = this.current.hints || [];
+      if (st.hintsShown < hints.length) {
+        e.preventDefault();
+        st.hintsShown += 1;
+        this.renderQuestion();
+        this.focusInput();
       }
       return;
     }

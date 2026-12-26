@@ -6,8 +6,7 @@
 import { icon } from '../icons.js';
 import { esc } from '../ui.js';
 import {
-  QUIZ_TOPICS, TOPIC_BY_ID, topicGeneratorCount, allGenerators,
-  PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT, getCuratedProblem,
+  QUIZ_TOPICS, TOPIC_BY_ID, CURATED_GENERATOR_COUNT, getCuratedProblem,
 } from '../quiz/banks.js';
 import { generateQuestions, generateDailyMix } from '../quiz/banks.js';
 import { QuizRunner } from '../quiz/runner.js';
@@ -46,26 +45,21 @@ export function mountAutoQuiz(root, ctx) {
       questions,
       meta: {
         mode: `autoquiz:${settings.topic}`,
-        title: `${topicMeta.name}${fixed ? '' : ' · Auto Quiz'}`,
-        eyebrow: `AUTO QUIZ · ${levelLabel.toUpperCase()} · SEED ${String(useSeed).slice(0, 18).toUpperCase()}`,
+        title: topicMeta.name,
+        eyebrow: `AUTO QUIZ · ${levelLabel.toUpperCase()}`,
         icon: topicMeta.icon,
         color: topicMeta.color,
       },
-      backLabel: 'Quiz builder',
+      backLabel: 'New set',
       onBack: () => { cleanupRunner(); renderBuilder(); },
-      onRetry: () => {
-        cleanupRunner();
-        seed = randomSeed();
-        startQuiz({ customSeed: seed });
-      },
-      retryLabel: 'Generate fresh quiz · new seed',
+      onRetry: () => { cleanupRunner(); seed = randomSeed(); startQuiz({ customSeed: seed }); },
+      retryLabel: 'Fresh set',
       onFinish: (result) => {
         const byTopic = new Set(result.results.map((r) => r.question.topic));
         return {
           subline: result.firstTryCount === result.total
-            ? 'Perfect first-try run — every generator will pick new parameters next time. Raise the level or switch topic.'
-            : `${result.firstTryCount} of ${result.total} solved first try across ${byTopic.size} topic${byTopic.size === 1 ? '' : 's'}. The mistake review names each slip; generate a fresh seed to re-test the fix.`,
-          reviewNote: 'Each diagnosis below is matched to the exact wrong value or option chosen for this generated variant.',
+            ? `All ${result.total} first try. Raise the difficulty or switch topic for a new challenge.`
+            : `${result.firstTryCount} of ${result.total} first try across ${byTopic.size} topic${byTopic.size === 1 ? '' : 's'}. Review the slips below, then try a fresh set.`,
         };
       },
     });
@@ -81,18 +75,17 @@ export function mountAutoQuiz(root, ctx) {
       meta: {
         mode: `potd:${q.generatorId}`,
         title: 'Problem of the Day',
-        eyebrow: `PROBLEM OF THE DAY · ${String(q.topicLabel || 'MATHEMATICS').toUpperCase()} · CURATED GEM`,
+        eyebrow: `PROBLEM OF THE DAY · ${String(q.topicLabel || 'MATHEMATICS').toUpperCase()}`,
         icon: 'star',
         color: '#E44C8C',
       },
       backLabel: 'Practice',
       onBack: () => ctx.navigate('practice'),
       onRetry: () => ctx.navigate('practice', { mode: 'quiz', topic: 'curated' }),
-      retryLabel: `Browse all ${CURATED_GENERATOR_COUNT} interesting problems`,
+      retryLabel: `All ${CURATED_GENERATOR_COUNT} interesting problems`,
       onFinish: (result) => ({
-        headline: result.firstTryCount ? 'Beautifully solved.' : 'Completed — the idea sticks once you see it.',
-        subline: `One hand-picked “interesting problem”. The full Interesting Problems topic has all ${CURATED_GENERATOR_COUNT} gems with staged hints, worked solutions and mistake-specific feedback.`,
-        reviewNote: 'Curated gems keep their hand-authored mistake feedback and target next step.',
+        headline: result.firstTryCount ? 'Solved.' : 'Completed — the idea sticks once you see it.',
+        subline: `One hand-picked problem. The full Interesting Problems set has all ${CURATED_GENERATOR_COUNT} with hints and worked solutions.`,
         actions: [
           { label: 'Try the Daily Mix', icon: 'spark', onClick: () => ctx.navigate('practice', { mode: 'daily' }) },
         ],
@@ -102,119 +95,114 @@ export function mountAutoQuiz(root, ctx) {
     window.scrollTo(0, 0);
   }
 
+  function topicChip(t) {
+    const on = settings.topic === t.id;
+    return `<button type="button" class="qb-chip ${on ? 'is-active' : ''}" data-topic="${t.id}" role="radio" aria-checked="${on}" style="--tc:${t.color}">${icon(t.icon, 14)}<span>${esc(t.name)}</span></button>`;
+  }
+
   function renderBuilder() {
-    const topicMeta = TOPIC_BY_ID[settings.topic] || TOPIC_BY_ID.mixed;
-    const totalGens = allGenerators().length;
-    const topicCounts = QUIZ_TOPICS.map((t) => ({
-      ...t,
-      count: t.id === 'mixed' ? totalGens : topicGeneratorCount(t.id),
-      countLabel: t.id === 'curated' ? `${topicGeneratorCount(t.id)} curated gems`
-        : t.id === 'mixed' ? `${PROCEDURAL_GENERATOR_COUNT} procedural + ${CURATED_GENERATOR_COUNT} curated`
-          : `${topicGeneratorCount(t.id)} families`,
-    }));
-    const levelDesc = settings.level === 1 ? 'Warm-up parameters, more scaffolding.'
-      : settings.level === 3 ? 'Larger numbers, subtler traps, multi-step inference.'
-        : 'Balanced standard challenge — most mistakes have a named diagnosis.';
+    const PRIMARY = ['mixed', 'calculus', 'curated', 'linearalgebra', 'probability', 'numbertheory'];
+    const primary = PRIMARY.map((id) => TOPIC_BY_ID[id]).filter(Boolean);
+    const more = QUIZ_TOPICS.filter((t) => !PRIMARY.includes(t.id));
+    const levelName = settings.level === 1 ? 'Guided' : settings.level === 3 ? 'Challenge' : 'Standard';
+    const initialTopic = TOPIC_BY_ID[settings.topic] || TOPIC_BY_ID.mixed;
+    const summaryLine = `${settings.count} tasks · ${initialTopic.name} · ${levelName}`;
 
     root.innerHTML = `
       <div class="view quiz-builder-view">
         <header class="quiz-builder-top">
           <button type="button" class="session-back" id="quiz-builder-back">${icon('arrowLeft', 17)}<span>Practice</span></button>
-          <div class="eyebrow">AUTO QUIZ GENERATOR · ${PROCEDURAL_GENERATOR_COUNT} PROCEDURAL FAMILIES + ${CURATED_GENERATOR_COUNT} CURATED GEMS</div>
+          <div class="eyebrow">AUTO QUIZ</div>
         </header>
 
-        <section class="quiz-builder-hero">
-          <div class="quiz-builder-copy">
-            <div class="eyebrow"><span class="eyebrow-dot"></span>ENDLESS, FRESH, MISTAKE-AWARE</div>
-            <h1>Infinite practice.<br><em>Zero photocopies.</em></h1>
-            <p>Most questions are generated live from randomized parameters — new numbers, new objects, new wording traps each time. A hand-picked set of ${CURATED_GENERATOR_COUNT} curated gems sits alongside ${PROCEDURAL_GENERATOR_COUNT} procedural families. Hints and explanations are written for the exact variant on screen, and when a wrong value matches a classic slip, the diagnosis names it.</p>
-            <div class="quiz-builder-pills">
-              <span>${icon('shuffle', 14)} Seeded &amp; reproducible</span>
-              <span>${icon('bulb', 14)} Question-specific hints</span>
-              <span>${icon('target', 14)} Mistake-specific diagnoses</span>
-              <span>${icon('layers', 14)} Worked answer on 2nd miss</span>
+        <section class="qb-sheet">
+          <div class="qb-head">
+            <div>
+              <h1>New practice set</h1>
+              <p>Fresh numbers every time. Hints and slip feedback included.</p>
             </div>
-          </div>
-          <div class="quiz-builder-preview">
-            <div class="qbp-card">
-              <div class="qbp-top"><span class="qbp-dot"></span><span>live generator sample</span><span class="qbp-chip">procedural</span></div>
-              <div class="qbp-math">$${randomSampleTex()}$</div>
-              <div class="qbp-hint">${icon('bulb', 13)} Hints &amp; slip reasons adapt to every parameter.</div>
-            </div>
-            <div class="qbp-orbit o1"></div><div class="qbp-orbit o2"></div>
-          </div>
-        </section>
-
-        <section class="quiz-builder-panel">
-          <div class="quiz-builder-step">
-            <div class="quiz-step-head"><span class="quiz-step-n">1</span><div><h2>Choose a topic</h2><p>Mix everything for interleaved retrieval, or focus one domain.</p></div></div>
-            <div class="quiz-topic-grid" role="radiogroup" aria-label="Quiz topic">
-              ${topicCounts.map((t) => `
-                <button type="button" class="quiz-topic-card ${settings.topic === t.id ? 'is-active' : ''}" data-topic="${t.id}" role="radio" aria-checked="${settings.topic === t.id}" style="--tc:${t.color}">
-                  <span class="qtc-ico">${icon(t.icon, 19)}</span>
-                  <span class="qtc-copy"><strong>${esc(t.name)}</strong><small>${esc(t.desc)}</small></span>
-                  <span class="qtc-count">${esc(t.countLabel)}</span>
-                  ${settings.topic === t.id ? `<span class="qtc-check">${icon('check', 13, 2.6)}</span>` : ''}
-                </button>`).join('')}
-            </div>
+            <button type="button" class="btn btn-primary btn-lg" id="quiz-generate">Start ${icon('arrowRight', 16)}</button>
           </div>
 
-          <div class="quiz-builder-row">
-            <div class="quiz-builder-step">
-              <div class="quiz-step-head"><span class="quiz-step-n">2</span><div><h2>Difficulty</h2><p id="quiz-level-desc">${esc(levelDesc)}</p></div></div>
-              <div class="quiz-seg" id="quiz-level-seg" role="radiogroup" aria-label="Difficulty">
-                ${[[1, 'Guided', 'Level 1'], [2, 'Standard', 'Level 2'], [3, 'Challenge', 'Level 3']].map(([val, name, sub]) => `
-                  <button type="button" class="${settings.level === val ? 'is-active' : ''}" data-level="${val}" role="radio" aria-checked="${settings.level === val}"><strong>${name}</strong><small>${sub}</small></button>`).join('')}
+          <div class="qb-group">
+            <span class="qb-label">Topic</span>
+            <div class="qb-chips" role="radiogroup" aria-label="Quiz topic">${primary.map(topicChip).join('')}</div>
+            <details class="qb-more" id="qb-more" ${more.some((t) => t.id === settings.topic) ? 'open' : ''}>
+              <summary>More topics <span>${more.length}</span></summary>
+              <div class="qb-chips qb-chips-more" role="radiogroup" aria-label="More quiz topics">${more.map(topicChip).join('')}</div>
+            </details>
+          </div>
+
+          <div class="qb-group qb-options">
+            <details class="qb-disclosure" id="qb-options">
+              <summary><span>Options</span><small id="quiz-summary-line">${esc(summaryLine)}</small></summary>
+              <div class="qb-options-grid">
+                <div class="qb-opt">
+                  <span class="qb-label">Difficulty</span>
+                  <div class="quiz-seg" id="quiz-level-seg" role="radiogroup" aria-label="Difficulty">
+                    ${[[1, 'Guided', 'Level 1'], [2, 'Standard', 'Level 2'], [3, 'Challenge', 'Level 3']].map(([val, name, sub]) => `
+                      <button type="button" class="${settings.level === val ? 'is-active' : ''}" data-level="${val}" role="radio" aria-checked="${settings.level === val}"><strong>${name}</strong><small>${sub}</small></button>`).join('')}
+                  </div>
+                </div>
+                <div class="qb-opt">
+                  <span class="qb-label">Length</span>
+                  <div class="quiz-seg" id="quiz-count-seg" role="radiogroup" aria-label="Number of questions">
+                    ${[[5, 'Quick', '5 tasks'], [10, 'Standard', '10 tasks'], [15, 'Deep', '15 tasks']].map(([val, name, sub]) => `
+                      <button type="button" class="${settings.count === val ? 'is-active' : ''}" data-count="${val}" role="radio" aria-checked="${settings.count === val}"><strong>${name}</strong><small>${sub}</small></button>`).join('')}
+                  </div>
+                </div>
+                <div class="qb-opt qb-opt-wide">
+                  <span class="qb-label">Seed</span>
+                  <div class="quiz-seed-row">
+                    <label class="quiz-seed-box" for="quiz-seed-input">${icon('shuffle', 15)}<input id="quiz-seed-input" type="text" value="${esc(seed)}" autocomplete="off" spellcheck="false" aria-label="Quiz seed"></label>
+                    <button type="button" class="btn btn-ghost btn-sm" id="quiz-seed-shuffle">${icon('shuffle', 14)} Shuffle</button>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div class="quiz-builder-step">
-              <div class="quiz-step-head"><span class="quiz-step-n">3</span><div><h2>Length</h2><p>Five is a sprint; fifteen is a full set.</p></div></div>
-              <div class="quiz-seg" id="quiz-count-seg" role="radiogroup" aria-label="Number of questions">
-                ${[[5, 'Quick', '5 tasks'], [10, 'Standard', '10 tasks'], [15, 'Deep', '15 tasks']].map(([val, name, sub]) => `
-                  <button type="button" class="${settings.count === val ? 'is-active' : ''}" data-count="${val}" role="radio" aria-checked="${settings.count === val}"><strong>${name}</strong><small>${sub}</small></button>`).join('')}
-              </div>
-            </div>
+            </details>
           </div>
 
-          <div class="quiz-builder-step">
-            <div class="quiz-step-head"><span class="quiz-step-n">4</span><div><h2>Seed</h2><p>Keep the seed to replay the exact paper, or shuffle for an entirely new one.</p></div></div>
-            <div class="quiz-seed-row">
-              <label class="quiz-seed-box" for="quiz-seed-input">${icon('shuffle', 15)}<input id="quiz-seed-input" type="text" value="${esc(seed)}" autocomplete="off" spellcheck="false" aria-label="Quiz seed"></label>
-              <button type="button" class="btn btn-ghost" id="quiz-seed-shuffle">${icon('shuffle', 15)} Shuffle seed</button>
-            </div>
+          <div class="qb-foot">
+            <button type="button" class="qb-quiet-link" id="quiz-daily-link">${icon('spark', 14)} Daily mix</button>
+            <span class="qb-foot-note">No timer · hints keep the task open</span>
           </div>
-
-          <div class="quiz-generate-row">
-            <div class="quiz-generate-summary">
-              <strong>${settings.count} fresh ${settings.count === 1 ? 'task' : 'tasks'} · ${esc(topicMeta.name)} · Level ${settings.level}</strong>
-              <span>${topicMeta.id === 'mixed' ? `Interleaves ${PROCEDURAL_GENERATOR_COUNT} procedural generators and ${CURATED_GENERATOR_COUNT} curated gems across ${QUIZ_TOPICS.length - 2} domains.` : topicMeta.id === 'curated' ? `${CURATED_GENERATOR_COUNT} curated classics with staged hints and exact per-mistake feedback.` : `${topicGeneratorCount(topicMeta.id)} sources available (mostly procedural, with curated gems mixed in); new questions every seed.`}</span>
-            </div>
-            <div class="quiz-generate-actions">
-              <button type="button" class="btn btn-ghost" id="quiz-daily-link">${icon('spark', 15)} Daily mix</button>
-              <button type="button" class="btn btn-primary btn-lg" id="quiz-generate">${icon('bolt', 17)} Generate quiz ${icon('arrowRight', 16)}</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="quiz-builder-info">
-          <div class="qbi-card"><span>${icon('shuffle', 18)}</span><h3>Procedural by default</h3><p>Calculus, linear algebra, number theory, trig, complex numbers, quaternions, geometry, graphs and patterns regenerate from a seed — ${PROCEDURAL_GENERATOR_COUNT} procedural families versus ${CURATED_GENERATOR_COUNT} hand-picked gems.</p></div>
-          <div class="qbi-card"><span>${icon('target', 18)}</span><h3>Specific slip feedback</h3><p>Wrong values that match a classic error (e.g. forgetting i² = −1, the ½ in a triangle area, or the outer face in Euler) get a targeted diagnosis.</p></div>
-          <div class="qbi-card"><span>${icon('layers', 18)}</span><h3>Hints keep the task open</h3><p>A miss shows a nudge and keeps the question live — auto-check pauses so you edit and press Enter. A second miss unlocks the worked answer; retype it to finish.</p></div>
         </section>
       </div>`;
+
+    const summaryEl = root.querySelector('#quiz-summary-line');
+    const sync = () => {
+      root.querySelectorAll('[data-topic]').forEach((btn) => {
+        const on = btn.dataset.topic === settings.topic;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-checked', String(on));
+      });
+      root.querySelectorAll('[data-level]').forEach((btn) => {
+        const on = Number(btn.dataset.level) === settings.level;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-checked', String(on));
+      });
+      root.querySelectorAll('[data-count]').forEach((btn) => {
+        const on = Number(btn.dataset.count) === settings.count;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-checked', String(on));
+      });
+      const topic = TOPIC_BY_ID[settings.topic] || TOPIC_BY_ID.mixed;
+      const lvl = settings.level === 1 ? 'Guided' : settings.level === 3 ? 'Challenge' : 'Standard';
+      if (summaryEl) summaryEl.textContent = `${settings.count} tasks · ${topic.name} · ${lvl}`;
+    };
 
     root.querySelector('#quiz-builder-back').addEventListener('click', () => ctx.navigate('practice'));
     root.querySelectorAll('[data-topic]').forEach((btn) => btn.addEventListener('click', () => {
       settings.topic = btn.dataset.topic;
-      renderBuilder();
+      sync();
     }));
     root.querySelectorAll('[data-level]').forEach((btn) => btn.addEventListener('click', () => {
       settings.level = Number(btn.dataset.level);
-      renderBuilder();
+      sync();
     }));
     root.querySelectorAll('[data-count]').forEach((btn) => btn.addEventListener('click', () => {
       settings.count = Number(btn.dataset.count);
-      renderBuilder();
+      sync();
     }));
     const seedInput = root.querySelector('#quiz-seed-input');
     seedInput.addEventListener('input', () => { seed = seedInput.value; });
@@ -226,6 +214,7 @@ export function mountAutoQuiz(root, ctx) {
     root.querySelector('#quiz-generate').addEventListener('click', () => {
       const val = seedInput.value.trim();
       seed = val || randomSeed();
+      seedInput.value = seed;
       startQuiz({ customSeed: seed });
     });
   }
@@ -244,18 +233,6 @@ export function mountAutoQuiz(root, ctx) {
     cleanupRunner();
     void destroyed;
   };
-}
-
-function randomSampleTex() {
-  const samples = [
-    '\\int_0^1 6x(x^2+2)^2\\,dx',
-    '\\lim_{x\\to 0}\\frac{\\sin(5x)}{x}',
-    '\\left(1-i\\right)^7',
-    'V - E + F = 2',
-    '\\frac{3+4i}{5-12i}',
-    '\\gcd(84, 126)',
-  ];
-  return samples[Math.floor(Math.random() * samples.length)];
 }
 
 /**
@@ -297,7 +274,7 @@ export function mountDailyMix(root, ctx) {
       meta: {
         mode: 'daily',
         title: 'Daily Mix',
-        eyebrow: `DAILY MIX · ${DATE} · SET ${tryIndex + 1}`,
+        eyebrow: 'DAILY MIX',
         icon: 'spark',
         color: '#3B63F6',
       },
@@ -307,11 +284,10 @@ export function mountDailyMix(root, ctx) {
         attempt = bumpDailyAttempt();
         startDaily(attempt);
       },
-      retryLabel: 'Fresh mix · new questions',
+      retryLabel: 'Fresh mix',
       onFinish: (result) => ({
         headline: result.firstTryCount >= 8 ? 'Daily mix mastered.' : result.firstTryCount >= 5 ? 'Strong mixed session.' : 'Mixed reps are the ones that stick.',
-        subline: `A deliberately interleaved mix across every domain — no plain arithmetic drills, plus two curated gems alongside fresh procedural families. First-try ${result.firstTryCount}/${result.total}.`,
-        reviewNote: 'Each slip below is keyed to the exact chosen answer or value in this generated variant.',
+        subline: `${result.firstTryCount} of ${result.total} solved first try across mixed domains. Review the slips, then try a fresh mix.`,
       }),
     });
     runner.start();

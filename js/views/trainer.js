@@ -3,7 +3,7 @@
  */
 import { icon } from '../icons.js';
 import { getState, subscribeStore, dayProgress } from '../store.js';
-import { MODES, TRACKS } from '../trainer/data.js';
+import { TRACKS } from '../trainer/data.js';
 import { PRESETS, clonePresetItems } from '../data/presets.js';
 import { MathWorld } from '../math/world.js';
 import { GraphCanvas } from '../graph/graph-canvas.js';
@@ -15,10 +15,8 @@ import { mountSystems } from '../trainer/systems.js';
 import { mountMatrix } from '../trainer/matrix.js';
 import { mountNumberLine } from '../trainer/numberline.js';
 import { mountDailyMix, mountAutoQuiz } from './quiz.js';
-import { apiGet } from '../api.js';
-import { BLITZ_META, BLITZ_MODE_IDS, getBlitzData, getExamData } from '../arena-store.js';
 import { LABS } from '../labs/shared.js';
-import { QUIZ_TOPICS, PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT, CALCULUS_GENERATOR_COUNT, CURATED_GEM_IDS, getCuratedProblem } from '../quiz/banks.js';
+import { CURATED_GENERATOR_COUNT, CURATED_GEM_IDS, getCuratedProblem } from '../quiz/banks.js';
 import { hashSeed } from '../quiz/core.js';
 import { renderMathText } from '../math/tex.js';
 import { PATHS } from '../quiz/paths.js';
@@ -124,16 +122,19 @@ function renderHome(root, ctx) {
   const potdId = CURATED_GEM_IDS[hashSeed(potdDay) % CURATED_GEM_IDS.length];
   const potd = getCuratedProblem(potdId, potdDay);
   const pathCards = PATHS.map((p) => ({ p, prog: pathProgressFor(p) }));
+  const pathDone = pathCards.reduce((a, x) => a + x.prog.doneCount, 0);
+  const pathTotal = pathCards.reduce((a, x) => a + x.prog.total, 0);
+  const labSolved = LABS.reduce((a, l) => a + (getState().modes?.[l.mode]?.solved || 0), 0);
 
   root.innerHTML = `
     <div class="view trainer-home">
-      <section class="hero">
+      <section class="hero home-hero">
         <div class="hero-copy">
           <div class="eyebrow light"><span class="eyebrow-dot"></span>VISUAL MATH TRAINER</div>
           <h1>See the math.<br><em>Then solve it.</em></h1>
-          <p class="hero-lede">A full calculus course, a procedural auto-quiz engine with ${PROCEDURAL_GENERATOR_COUNT} generator families + ${CURATED_GENERATOR_COUNT} curated gems, daily mixed practice, six visual training grounds, nine blitz marathons, ${LABS.length} interactive labs and full mock exams — from limits and integrals to matrices, trig, complex numbers, quaternions, geometry, graphs and orbits. Every idea comes alive on a graph you can touch.</p>
+          <p class="hero-lede">A complete calculus course, endless practice, interactive labs and mock exams — every idea rendered live and saved on this device.</p>
           <div class="hero-actions">
-            <button class="btn btn-primary btn-lg" id="hero-start">${icon('spark', 17)} <span id="hero-start-label">Start daily mix</span> <span class="btn-meta">10 mixed tasks</span></button>
+            <button class="btn btn-primary btn-lg" id="hero-start">${icon('spark', 17)} <span id="hero-start-label">Start daily mix</span> <span class="btn-meta">10 tasks</span></button>
             <button class="btn btn-ghost-light btn-lg" id="hero-quiz">${icon('shuffle', 17)} Auto Quiz</button>
             <button class="btn btn-ghost-light btn-lg" id="hero-calculus">${icon('layers', 17)} Calculus course</button>
           </div>
@@ -141,7 +142,7 @@ function renderHome(root, ctx) {
             <div class="daily-ring" id="daily-ring" aria-label="Daily goal progress"></div>
             <div class="hero-progress-copy">
               <strong id="daily-copy">Today’s goal · 0 / 60 XP</strong>
-              <span>Small daily reps beat cramming. One interleaved daily mix gets you most of the way.</span>
+              <span>Small daily reps beat cramming.</span>
             </div>
           </div>
         </div>
@@ -153,167 +154,73 @@ function renderHome(root, ctx) {
               <button class="hero-expand" id="hero-expand" title="Open in Graph Studio">${icon('arrowUpRight', 15)}</button>
             </div>
             <div class="hero-graph-host"><canvas id="hero-canvas" aria-label="Animated elliptical orbit"></canvas></div>
-            <div class="hero-graph-foot"><span>A planet, a moon &amp; a sun — from 8 editable lines</span><button id="hero-open">Open in Studio ${icon('arrowRight', 13)}</button></div>
-          </div>
-          <div class="hero-float f1">
-            <span class="float-ico" style="--fc:var(--coral)">${icon('function', 17)}</span>
-            <div><strong>Function Forge</strong><small>Build curves block by block</small></div>
-          </div>
-          <div class="hero-float f2">
-            <span class="float-ico" style="--fc:var(--emerald)">${icon('target', 17)}</span>
-            <div><strong>Daily goal</strong><small id="hero-float-goal">0 of 60 XP</small></div>
+            <div class="hero-graph-foot"><span>A planet, a moon &amp; a sun — from editable lines</span><button id="hero-open">Open in Studio ${icon('arrowRight', 13)}</button></div>
           </div>
         </div>
       </section>
 
-      <section class="home-learn">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">NEW · PROCEDURAL ENGINE &amp; COURSE</div>
-            <h2>Fresh questions every time. <em>A course that builds.</em></h2>
-          </div>
-          <div class="section-note">${PROCEDURAL_GENERATOR_COUNT} procedural + ${CURATED_GENERATOR_COUNT} curated <span>·</span> mistake-specific feedback <span>·</span> 14 animated explanations</div>
+      <section class="home-today">
+        <div class="home-today-copy">
+          <div class="eyebrow"><span class="eyebrow-dot" style="background:#E44C8C"></span>PROBLEM OF THE DAY · ${esc(potd.topicLabel || 'MATHEMATICS')} · ~${potd.meta?.minutes || 4} MIN</div>
+          <h2>${esc(potd.title || 'An interesting problem')}</h2>
+          <div class="home-today-prompt">${renderMathText(potd.prompt)}</div>
         </div>
-        <div class="home-learn-grid">
-          <button type="button" class="home-learn-card learn-quiz" id="home-quiz-card">
-            <div class="hlc-head"><span class="hlc-ico">${icon('shuffle', 22)}</span><span class="hlc-tag">AUTO QUIZ GENERATOR</span></div>
-            <h3>Infinite practice.<br><em>Zero photocopies.</em></h3>
-            <p>Pick a topic or mix everything. Every seed generates new numbers, contexts and traps — with hints written for the exact variant and diagnoses that name your slip.</p>
-            <div class="hlc-stats">
-              <span><strong>${PROCEDURAL_GENERATOR_COUNT}</strong> procedural families</span>
-              <span><strong>${CURATED_GENERATOR_COUNT}</strong> curated gems</span>
-              <span><strong>${QUIZ_TOPICS.length - 2}</strong> domains</span>
-              <span><strong>${'∞'}</strong> variants</span>
-            </div>
-            <div class="hlc-foot"><span>Build a quiz ${icon('arrowRight', 15)}</span><span class="hlc-sub">levels 1–3 · 5/10/15 tasks</span></div>
+        <div class="home-today-actions">
+          <button type="button" class="btn btn-primary btn-lg" id="home-potd-solve">Solve today’s problem ${icon('arrowRight', 15)}</button>
+          <button type="button" class="qb-quiet-link" id="home-potd-all">All ${CURATED_GENERATOR_COUNT} interesting problems</button>
+        </div>
+      </section>
+
+      <section class="home-study">
+        <div class="home-study-grid">
+          <button type="button" class="home-study-card" id="home-quiz-card" style="--sc:#3B63F6">
+            <span class="hsc-top"><span class="hsc-ico">${icon('shuffle', 19)}</span><span class="hsc-tag">AUTO QUIZ</span></span>
+            <strong>Fresh practice, every time.</strong>
+            <small>Pick a topic or mix everything. Hints and slip diagnoses adapt to each variant.</small>
+            <span class="hsc-foot">Build a set ${icon('arrowRight', 14)}</span>
           </button>
-          <button type="button" class="home-learn-card learn-calc" id="home-calc-card">
-            <div class="hlc-head"><span class="hlc-ico">${icon('layers', 22)}</span><span class="hlc-tag">FULL PRACTICE COURSE</span></div>
-            <h3>Calculus,<br><em>start to final.</em></h3>
-            <p>Seven units from limits to differential equations: tight lessons, animated explanations, adaptive procedural practice, fresh-seed unit tests and a timed comprehensive final.</p>
-            <div class="hlc-stats">
-              <span><strong>7</strong> units</span>
-              <span><strong>${CALCULUS_GENERATOR_COUNT}</strong> generator families</span>
-              <span><strong>10</strong> animations</span>
-              <span><strong>1</strong> final</span>
-            </div>
-            <div class="hlc-foot"><span>Open the course ${icon('arrowRight', 15)}</span><span class="hlc-sub">70% first-try to pass each test</span></div>
+          <button type="button" class="home-study-card" id="home-calc-card" style="--sc:#7A54E8">
+            <span class="hsc-top"><span class="hsc-ico">${icon('layers', 19)}</span><span class="hsc-tag">CALCULUS COURSE</span></span>
+            <strong>Limits to differential equations.</strong>
+            <small>Seven units with animated lessons, adaptive practice, unit tests and a final.</small>
+            <span class="hsc-foot">Open the course ${icon('arrowRight', 14)}</span>
+          </button>
+          <button type="button" class="home-study-card" id="home-paths-link" style="--sc:#0E9E7B">
+            <span class="hsc-top"><span class="hsc-ico">${icon('target', 19)}</span><span class="hsc-tag">GUIDED PATHS</span></span>
+            <strong>One idea at a time.</strong>
+            <small>${PATHS.length} short paths linking lessons, labs, proofs and exams.</small>
+            <span class="hsc-foot">${pathDone}/${pathTotal} steps done · Open paths ${icon('arrowRight', 14)}</span>
           </button>
         </div>
       </section>
 
-      <section class="home-potd">
-        <div class="home-potd-card">
-          <div class="home-potd-copy">
-            <div class="eyebrow"><span class="eyebrow-dot" style="background:#E44C8C"></span>PROBLEM OF THE DAY · ${esc(potd.topicLabel || 'MATHEMATICS')} · ~${potd.meta?.minutes || 4} MIN</div>
-            <h2>${esc(potd.title || 'An interesting problem')}</h2>
-            <div class="home-potd-prompt">${renderMathText(potd.prompt)}</div>
-            <div class="home-potd-actions">
-              <button type="button" class="btn btn-primary btn-lg" id="home-potd-solve">${icon('star', 16)} Solve today's problem ${icon('arrowRight', 15)}</button>
-              <button type="button" class="btn btn-ghost btn-lg" id="home-potd-all">All ${CURATED_GENERATOR_COUNT} interesting problems</button>
-            </div>
-          </div>
-          <div class="home-potd-side">
-            <div class="home-potd-badge">${icon('star', 26)}</div>
-            <strong>One gem a day</strong>
-            <p>A hand-picked, non-routine problem. Step-by-step hints, specific slip diagnosis and a worked solution await — no timer, just thinking.</p>
-            <span class="home-potd-date">${esc(potdDay)} · problem ${CURATED_GEM_IDS.indexOf(potdId) + 1} of ${CURATED_GENERATOR_COUNT}</span>
-          </div>
+      <section class="home-explore">
+        <div class="home-explore-grid">
+          <button type="button" class="home-explore-card" id="home-labs-link" style="--ec:#7A54E8">
+            <span class="hec-ico">${icon('orbit', 19)}</span>
+            <span class="hec-copy"><strong>Interactive labs</strong><small>${LABS.length} live laboratories${labSolved ? ` · ${labSolved} drills solved` : ''}</small></span>
+            ${icon('arrowUpRight', 16)}
+          </button>
+          <button type="button" class="home-explore-card" id="home-arena-link" style="--ec:#E29212">
+            <span class="hec-ico">${icon('clockFast', 19)}</span>
+            <span class="hec-copy"><strong>Marathon arena</strong><small>9 timed blitzes with adaptive tiers</small></span>
+            ${icon('arrowUpRight', 16)}
+          </button>
+          <button type="button" class="home-explore-card" id="home-exams-link" style="--ec:#C0266D">
+            <span class="hec-ico">${icon('trophy', 19)}</span>
+            <span class="hec-copy"><strong>Exam hall</strong><small>Mock papers · instant marking · worked solutions</small></span>
+            ${icon('arrowUpRight', 16)}
+          </button>
         </div>
       </section>
 
-      <section class="home-paths">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">GUIDED PATHS · LEARN BY SOLVING</div>
-            <h2>Follow a path. <em>Connect the ideas.</em></h2>
-          </div>
-          <button type="button" class="section-link" id="home-paths-link">All guided paths ${icon('arrowRight', 15)}</button>
-        </div>
-        <div class="home-paths-grid">
-          ${pathCards.map(({ p, prog }) => `
-            <a class="home-path-card" href="#/practice/paths/${esc(p.id)}" style="--pc:${p.color}">
-              <div class="hpc-top">
-                <span class="hpc-ico">${icon(p.icon, 18)}</span>
-                <span class="hpc-eyebrow">${esc(p.eyebrow)}</span>
-                ${prog.complete ? `<span class="hpc-done">${icon('check', 11, 2.6)}</span>` : ''}
-              </div>
-              <strong>${esc(p.title)}</strong>
-              <small>${esc(p.blurb)}</small>
-              <div class="hpc-bar"><i style="width:${prog.pct}%"></i></div>
-              <div class="hpc-foot">
-                <span>${prog.doneCount}/${prog.total} steps</span>
-                <span>${prog.next ? 'Continue →' : 'Revisit →'}</span>
-              </div>
-            </a>`).join('')}
-        </div>
-      </section>
-
-      <section class="home-arena">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">MARATHON ARENA</div>
-            <h2>Five-minute <em>blitzes.</em></h2>
-          </div>
-          <button class="section-link" id="home-arena-link">Open the arena ${icon('arrowRight', 15)}</button>
-        </div>
-        <div class="home-blitz-grid">
-          ${BLITZ_MODE_IDS.map((id) => {
-            const meta = BLITZ_META[id];
-            const best = getBlitzData().bests?.[id];
-            return `<button type="button" class="home-blitz-card" data-blitz="${id}" style="--mc:${meta.color}">
-              <span class="hb-ico">${icon(meta.icon, 21)}</span>
-              <span class="hb-copy">
-                <strong>${esc(meta.name)}</strong>
-                <small>${esc(meta.tag)} · ${best ? `best ${best.solved} solved` : 'set your first score'}</small>
-              </span>
-              <span class="hb-play">${icon('play', 13)}</span>
-            </button>`;
-          }).join('')}
-        </div>
-      </section>
-
-      <section class="home-labs">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">INTERACTIVE LABS</div>
-            <h2>${LABS.length} laboratories. <em>See it, drag it, drill it.</em></h2>
-          </div>
-          <button class="section-link" id="home-labs-link">Open all labs ${icon('arrowRight', 15)}</button>
-        </div>
-        <div class="home-lab-grid">
-          ${LABS.map((lab) => {
-            const solved = getState().modes?.[lab.mode]?.solved || 0;
-            return `<button type="button" class="home-lab-card" data-lab="${lab.id}" style="--lc:${lab.color}">
-              <span class="hl-top"><span class="hl-ico">${icon(lab.icon, 19)}</span><span class="hl-tag">LAB</span></span>
-              <strong>${esc(lab.title)}</strong>
-              <small>${esc(lab.tagline)}</small>
-              <span class="hl-foot">${solved ? `${solved} drill${solved === 1 ? '' : 's'} solved` : 'Explore &amp; drill'} ${icon('arrowUpRight', 13)}</span>
-            </button>`;
-          }).join('')}
-        </div>
-      </section>
-
-      <section class="home-exams">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">EXAM HALL</div>
-            <h2>Mock papers, <em>marked instantly.</em></h2>
-          </div>
-          <button class="section-link" id="home-exams-link">Browse all exams ${icon('arrowRight', 15)}</button>
-        </div>
-        <div class="home-exam-grid" id="home-exam-grid">
-          <div class="home-exam-loading">Unpacking the exam papers…</div>
-        </div>
-      </section>
-
-      <section class="tracks-section">
+      <section class="tracks-section home-trainers">
         <div class="section-head">
           <div>
             <div class="eyebrow">TRAINING GROUNDS</div>
-            <h2>Pick your <em>playground.</em></h2>
+            <h2>Quick visual drills.</h2>
           </div>
-          <div class="section-note">6 skills <span>·</span> visual first <span>·</span> no setup</div>
+          <div class="section-note">6 skills <span>·</span> no setup</div>
         </div>
         <div class="track-grid" id="track-grid">
           ${TRACKS.map((t) => `
@@ -336,12 +243,6 @@ function renderHome(root, ctx) {
           `).join('')}
         </div>
       </section>
-
-      <div class="home-tipbar">
-        <span>${icon('keyboard', 15)} <kbd>1</kbd>–<kbd>8</kbd> switch workspaces</span>
-        <span>${icon('bulb', 15)} <kbd>?</kbd> opens shortcuts &amp; graph syntax</span>
-        <span>${icon('check', 15)} Progress is saved in this browser</span>
-      </div>
     </div>
   `;
 
@@ -367,8 +268,6 @@ function renderHome(root, ctx) {
     }
     const copy = root.querySelector('#daily-copy');
     if (copy) copy.textContent = prog.pct >= 1 ? `Daily goal complete · ${prog.xp} / ${prog.goal} XP` : `Today’s goal · ${prog.xp} / ${prog.goal} XP`;
-    const floatGoal = root.querySelector('#hero-float-goal');
-    if (floatGoal) floatGoal.textContent = prog.pct >= 1 ? 'Goal complete — keep going!' : `${prog.xp} of ${prog.goal} XP`;
     const startLabel = root.querySelector('#hero-start-label');
     if (startLabel) startLabel.textContent = prog.xp > 0 && prog.pct < 1 ? 'Continue daily mix' : 'Start daily mix';
     const st = getState();
@@ -385,9 +284,9 @@ function renderHome(root, ctx) {
   root.querySelector('#hero-calculus').addEventListener('click', () => ctx.navigate('calculus'));
   root.querySelector('#home-quiz-card').addEventListener('click', () => ctx.navigate('practice', { mode: 'quiz' }));
   root.querySelector('#home-calc-card').addEventListener('click', () => ctx.navigate('calculus'));
+  root.querySelector('#home-paths-link').addEventListener('click', () => ctx.navigate('practice/paths'));
   root.querySelector('#home-potd-solve').addEventListener('click', () => ctx.navigate('practice', { mode: 'quiz', problem: potd.generatorId }));
   root.querySelector('#home-potd-all').addEventListener('click', () => ctx.navigate('practice', { mode: 'quiz', topic: 'curated' }));
-  root.querySelector('#home-paths-link').addEventListener('click', () => ctx.navigate('practice/paths'));
   root.querySelector('#hero-expand').addEventListener('click', () => ctx.navigate('studio', { preset: 'orbit' }));
   root.querySelector('#hero-open').addEventListener('click', () => ctx.navigate('studio', { preset: 'orbit' }));
   root.querySelector('#track-grid').addEventListener('click', (e) => {
@@ -396,51 +295,13 @@ function renderHome(root, ctx) {
   });
   root.querySelector('#home-arena-link').addEventListener('click', () => ctx.navigate('marathons'));
   root.querySelector('#home-labs-link').addEventListener('click', () => ctx.navigate('labs'));
-  root.querySelector('.home-lab-grid').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-lab]');
-    if (card) ctx.navigate(`labs/${card.dataset.lab}`);
-  });
   root.querySelector('#home-exams-link').addEventListener('click', () => ctx.navigate('exams'));
-  root.querySelector('.home-blitz-grid').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-blitz]');
-    if (card) ctx.navigate('marathons', { mode: card.dataset.blitz });
-  });
-  const examGrid = root.querySelector('#home-exam-grid');
-  examGrid.addEventListener('click', (e) => {
-    const card = e.target.closest('[data-exam-id]');
-    if (card) ctx.navigate(`exams/${card.dataset.examId}`);
-  });
-
-  // Async: load exam summaries from the Rust backend for the home strip.
-  (async () => {
-    try {
-      const data = await apiGet('/api/exams');
-      if (destroyed || !examGrid.isConnected) return;
-      examGrid.innerHTML = renderHomeExamCards(data.exams || []);
-    } catch {
-      if (destroyed || !examGrid.isConnected) return;
-      examGrid.innerHTML = `<div class="home-exam-loading"><span>${icon('info', 15)} The Exam Hall needs the local Rust backend. Start it with <code>cargo run --manifest-path server/Cargo.toml --release</code> and refresh.</span></div>`;
-    }
-  })();
 
   return () => {
     destroyed = true;
     if (unsub) unsub();
     if (graph) graph.destroy();
   };
-}
-
-function renderHomeExamCards(exams) {
-  const records = getExamData().bests || {};
-  return exams.slice(0, 7).map((exam) => {
-    const best = records[exam.id];
-    return `<button type="button" class="home-exam-card" data-exam-id="${esc(exam.id)}" style="--ec:${exam.accent || '#3B63F6'}">
-      <span class="he-top"><span class="he-level">${esc(exam.difficulty)}</span><span class="he-time">${icon('clock', 12)} ${exam.duration_minutes} min · ${exam.question_count} Qs</span></span>
-      <strong>${esc(exam.title)}</strong>
-      <small>${esc(exam.subtitle)}</small>
-      <span class="he-foot"><span>${best ? `${icon('trophy', 12)} Best ${Math.round(best.pct)}%` : 'Start paper'}</span>${icon('arrowUpRight', 16)}</span>
-    </button>`;
-  }).join('');
 }
 
 export function mountTrainer(root, ctx) {
@@ -453,4 +314,3 @@ export function mountTrainer(root, ctx) {
   return renderHome(root, ctx);
 }
 
-void MODES; void esc;

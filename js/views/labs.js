@@ -122,60 +122,42 @@ export function mountLabs(root, ctx) {
 }
 
 function renderLabsHub(root, ctx) {
-  let destroyed = false;
   const st = getState();
   const solvedTotal = LABS.reduce((a, l) => a + (st.modes?.[l.mode]?.solved || 0), 0);
   root.innerHTML = `
     <div class="view labs-hub">
-      <header class="labs-hero">
-        <div class="labs-hero-copy">
+      <header class="labs-quiet">
+        <div>
           <div class="eyebrow"><span class="eyebrow-dot" style="background:var(--violet)"></span>INTERACTIVE LABS</div>
           <h1>See the structure. <em>Play with it.</em></h1>
-          <p>${LABS.length} hands-on math laboratories between the trainer and the exam hall — including the new Number Theory Lab with its modular multiplication clock. Drag objects, move sliders, switch formulas and drill each idea with instant hints. Every visual is generated live in your browser — no black boxes.</p>
+          <p>${LABS.length} live workbenches with instant-readout controls, a mini-lesson and drills.</p>
         </div>
-        <div class="labs-hero-side">
-          <div class="labs-hero-stat"><strong>${LABS.length}</strong><span>live laboratories</span></div>
-          <div class="labs-hero-stat"><strong>${solvedTotal}</strong><span>lab drills solved</span></div>
-          <div class="labs-hero-stat"><strong>∞</strong><span>sliders &amp; experiments</span></div>
-        </div>
+        ${solvedTotal ? `<div class="labs-quiet-stat"><strong>${solvedTotal}</strong><span>drills solved</span></div>` : ''}
       </header>
-      <div class="labs-grid">
-        ${LABS.map((lab, i) => {
+      <div class="labs-quiet-grid">
+        ${LABS.map((lab) => {
           const solved = st.modes?.[lab.mode]?.solved || 0;
-          return `<article class="lab-card" style="--lc:${lab.color}; --i:${i}" data-lab="${lab.id}">
-            <div class="lab-card-top">
-              <span class="lab-card-ico">${icon(lab.icon, 21)}</span>
-              <span class="lab-card-tag">INTERACTIVE LAB</span>
-              <span class="lab-card-preview">${previewSVG(lab.id)}</span>
+          return `<article class="lab-quiet-card" style="--lc:${lab.color}" data-lab="${lab.id}">
+            <div class="lqc-top">
+              <span class="lqc-ico">${icon(lab.icon, 19)}</span>
+              <span class="lqc-preview">${previewSVG(lab.id)}</span>
             </div>
             <h2>${esc(lab.title)}</h2>
-            <div class="lab-card-tagline">${esc(lab.tagline)}</div>
-            <p>${esc(lab.blurb)}</p>
-            <ul class="lab-card-points">${lab.bullets.map((b) => `<li>${icon('check', 13, 2.4)}<span>${esc(b)}</span></li>`).join('')}</ul>
-            <div class="lab-card-foot">
-              <span class="lab-card-solved">${solved ? `${solved} drill${solved === 1 ? '' : 's'} solved` : 'Open &amp; explore'}</span>
-              <button type="button" class="btn btn-mode" data-open-lab="${lab.id}">Open lab ${icon('arrowRight', 14)}</button>
+            <div class="lqc-tagline">${esc(lab.tagline)}</div>
+            <div class="lqc-foot">
+              <span class="lqc-solved">${solved ? `${solved} drill${solved === 1 ? '' : 's'} solved` : 'New'}</span>
+              <button type="button" class="btn btn-mode btn-sm" data-open-lab="${lab.id}">Open lab ${icon('arrowRight', 13)}</button>
             </div>
           </article>`;
         }).join('')}
-        <aside class="lab-card lab-card-info">
-          <div class="eyebrow">HOW TO USE A LAB</div>
-          <h2>Explore first. <em>Then drill.</em></h2>
-          <ul class="lab-card-points">
-            <li>${icon('sliders', 14, 2)}<span><b>Move the controls.</b> Sliders, drag handles and toggles update every readout and formula instantly.</span></li>
-            <li>${icon('function', 14, 2)}<span><b>Read the formulas.</b> Each lab shows the identity or equation that explains what you are seeing.</span></li>
-            <li>${icon('bolt', 14, 2)}<span><b>Hit the drills.</b> Answers auto-check on the first try; a miss shows a hint and keeps the task open — edit and press Enter. Fields are bound to letters A, B, C…</span></li>
-            <li>${icon('keyboard', 14, 2)}<span><b>Keyboard.</b> Press <kbd>1</kbd>–<kbd>7</kbd> to switch workspaces, <kbd>Esc</kbd> to return to the Labs hub, and letter keys to jump to answer fields.</span></li>
-          </ul>
-        </aside>
       </div>
+      <p class="labs-quiet-note">${icon('keyboard', 14)} Move the controls, read the formulas, then drill. <kbd>Esc</kbd> returns here.</p>
     </div>`;
 
   root.querySelectorAll('[data-open-lab]').forEach((btn) => btn.addEventListener('click', () => ctx.navigate(`labs/${btn.dataset.openLab}`)));
-  root.querySelectorAll('.lab-card[data-lab]').forEach((card) => card.addEventListener('click', (e) => {
+  root.querySelectorAll('.lab-quiet-card[data-lab]').forEach((card) => card.addEventListener('click', (e) => {
     if (e.target.closest('button')) return;
     ctx.navigate(`labs/${card.dataset.lab}`);
   }));
-
-  return () => { destroyed = true; void destroyed; };
+  return () => {};
 }

@@ -29,14 +29,6 @@ export const MODES = {
     mode: 'numberline', title: 'Number Line', eyebrow: 'NUMBER LINE · DRAG & MATCH', icon: 'numberLine', color: '#0D9FBD',
     total: 5, xp: 15, desc: 'Reposition, stretch, flip and shear a number line.',
   },
-  daily: {
-    mode: 'daily', title: 'Daily Mix', eyebrow: 'DAILY MIX · INTERLEAVED PROCEDURAL', icon: 'spark', color: '#3B63F6',
-    total: 10, xp: 10, desc: 'Ten fresh, non-trivial tasks interleaved across every domain.',
-  },
-  quiz: {
-    mode: 'quiz', title: 'Auto Quiz', eyebrow: 'AUTO QUIZ · PROCEDURAL GENERATOR', icon: 'shuffle', color: '#3B63F6',
-    total: 10, xp: 10, desc: 'Generate endless seeded quizzes with question-specific hints and slip diagnoses.',
-  },
 };
 
 export const TRACKS = [
@@ -669,14 +661,4 @@ function ntDivisibility() {
 
 export function generateNumberTheoryQuestions() {
   return [ntGcd(), ntLcm(), ntMod(), ntDivisors(), ntPrime(), ntFactorize(), ntRemainder(), ntDivisibility()];
-}
-
-/** Mixed daily warm-up: 4 arithmetic + 4 number theory questions. */
-export function generateDailyQuestions() {
-  const mental = [qAdd(), qMulBig(), qSquare(), qPercent()];
-  const nt = [ntGcd(), ntMod(), ntPrime(), ntDivisors()];
-  return [...mental, ...nt].map((q) => ({
-    ...q,
-    track: q.visual?.type === 'tiles' || q.visual?.type === 'clock' || q.visual?.type === 'factorwall' || q.visual?.type === 'cards' ? 'numbertheory' : 'mental',
-  }));
 }

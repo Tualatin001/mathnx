@@ -128,7 +128,7 @@ function shortcutsHTML() {
         ['Daily Mix', '10 fresh, non-trivial procedural tasks interleaved across all domains — no plain arithmetic drills', false],
         ['Auto Quiz', 'Pick a topic (or Mixed Everything), level and length; every seed generates a new paper with specific slip diagnoses', false],
         ['Calculus course', '7 units with animated explanations, formula sheets, adaptive practice, timed unit tests (70% pass) and a timed final', false],
-        ['<kbd>A</kbd> · <kbd>Enter</kbd>', 'Focus the answer field / check · auto-check pauses after a miss — edit then press Enter; hints keep the task open and a 2nd miss reveals the worked answer', false],
+        ['<kbd>A</kbd> · <kbd>Enter</kbd> · <kbd>H</kbd>', 'Focus field · check / continue · reveal a hint. Auto-check runs on the first try and pauses after a miss; a 2nd miss shows the worked answer.', false],
       ],
     },
     {

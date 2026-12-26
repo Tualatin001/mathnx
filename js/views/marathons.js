@@ -10,6 +10,7 @@
  * All task generation, grading and summaries are handled by the Rust backend.
  */
 import { apiPost, ApiUnavailableError, backendHintHTML } from '../api.js';
+import { enterFocus, leaveFocus } from '../focus.js';
 import { icon } from '../icons.js';
 import { esc, toast, openModal, closeModal, isModalOpen } from '../ui.js';
 import {
@@ -499,10 +500,17 @@ export function mountMarathons(root, ctx) {
   let destroyed = false;
   let run = null;
   let selectedDuration = loadPreferredDuration();
+  let focusOn = false;
 
   function setOwnKeys(v) { root.dataset.ownKeys = v ? 'true' : 'false'; }
 
+  function setFocus(on) {
+    if (on && !focusOn) { enterFocus(); focusOn = true; }
+    else if (!on && focusOn) { leaveFocus(); focusOn = false; }
+  }
+
   function stopRun() {
+    setFocus(false);
     if (run) {
       run.destroyed = true;
       run.ended = true;
@@ -735,6 +743,7 @@ export function mountMarathons(root, ctx) {
       stats: { solved: 0, firstTrySolved: 0, attempts: 0, accuracy: 0, combo: 0, bestCombo: 0, xp: 0, level: 1, levelStreak: 0 },
     };
     setOwnKeys(true);
+    setFocus(true);
     root.innerHTML = `
       <div class="view blitz-run" style="--mc:${meta.color}">
         <header class="blitz-top">
