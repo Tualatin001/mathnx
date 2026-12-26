@@ -48,6 +48,14 @@ function solutionHTML(text) {
   return renderMathText(String(text));
 }
 
+function conceptHTML(q) {
+  if (!q.concept || !q.concept.formula) return '';
+  const conceptText = String(q.concept.formula).trim();
+  const explainText = String(q.explain || '').trim();
+  if (conceptText && conceptText === explainText) return '';
+  return `<div class="quiz-concept"><span class="mini-label">${esc(q.concept.label || 'CONCEPT')}</span><span>${renderInlineMathText(q.concept.formula || '')}</span></div>`;
+}
+
 function answerDisplayHTML(q) {
   const d = q.answerDisplay ?? String(q.answer ?? '');
   if (q.type === 'choice') return renderInlineMathText(d);
@@ -330,7 +338,7 @@ export class QuizRunner {
           <div class="quiz-fb-body">
             ${q.type !== 'choice' ? `<div class="quiz-answer-line">Answer: <strong>${answerDisplayHTML(q)}</strong></div>` : ''}
             <div class="quiz-explain">${renderInlineMathText(q.explain || q.solution || '')}</div>
-            ${q.concept ? `<div class="quiz-concept"><span class="mini-label">${esc(q.concept.label || 'CONCEPT')}</span><span>${renderInlineMathText(q.concept.formula || '')}</span></div>` : ''}
+            ${conceptHTML(q)}
             ${st.attempts > 0 && q.solution ? `<details class="quiz-worked-details"><summary>Open worked solution</summary><div>${solutionHTML(q.solution)}</div></details>` : ''}
           </div>
         </div>`;
@@ -646,7 +654,7 @@ export class QuizRunner {
             <summary>Worked solution & answer</summary>
             <div class="quiz-review-answer">Correct answer: <strong>${answerDisplayHTML(q)}</strong></div>
             <div class="quiz-solution-body">${solutionHTML(q.solution || q.explain || '')}</div>
-            ${q.concept ? `<div class="quiz-concept"><span class="mini-label">${esc(q.concept.label || 'CONCEPT')}</span><span>${renderInlineMathText(q.concept.formula || '')}</span></div>` : ''}
+            ${conceptHTML(q)}
           </details>
         </article>`;
     }).join('') : `<div class="quiz-review-empty">${icon('trophy', 19)}<div><strong>No misses to review.</strong><span>Every completed task was solved first try. Generate fresh questions to keep the streak honest.</span></div></div>`;

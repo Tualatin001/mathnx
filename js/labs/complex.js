@@ -134,7 +134,7 @@ export function mountComplexLab(root, ctx, lab) {
             <div class="lab-fact"><span class="fact-k">Euler</span><strong>e<sup>iπ</sup> + 1 = 0</strong><small>the most beautiful equation</small></div>
           </div>
           <details class="nt-anim-fold lab-anim-fold" data-lab-anim="phasor-euler">
-            <summary>${icon('play', 13)} Animated explanation · Euler’s formula: rotation is a wave (aux visual pack)</summary>
+            <summary>${icon('play', 13)} Animated explanation · Euler’s formula: rotation is a wave</summary>
             <div class="nt-anim-host" id="phasor-euler-host"></div>
           </details>
         </section>

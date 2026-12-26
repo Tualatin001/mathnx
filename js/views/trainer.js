@@ -21,6 +21,8 @@ import { LABS } from '../labs/shared.js';
 import { QUIZ_TOPICS, PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT, CALCULUS_GENERATOR_COUNT, CURATED_GEM_IDS, getCuratedProblem } from '../quiz/banks.js';
 import { hashSeed } from '../quiz/core.js';
 import { renderMathText } from '../math/tex.js';
+import { PATHS } from '../quiz/paths.js';
+import { mountPaths, pathProgressFor } from './paths.js';
 
 const SESSION_MOUNTS = {
   mental: mountMental,
@@ -31,6 +33,7 @@ const SESSION_MOUNTS = {
   numberline: mountNumberLine,
   daily: mountDailyMix,
   quiz: mountAutoQuiz,
+  paths: mountPaths,
 };
 
 function previewSVG(kind) {
@@ -120,6 +123,7 @@ function renderHome(root, ctx) {
   const potdDay = `${dayNow.getFullYear()}-${String(dayNow.getMonth() + 1).padStart(2, '0')}-${String(dayNow.getDate()).padStart(2, '0')}`;
   const potdId = CURATED_GEM_IDS[hashSeed(potdDay) % CURATED_GEM_IDS.length];
   const potd = getCuratedProblem(potdId, potdDay);
+  const pathCards = PATHS.map((p) => ({ p, prog: pathProgressFor(p) }));
 
   root.innerHTML = `
     <div class="view trainer-home">
@@ -212,9 +216,36 @@ function renderHome(root, ctx) {
           <div class="home-potd-side">
             <div class="home-potd-badge">${icon('star', 26)}</div>
             <strong>One gem a day</strong>
-            <p>A curated, non-routine problem from the auxiliary content pack. Step-by-step hints, specific slip diagnosis and a worked solution await — no timer, just thinking.</p>
-            <span class="home-potd-date">${esc(potdDay)} · curated #${CURATED_GEM_IDS.indexOf(potdId) + 1} of ${CURATED_GENERATOR_COUNT}</span>
+            <p>A hand-picked, non-routine problem. Step-by-step hints, specific slip diagnosis and a worked solution await — no timer, just thinking.</p>
+            <span class="home-potd-date">${esc(potdDay)} · problem ${CURATED_GEM_IDS.indexOf(potdId) + 1} of ${CURATED_GENERATOR_COUNT}</span>
           </div>
+        </div>
+      </section>
+
+      <section class="home-paths">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">GUIDED PATHS · LEARN BY SOLVING</div>
+            <h2>Follow a path. <em>Connect the ideas.</em></h2>
+          </div>
+          <button type="button" class="section-link" id="home-paths-link">All guided paths ${icon('arrowRight', 15)}</button>
+        </div>
+        <div class="home-paths-grid">
+          ${pathCards.map(({ p, prog }) => `
+            <a class="home-path-card" href="#/practice/paths/${esc(p.id)}" style="--pc:${p.color}">
+              <div class="hpc-top">
+                <span class="hpc-ico">${icon(p.icon, 18)}</span>
+                <span class="hpc-eyebrow">${esc(p.eyebrow)}</span>
+                ${prog.complete ? `<span class="hpc-done">${icon('check', 11, 2.6)}</span>` : ''}
+              </div>
+              <strong>${esc(p.title)}</strong>
+              <small>${esc(p.blurb)}</small>
+              <div class="hpc-bar"><i style="width:${prog.pct}%"></i></div>
+              <div class="hpc-foot">
+                <span>${prog.doneCount}/${prog.total} steps</span>
+                <span>${prog.next ? 'Continue →' : 'Revisit →'}</span>
+              </div>
+            </a>`).join('')}
         </div>
       </section>
 
@@ -356,6 +387,7 @@ function renderHome(root, ctx) {
   root.querySelector('#home-calc-card').addEventListener('click', () => ctx.navigate('calculus'));
   root.querySelector('#home-potd-solve').addEventListener('click', () => ctx.navigate('practice', { mode: 'quiz', problem: potd.generatorId }));
   root.querySelector('#home-potd-all').addEventListener('click', () => ctx.navigate('practice', { mode: 'quiz', topic: 'curated' }));
+  root.querySelector('#home-paths-link').addEventListener('click', () => ctx.navigate('practice/paths'));
   root.querySelector('#hero-expand').addEventListener('click', () => ctx.navigate('studio', { preset: 'orbit' }));
   root.querySelector('#hero-open').addEventListener('click', () => ctx.navigate('studio', { preset: 'orbit' }));
   root.querySelector('#track-grid').addEventListener('click', (e) => {

@@ -12,7 +12,7 @@ import {
 import {
   TOPIC_IDS, QUIZ_TOPICS, getTopicGenerators, generateQuestions, generateDailyMix,
   allGenerators, topicGeneratorCount, PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT,
-  CURATED_GEM_IDS, getCuratedProblem,
+  CURATED_GEM_IDS, getCuratedProblem, getGeneratorById, generateQuestionById,
 } from '../js/quiz/banks.js';
 import {
   recordPractice, recordUnitTest, recordFinalExam, getUnitStats, unitMastery,
@@ -24,6 +24,8 @@ import { renderMathText } from '../js/math/tex.js';
 import { CALCULUS_COURSE } from '../js/quiz/calc_course.js';
 import { EXTRA_LESSONS } from '../js/quiz/extra_lessons.js';
 import { ANIMATION_LIST } from '../js/animations/index.js';
+import { PATHS, PATH_BY_ID } from '../js/quiz/paths.js';
+import { LESSON_CHECK_IDS } from '../js/quiz/inline_checks.js';
 
 // Minimal localStorage for course-store tests.
 function installStorage() {
@@ -124,10 +126,11 @@ test('registry metadata is consistent', () => {
   assert.ok(TOPIC_IDS.length >= 8);
   assert.ok(allGenerators().length >= 90);
   assert.ok(topicGeneratorCount('calculus') >= 75);
-  assert.equal(PROCEDURAL_GENERATOR_COUNT, 139);
-  assert.equal(CURATED_GENERATOR_COUNT, 32);
-  assert.equal(topicGeneratorCount('curated'), 32);
+  assert.equal(PROCEDURAL_GENERATOR_COUNT, 147);
+  assert.equal(CURATED_GENERATOR_COUNT, 36);
+  assert.equal(topicGeneratorCount('curated'), 36);
   assert.equal(topicGeneratorCount('linearalgebra'), 7);
+  assert.equal(topicGeneratorCount('probability'), 8);
   assert.equal(allGenerators().filter((g) => g.id.startsWith('aux-')).length, 40);
   const ids = new Set();
   for (const g of allGenerators()) {
@@ -149,6 +152,7 @@ test('quizzes are deterministic by seed, vary by seed and respect settings', () 
   assert.equal(mixed.length, 15);
   assert.ok(new Set(mixed.map((q) => q.topic)).size >= 7);
   assert.ok(mixed.filter((q) => q.curated).length <= Math.floor(15 * 0.25), 'procedural majority in mixed quiz');
+  assert.ok(mixed.some((q) => q.topic === 'probability' || q.topic === 'linearalgebra' || q.topic === 'graphs'));
   const unitTest = generateQuestions({ topic: 'calculus', unit: 'limits', count: 12, level: 2, seed: 'ut' });
   assert.equal(unitTest.length, 12);
   assert.ok(unitTest.every((q) => q.unit === 'limits' && q.topic === 'calculus'));
@@ -160,7 +164,7 @@ test('daily mix is 10 interleaved, non-trivial procedural tasks', () => {
     assert.equal(mix.length, 10);
     assert.ok(mix.every((q) => q.topic !== 'mental' && q.subtopic && q.track === 'daily'));
     const topicCount = new Set(mix.map((q) => q.topic)).size;
-    assert.ok(topicCount >= 8 && topicCount <= 9, `daily mix should span 8-9 domains, got ${topicCount}`);
+    assert.ok(topicCount >= 8 && topicCount <= 10, `daily mix should span 8-10 domains, got ${topicCount}`);
     assert.equal(mix.filter((q) => q.curated).length, 2, 'two curated gems per daily mix');
     const again = generateDailyMix({ seed, count: 10 });
     assert.deepEqual(mix.map((q) => q.prompt), again.map((q) => q.prompt));
@@ -368,4 +372,77 @@ test('deep-lesson completion tracking persists and aggregates', () => {
   const comp = courseCompletion(['limits'], ids);
   assert.equal(comp.deepDone, 1);
   assert.equal(comp.deepTotal, 3);
+});
+
+
+test('probability & counting topic generates exact answers and diagnoses slips', () => {
+  const qs = generateQuestions({ topic: 'probability', count: 8, level: 2, seed: 'prob-check' });
+  assert.equal(qs.length, 8);
+  assert.ok(qs.every((q) => q.topic === 'probability' && q.topicLabel === 'Probability & Counting'));
+  const gens = getTopicGenerators('probability');
+  for (const g of gens) {
+    const q = g.gen(createRng(`${g.id}:test`), 2);
+    assert.equal(q.type, 'numeric');
+    assert.ok(Number.isFinite(q.answer), `${g.id} answer`);
+    assert.ok(q.hints.length >= 2 && q.solution && q.explain);
+    assert.ok((q.mistakes || []).length >= 2, `${g.id} mistakes`);
+    assert.ok(q.mistakes.every((m) => Number.isFinite(m.value) && m.reason));
+  }
+});
+
+
+test('guided learning paths link only to real lessons, curated problems and units', () => {
+  assert.ok(PATHS.length >= 6);
+  assert.equal(new Set(PATHS.map((p) => p.id)).size, PATHS.length);
+  const deepIds = new Set([...CALCULUS_COURSE.lessons, ...EXTRA_LESSONS.lessons].map((l) => l.id));
+  const curatedIds = new Set(CURATED_GEM_IDS);
+  for (const path of PATHS) {
+    assert.ok(PATH_BY_ID[path.id]);
+    assert.ok(path.title && path.eyebrow && path.blurb && path.outcome);
+    assert.ok(path.steps.length >= 4, `${path.id} should have a real sequence`);
+    for (const step of path.steps) {
+      assert.ok(step.title && step.href && step.href.startsWith('#/'), `${path.id} bad step`);
+      if (step.kind === 'deep') assert.ok(deepIds.has(step.id), `${path.id} unknown deep lesson ${step.id}`);
+      if (step.kind === 'problem') assert.ok(curatedIds.has(step.id), `${path.id} unknown curated problem ${step.id}`);
+    }
+  }
+});
+
+test('every deep-dive lesson has two inline quick checks from real generators', () => {
+  const deepIds = [...CALCULUS_COURSE.lessons, ...EXTRA_LESSONS.lessons].map((l) => l.id);
+  assert.equal(Object.keys(LESSON_CHECK_IDS).length, 18);
+  for (const id of deepIds) {
+    const checks = LESSON_CHECK_IDS[id];
+    assert.ok(Array.isArray(checks) && checks.length === 2, `${id} should have 2 checks`);
+    for (const gid of checks) {
+      assert.ok(getGeneratorById(gid), `${id} check generator ${gid} missing`);
+      const q = generateQuestionById(gid, `${id}:test`, 2);
+      assert.ok(q && q.prompt && q.hints.length && q.solution, `${id} check question invalid`);
+      assert.ok(q.type === 'numeric' || q.type === 'choice');
+    }
+  }
+});
+
+test('generated prompts, hints and solutions avoid double-sign TeX artifacts', () => {
+  const bad = /--\d|\+-|\\cdot\s*-/;
+  const fields = (q) => [
+    ['prompt', q.prompt], ['solution', q.solution], ['explain', q.explain],
+    ...(q.hints || []).map((h, i) => [`hint ${i}`, h]),
+    ...(q.mistakes || []).flatMap((m, i) => [[`mistake ${i}`, m.reason || ''], [`hint ${i}`, m.hint || '']]),
+    ...(q.options || []).map((o, i) => [`option ${i}`, o.source || o.html || '']),
+  ];
+  const inspect = (label, q) => {
+    for (const [field, text] of fields(q)) {
+      const m = typeof text === 'string' ? text.match(bad) : null;
+      assert.equal(m, null, `${label} ${field} has ${m?.[0]}: ${String(text).slice(0, 90)}`);
+    }
+  };
+  for (const g of allGenerators()) {
+    for (const level of [1, 2, 3]) {
+      for (let s = 0; s < 6; s++) {
+        inspect(g.id, g.gen(createRng(`tex:${g.id}:${level}:${s}`), level));
+      }
+    }
+  }
+  for (const id of CURATED_GEM_IDS) inspect(id, getCuratedProblem(id, 'tex-check'));
 });

@@ -19,6 +19,7 @@ function clean(list, answer) {
   return out;
 }
 
+const P = (n) => (n < 0 ? `(${n})` : `${n}`);
 const fracTex = (f) => (f.d === 1 ? String(f.n).replace('-', '−') : `${f.n < 0 ? '−' : ''}\\frac{${Math.abs(f.n)}}{${f.d}}`);
 const fracDisplay = (f) => (f.d === 1 ? String(f.n).replace('-', '−') : `$${fracTex(f)}$`);
 const texFrac = fracTex;
@@ -57,7 +58,7 @@ function laDet3(rng, level) {
       `The three 2×2 minors are $ei-fh=${minor1}$, $di-fg=${minor2}$, and $dh-eg=${minor3}$.`,
       `Substitute the first row $(${a}, ${b}, ${c})$ with alternating signs $+,-,+$.`,
     ],
-    solution: `Expanding along the first row: $\\det A = ${a}(${e}\\cdot${i}-${f}\\cdot${h}) - (${b})(${d}\\cdot${i}-${f}\\cdot${g}) + (${c})(${d}\\cdot${h}-${e}\\cdot${g}) = ${a}(${minor1}) - (${b})(${minor2}) + (${c})(${minor3}) = ${answer}$.`,
+    solution: `Expanding along the first row: $\\det A = ${P(a)}((${P(e)}\\cdot ${P(i)}) - (${P(f)}\\cdot ${P(h)})) - ${P(b)}((${P(d)}\\cdot ${P(i)}) - (${P(f)}\\cdot ${P(g)})) + ${P(c)}((${P(d)}\\cdot ${P(h)}) - (${P(e)}\\cdot ${P(g)})) = ${P(a)}(${minor1}) - ${P(b)}(${minor2}) + ${P(c)}(${minor3}) = ${answer}$.`,
     explain: 'Cofactor expansion along the first row with signs +, −, +.',
     mistakes: clean([
       { value: wrongSign, tag: 'all-plus cofactor signs', reason: 'The cofactor signs alternate +, −, + along the first row; the middle term is subtracted.' },

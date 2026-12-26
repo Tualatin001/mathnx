@@ -45,6 +45,13 @@ export const LABS = [
     blurb: 'Drill the backbone of olympiad number theory: remainders and power cycles, gcd/lcm and divisor counts, then linear congruences and applications with instant hints and worked explanations.',
     bullets: ['Interactive modular multiplication clock', '21 drills across modular, divisors & congruence', 'Euclid, Fermat, CRT & totient formula sheet'],
   },
+  {
+    id: 'linearalgebra', title: 'Linear Algebra Lab', eyebrow: 'LINEAR ALGEBRA LAB', short: 'Linear algebra',
+    tagline: 'Matrices · eigenvectors · determinants · linear maps',
+    color: '#FF6B4A', icon: 'transform', mode: 'lab:linearalgebra',
+    blurb: 'Drag the four entries of a 2×2 matrix and watch the transformed grid, unit-square area, determinant, trace and eigen-directions respond live; then drill determinants, eigenvalues, inverses and systems.',
+    bullets: ['Live 2×2 map with transformed grid & unit square', 'Real/complex eigenvalues and eigen-directions', '22 drills: determinants, eigenvectors, systems & inverses'],
+  },
 ];
 
 export function labMeta(id) {

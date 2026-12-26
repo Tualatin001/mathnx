@@ -12,8 +12,10 @@ import {
 } from './core.js';
 import { CALC_GENERATORS, CALC_UNITS } from './calculus.js';
 import { CURATED_BANK_DEFS } from './curated.js';
+import { CURATED_GOLD_DEFS } from './curated_gold.js';
 import { AUX_BANK_GENERATORS } from './aux_bank.js';
 import { LINEAR_ALGEBRA_GENERATORS } from './linearalgebra.js';
+import { PROBABILITY_GENERATORS } from './probability.js';
 
 // ---------------------------------------------------------------------------
 // Small local formatting / cleanup helpers
@@ -1609,7 +1611,7 @@ for (const unit of CALC_UNITS) {
 // minority of tasks alongside the procedural majority. They are available in
 // their subject pools (so Mixed Everything and subject quizzes can draw them),
 // in the dedicated `curated` topic, and two are mixed into every Daily Mix.
-const CURATED_GENERATORS = CURATED_BANK_DEFS.map((def) => ({
+const CURATED_GENERATORS = [...CURATED_BANK_DEFS, ...CURATED_GOLD_DEFS].map((def) => ({
   id: def.id,
   topic: def.topic,
   subtopic: def.subtopic || def.id.replace(/^curated-/, ''),
@@ -1651,12 +1653,22 @@ for (const def of LINEAR_ALGEBRA_GENERATORS) {
     },
   });
 }
+BANKS.probability = PROBABILITY_GENERATORS.map((def) => ({
+  id: def.id,
+  topic: 'probability',
+  subtopic: def.id,
+  gen: (rng, level) => {
+    const q = def.gen(rng, level);
+    return { ...q, topic: 'probability', subtopic: def.id, generatorId: def.id };
+  },
+}));
 
 export const QUIZ_TOPICS = [
   { id: 'mixed', name: 'Mixed Everything', icon: 'spark', color: '#3B63F6', desc: 'Balanced interleaving across every topic — the best daily workout.' },
   { id: 'calculus', name: 'Calculus', icon: 'function', color: '#7A54E8', desc: 'Limits, derivatives, integrals, series, ODEs and applications — procedural + curated gems.' },
-  { id: 'curated', name: 'Interesting Problems', icon: 'star', color: '#E44C8C', desc: '32 curated gems: surprising classics with staged hints, worked solutions and per-mistake feedback.' },
+  { id: 'curated', name: 'Interesting Problems', icon: 'star', color: '#E44C8C', desc: '36 curated gems: surprising classics and calculus archetypes with staged hints, worked solutions and per-mistake feedback.' },
   { id: 'linearalgebra', name: 'Linear Algebra', icon: 'transform', color: '#FF6B4A', desc: 'Determinants, inverses, eigenvalues, matrix–vector products and linear systems.' },
+  { id: 'probability', name: 'Probability & Counting', icon: 'shapes', color: '#C0266D', desc: 'Birthday matches, dice maxima, coupon collector, binomial counts, Catalan paths, derangements and inclusion–exclusion.' },
   { id: 'numbertheory', name: 'Number Theory', icon: 'shapes', color: '#10B981', desc: 'Power cycles, divisors, totients, CRT and linear congruences.' },
   { id: 'trig', name: 'Trigonometry', icon: 'orbit', color: '#3B63F6', desc: 'Identities, quadrant signs, waves, equations and triangles.' },
   { id: 'complex', name: 'Complex Numbers', icon: 'spark', color: '#855CF8', desc: 'Products, quotients, moduli, powers, roots of unity and arguments.' },
@@ -1685,7 +1697,7 @@ export function getCuratedProblem(id, seed = 'potd') {
   };
 }
 // Core subject topics used for interleaving. `curated` is a selectable
-// problem-set topic, while its 32 gems also live in their subject pools.
+// problem-set topic, while its 36 gems also live in their subject pools.
 export const TOPIC_IDS = QUIZ_TOPICS.filter((t) => t.id !== 'mixed' && t.id !== 'curated').map((t) => t.id);
 export const CURATED_TOPIC_ID = 'curated';
 export const CURATED_GENERATOR_COUNT = CURATED_GENERATORS.length;
@@ -1714,7 +1726,40 @@ export function topicGeneratorCount(topicId) {
 }
 
 export function allGenerators() {
-  return TOPIC_IDS.flatMap((id) => BANKS[id]);
+  const ids = new Set();
+  const out = [];
+  for (const id of TOPIC_IDS) {
+    for (const g of BANKS[id] || []) {
+      if (!ids.has(g.id)) { ids.add(g.id); out.push(g); }
+    }
+  }
+  return out;
+}
+
+export function getGeneratorById(id) {
+  for (const t of TOPIC_IDS) {
+    const g = (BANKS[t] || []).find((x) => x.id === id);
+    if (g) return g;
+  }
+  return null;
+}
+
+/** Generate one question from a specific generator family (used by inline lesson checks). */
+export function generateQuestionById(id, seed = 'inline', level = 2) {
+  const g = getGeneratorById(id);
+  if (!g) return null;
+  const qRng = createRng(`${String(seed)}:${g.id}`);
+  const q = g.gen(qRng, level);
+  return {
+    ...q,
+    id: `${g.id}#${String(seed)}`,
+    topic: g.topic,
+    unit: q.unit || g.unit || null,
+    subtopic: q.subtopic || g.subtopic,
+    generatorId: g.id,
+    difficulty: level,
+    topicLabel: q.topicLabel || TOPIC_BY_ID[g.topic]?.name || g.topic,
+  };
 }
 
 function pickBalanced(topicIds, count, rng, unitFilter = null) {
@@ -1892,6 +1937,7 @@ export function generateDailyMix({ seed = `daily-${new Date().toDateString()}`, 
 export const BANK_META = {
   calculus: '75 procedural families + 13 curated gems',
   linearalgebra: '7 procedural families',
+  probability: '8 procedural families',
   numbertheory: '11 procedural families + 4 curated gems',
   trig: '6 procedural families',
   complex: '9 procedural families + 1 curated gem',
@@ -1899,5 +1945,5 @@ export const BANK_META = {
   geometry: '10 procedural families + 4 curated gems',
   graphs: '9 procedural families + 2 curated gems',
   patterns: '5 procedural families + 7 curated gems',
-  curated: '32 curated gems',
+  curated: '36 curated gems',
 };

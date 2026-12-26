@@ -246,9 +246,9 @@ export const derivChain = {
       hints: [
         `Let $u=${polyTex([a, b, c])}$, so $f=u^{${n}}$. Use $f'=${n}u^{${n}-1}\\cdot u'$.`,
         `Here $u'=${polyTex([2 * a, b])}$, which at $x=${x}$ is ${dinner}.`,
-        `The inner value is $u=${inner}$; compute $${n}\\cdot${inner}^{${n - 1}}\\cdot${dinner}$.`,
+        `The inner value is $u=${inner}$; compute $${n}\\cdot${inner < 0 ? `(${inner})` : inner}^{${n - 1}}\\cdot${dinner < 0 ? `(${dinner})` : dinner}$.`,
       ],
-      solution: `Let $u=${polyTex([a, b, c])}$. Then $f=u^{${n}}$, so $f'=${n}u^{${n - 1}}u'$. At $x=${x}$, $u=${inner}$ and $u'=${dinner}$. Hence $f'(${x})=${n}\\cdot${inner}^{${n - 1}}\\cdot${dinner}=${ans}$.`,
+      solution: `Let $u=${polyTex([a, b, c])}$. Then $f=u^{${n}}$, so $f'=${n}u^{${n - 1}}u'$. At $x=${x}$, $u=${inner}$ and $u'=${dinner}$. Hence $f'(${x})=${n}\\cdot${inner < 0 ? `(${inner})` : inner}^{${n - 1}}\\cdot${dinner < 0 ? `(${dinner})` : dinner}=${ans}$.`,
       insight: 'The outer power decrement and the inner derivative must both appear.',
     });
     addMistake(task, n * inner ** (n - 1), 'Forgot the inner derivative', `You computed the outer derivative ${n}u^{${n}-1}, but the chain rule also multiplies by u'=${dinner}.`, 'Differentiate the inside and multiply.');

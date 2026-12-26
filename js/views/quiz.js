@@ -79,7 +79,7 @@ export function mountAutoQuiz(root, ctx) {
     runner = new QuizRunner(root, {
       questions: [q],
       meta: {
-        mode: 'potd',
+        mode: `potd:${q.generatorId}`,
         title: 'Problem of the Day',
         eyebrow: `PROBLEM OF THE DAY · ${String(q.topicLabel || 'MATHEMATICS').toUpperCase()} · CURATED GEM`,
         icon: 'star',
@@ -91,7 +91,7 @@ export function mountAutoQuiz(root, ctx) {
       retryLabel: `Browse all ${CURATED_GENERATOR_COUNT} interesting problems`,
       onFinish: (result) => ({
         headline: result.firstTryCount ? 'Beautifully solved.' : 'Completed — the idea sticks once you see it.',
-        subline: 'One curated “interesting problem” from the aux/newversion bank. The full Interesting Problems topic has all 32 gems with staged hints, worked solutions and mistake-specific feedback.',
+        subline: `One hand-picked “interesting problem”. The full Interesting Problems topic has all ${CURATED_GENERATOR_COUNT} gems with staged hints, worked solutions and mistake-specific feedback.`,
         reviewNote: 'Curated gems keep their hand-authored mistake feedback and target next step.',
         actions: [
           { label: 'Try the Daily Mix', icon: 'spark', onClick: () => ctx.navigate('practice', { mode: 'daily' }) },

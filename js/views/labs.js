@@ -12,6 +12,7 @@ import { mountQuaternionLab } from '../labs/quaternion.js';
 import { mountGeometryLab } from '../labs/geometry.js';
 import { mountGraphLab } from '../labs/graphs.js';
 import { mountNumberTheoryLab } from '../labs/numbertheory.js';
+import { mountLinearAlgebraLab } from '../labs/linearalgebra.js';
 
 const MOUNTS = {
   trig: mountTrigLab,
@@ -20,6 +21,7 @@ const MOUNTS = {
   geometry: mountGeometryLab,
   graphs: mountGraphLab,
   numbertheory: mountNumberTheoryLab,
+  linearalgebra: mountLinearAlgebraLab,
 };
 
 function previewSVG(id) {
@@ -68,6 +70,18 @@ function previewSVG(id) {
       <text x="86" y="14" style="font:700 9px 'JetBrains Mono';fill:var(--ink)">A</text>
       <text x="28" y="102" style="font:700 9px 'JetBrains Mono';fill:var(--ink)">B</text>
       <text x="186" y="96" style="font:700 9px 'JetBrains Mono';fill:var(--ink)">C</text>`);
+  }
+  if (id === 'linearalgebra') {
+    return w(`
+      <g style="stroke:#FF6B4A;stroke-width:1.4;opacity:.35">
+        <line x1="30" y1="88" x2="190" y2="20"/><line x1="70" y1="104" x2="198" y2="54"/><line x1="20" y1="42" x2="162" y2="96"/><line x1="58" y1="16" x2="190" y2="76"/>
+      </g>
+      <polygon points="72,78 132,50 166,82 106,106" fill="rgba(255,107,74,.14)" style="stroke:#FF6B4A;stroke-width:2.2;stroke-linejoin:round"/>
+      <line x1="72" y1="78" x2="132" y2="50" style="stroke:#FF6B4A;stroke-width:3;stroke-linecap:round"/>
+      <line x1="72" y1="78" x2="106" y2="106" style="stroke:#0E9E7B;stroke-width:3;stroke-linecap:round"/>
+      <line x1="20" y1="78" x2="202" y2="34" style="stroke:#855CF8;stroke-width:1.8;stroke-dasharray:4 4"/>
+      <circle cx="72" cy="78" r="4" style="fill:#1A2521"/>
+      <text x="146" y="92" style="font:700 9px 'JetBrains Mono';fill:#FF6B4A">det · λ</text>`);
   }
   if (id === 'numbertheory') {
     return w(`

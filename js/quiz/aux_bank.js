@@ -62,7 +62,6 @@ function mapNumeric(task, info) {
     solution: task.solution || '',
     explain: task.insight || task.solution || '',
     mistakes,
-    concept: task.insight ? { label: 'Key idea', formula: task.insight } : null,
     meta: { aux: true, generatorId: info.auxId, tags: info.g.tags || [] },
   });
 }
@@ -94,7 +93,6 @@ function mapChoice(task, info, rng) {
     hints: task.hints || [],
     solution: task.solution || '',
     explain: task.insight || task.solution || '',
-    concept: task.insight ? { label: 'Key idea', formula: task.insight } : null,
     meta: { aux: true, generatorId: info.auxId, tags: info.g.tags || [] },
   });
 }

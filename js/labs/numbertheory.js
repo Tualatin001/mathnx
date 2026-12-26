@@ -481,7 +481,7 @@ export function mountNumberTheoryLab(root, ctx, lab) {
             <div class="lab-fact"><span class="fact-k">GCD(a, m)</span><strong id="nt-fact-gcd">1</strong><small>invertible iff gcd = 1</small></div>
           </div>
           <details class="nt-anim-fold" id="nt-anim-fold">
-            <summary>${icon('play', 13)} Animated explanation · modular multiplication orbits (aux visual pack)</summary>
+            <summary>${icon('play', 13)} Animated explanation · modular multiplication orbits</summary>
             <div class="nt-anim-host" id="nt-anim-host"></div>
           </details>
         </section>

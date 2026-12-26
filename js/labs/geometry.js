@@ -180,7 +180,7 @@ export function mountGeometryLab(root, ctx, lab) {
           <div class="lab-controls" id="geo-controls"></div>
           <div class="lab-facts-row geo-facts-row" id="geo-facts"></div>
           <details class="nt-anim-fold lab-anim-fold" data-lab-anim="pythagoras-pieces">
-            <summary>${icon('play', 13)} Animated explanation · Proof without words: a² + b² = c² (aux visual pack)</summary>
+            <summary>${icon('play', 13)} Animated explanation · Proof without words: a² + b² = c²</summary>
             <div class="nt-anim-host" id="pythagoras-pieces-host"></div>
           </details>
         </section>

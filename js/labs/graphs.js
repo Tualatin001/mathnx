@@ -253,7 +253,7 @@ export function mountGraphLab(root, ctx, lab) {
           </div>
           <div class="lab-facts-row gr-facts-row" id="gr-facts"></div>
           <details class="nt-anim-fold lab-anim-fold" data-lab-anim="euler-characteristic">
-            <summary>${icon('play', 13)} Animated explanation · Why V − E + F = 2: each edge closes one face (aux visual pack)</summary>
+            <summary>${icon('play', 13)} Animated explanation · Why V − E + F = 2: each edge closes one face</summary>
             <div class="nt-anim-host" id="euler-characteristic-host"></div>
           </details>
           <div class="gr-why">

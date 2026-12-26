@@ -226,6 +226,39 @@ const FULL_LESSON_BY_LAB = {
   geometry: 'geometry-pythagoras',
   graphs: 'graphs-euler',
   numbertheory: 'nt-modular',
+  linearalgebra: 'la-eigen',
+};
+
+LAB_LESSONS.linearalgebra = {
+  labId: 'linearalgebra',
+  lessonId: 'la-eigen',
+  title: 'Linear algebra: eigenvectors are directions that refuse to turn',
+  intro: 'A matrix moves the whole plane at once. Most vectors change direction, but special eigen-directions only stretch or shrink. Reading a matrix through its trace, determinant and eigenvectors turns messy multiplication into geometry.',
+  bigIdeas: [
+    'Columns of A are the images of the basis vectors; the unit square maps to a parallelogram of signed area det A.',
+    'Eigenvectors satisfy Av = λv: the matrix acts on them by a pure scaling λ.',
+    'Trace = sum of eigenvalues and determinant = product of eigenvalues, so λ₁,λ₂ solve λ² − (tr A)λ + det A = 0.',
+    'Real eigenvalues give invariant directions; complex conjugate eigenvalues signal a rotation-scaling.',
+  ],
+  formulas: [
+    'A = [[a, b], [c, d]],  det A = ad − bc,  tr A = a + d',
+    'char. poly: λ² − (tr A)λ + det A = 0',
+    'λ = (tr A ± √(tr² − 4 det A)) / 2',
+    'A⁻¹ = (1/det A) [[d, −b], [−c, a]]',
+  ],
+  example: {
+    title: 'Eigenvalues of a symmetric matrix',
+    steps: [
+      'For A = [[1.5, 1], [1, 1.5]], trace = 3 and determinant = 1.25.',
+      'Solve λ² − 3λ + 1.25 = 0: λ = (3 ± √(9 − 5))/2 = 2.5 or 0.5.',
+      'The eigen-directions are (1, 1) for λ = 2.5 and (1, −1) for λ = 0.5.',
+    ],
+  },
+  pitfalls: [
+    'Thinking det(2A) = 2 det A for a 2×2 matrix — each of the 2 dimensions scales, so det(2A) = 4 det A.',
+    'Forgetting the sign in det = ad − bc; subtracting a negative product adds.',
+    'Confusing trace (sum of eigenvalues) with determinant (product of eigenvalues).',
+  ],
 };
 
 export function labLessonFoldHTML(labId) {

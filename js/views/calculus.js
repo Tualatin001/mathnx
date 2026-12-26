@@ -10,13 +10,15 @@ import { icon } from '../icons.js';
 import { esc } from '../ui.js';
 import { renderMathText, renderInlineMathText } from '../math/tex.js';
 import { CALC_UNITS, CALC_FINAL } from '../quiz/calculus.js';
-import { generateQuestions, getTopicGenerators } from '../quiz/banks.js';
+import { generateQuestions, getTopicGenerators, generateQuestionById, getCuratedProblem } from '../quiz/banks.js';
+import { mountInlineCheck } from '../quiz/inline.js';
+import { LESSON_CHECK_IDS } from '../quiz/inline_checks.js';
 import { createRng } from '../quiz/core.js';
 import { QuizRunner } from '../quiz/runner.js';
 import {
   getUnitStats, unitMastery, courseCompletion, recordPractice, recordUnitTest,
-  recordFinalExam, getDeepLessonState, openDeepLesson, toggleDeepLessonComplete,
-  deepLessonProgress,
+  recordFinalExam, getDeepLessonState, openDeepLesson, setDeepLessonComplete,
+  toggleDeepLessonComplete, deepLessonProgress,
 } from '../quiz/course-store.js';
 import { mountAnimation } from '../animations/index.js';
 import { CALCULUS_COURSE } from '../quiz/calc_course.js';
@@ -57,7 +59,7 @@ const DEEP_UNIT_LINK = {
 };
 const DEEP_LAB_LINK = {
   'nt-modular': 'numbertheory', 'complex-euler': 'complex', 'quaternion-rotation': 'quaternion',
-  'geometry-pythagoras': 'geometry', 'graphs-euler': 'graphs',
+  'geometry-pythagoras': 'geometry', 'graphs-euler': 'graphs', 'la-eigen': 'linearalgebra',
 };
 const DEEP_QUIZ_TOPIC = {
   'nt-modular': 'numbertheory', 'complex-euler': 'complex', 'quaternion-rotation': 'quaternion',
@@ -97,12 +99,15 @@ function asideForUnit(unit) {
   return `
     ${formulaCardHTML(unit)}
     <div class="quiz-aside-card">
-      <div class="eyebrow">GENERATOR FAMILIES · ${gens.length}</div>
-      <ul class="calc-gen-list">
-        ${gens.map(({ id }) => `<li>${esc(prettyId(id))}</li>`).join('')}
-      </ul>
+      <div class="eyebrow">PRACTICE FAMILIES · ${gens.length}</div>
+      <details class="calc-gen-fold">
+        <summary>What you'll practice</summary>
+        <ul class="calc-gen-list">
+          ${gens.map(({ id }) => `<li>${esc(prettyId(id))}</li>`).join('')}
+        </ul>
+      </details>
       ${weak.length ? `<div class="calc-weak-box"><span class="mini-label">WEAK SPOTS TO REVIEW</span>${weak.map((id) => `<span>${esc(prettyId(id))}</span>`).join('')}</div>` : ''}
-      <div class="calc-aside-note">Every practice, test and final question is freshly generated from these families.</div>
+      <div class="calc-aside-note">Every practice, test and final question is freshly generated from these ${gens.length} families.</div>
     </div>`;
 }
 
@@ -168,7 +173,7 @@ export function mountCalculus(root, ctx) {
             ${completion.complete ? `<div class="calc-certificate">${icon('trophy', 18)}<div><strong>Calculus course complete</strong><span>All seven unit tests passed and the comprehensive final is cleared.</span></div></div>` : ''}
           </div>
           <div class="calc-hub-anim-card">
-            <div class="calc-hub-anim-head"><span class="live-badge"><i></i>ANIMATED EXPLANATION</span><span>from the aux visual pack</span></div>
+            <div class="calc-hub-anim-head"><span class="live-badge"><i></i>ANIMATED EXPLANATION</span><span>inside each lesson</span></div>
             <div id="calc-hero-anim"></div>
             <div class="calc-hub-anim-foot">${icon('spark', 14)} Ten interactive explanations are embedded inside the unit lessons — drag, play and read the live readouts.</div>
           </div>
@@ -312,7 +317,7 @@ export function mountCalculus(root, ctx) {
 
         <section class="calc-lesson-hero">
           <div>
-            <div class="eyebrow" style="color:${unit.color}">UNIT ${unit.n} · ${gens.length} GENERATOR FAMILIES · ${animIds.length} ANIMATED INSIGHT${animIds.length === 1 ? '' : 'S'}</div>
+            <div class="eyebrow" style="color:${unit.color}">UNIT ${unit.n} · ${gens.length} PRACTICE FAMILIES · ${animIds.length} ANIMATED INSIGHT${animIds.length === 1 ? '' : 'S'}</div>
             <p class="calc-lesson-lede">${esc(unit.blurb)}</p>
             <div class="calc-lesson-actions">
               <button type="button" class="btn btn-primary btn-lg" id="calc-practice-btn">${icon('bolt', 16)} Practice unit <span class="btn-meta">10 procedural tasks</span></button>
@@ -395,11 +400,14 @@ export function mountCalculus(root, ctx) {
           <aside class="calc-lesson-side">
             ${formulaCardHTML(unit)}
             <div class="calc-side-card">
-              <div class="eyebrow">GENERATOR FAMILIES · ${gens.length}</div>
-              <ul class="calc-gen-list">
-                ${gens.map(({ id }) => `<li>${esc(prettyId(id))}</li>`).join('')}
-              </ul>
-              <p class="calc-aside-note">Each family randomizes numbers, points, functions and contexts every time — with hints and slip diagnoses computed from that exact variant.</p>
+              <div class="eyebrow">PRACTICE FAMILIES · ${gens.length}</div>
+              <p class="calc-aside-note">Every practice, test and final question is freshly generated from ${gens.length} family${gens.length === 1 ? '' : 'ies'} — numbers, points, functions and contexts change every run, with hints and slip diagnoses computed from that exact variant.</p>
+              <details class="calc-gen-fold">
+                <summary>What you'll practice</summary>
+                <ul class="calc-gen-list">
+                  ${gens.map(({ id }) => `<li>${esc(prettyId(id))}</li>`).join('')}
+                </ul>
+              </details>
             </div>
             <div class="calc-side-card calc-side-cta">
               <strong>Ready to test yourself?</strong>
@@ -549,6 +557,9 @@ export function mountCalculus(root, ctx) {
     const moduleLessons = (mod.lessons || []).map((id) => DEEP_BY_ID[id]).filter(Boolean);
     const anim = lesson.animation && lesson.animation.id ? lesson.animation : null;
     const practice = lesson.practice || {};
+    const checkQuestions = (LESSON_CHECK_IDS[lesson.id] || [])
+      .map((gid, i) => generateQuestionById(gid, `${lesson.id}:check:${i}`, 2))
+      .filter(Boolean);
     const practiceNote = unitId
       ? `Practice these ideas in the ${UNIT_BY_ID[unitId]?.title || 'matching'} unit.`
       : labId
@@ -638,6 +649,14 @@ export function mountCalculus(root, ctx) {
               </div>
             </section>` : ''}
 
+            ${checkQuestions.length ? `
+            <section class="calc-panel calc-inline-panel">
+              <div class="eyebrow">QUICK CHECK · TRY IT BEFORE MOVING ON</div>
+              <h2>Prove the idea to yourself</h2>
+              <p class="calc-deep-anim-note">Two fresh procedural questions generated for this lesson. Solve both to mark the lesson complete automatically — hints, slip diagnosis and the worked answer are here when you need them.</p>
+              <div id="deep-check-host"></div>
+            </section>` : ''}
+
             ${(lesson.commonMistakes || []).length ? `
             <section class="calc-panel calc-deep-mistakes">
               <div class="eyebrow">COMMON MISTAKES &amp; EXACT FIXES</div>
@@ -663,8 +682,8 @@ export function mountCalculus(root, ctx) {
               <div class="eyebrow">PRACTICE THIS LESSON</div>
               <h2>Turn the reading into reflex</h2>
               <p class="calc-deep-practice-note">${esc(practiceNote)}${practice.mastery ? ` <em>Target:</em> ${renderInlineMathText(practice.mastery)}` : ''}</p>
-              ${(practice.generators || []).length ? `<div class="calc-gen-list calc-deep-practice-gens">${practice.generators.map((g) => `<li>${esc(String(g).replace(/-/g, ' '))}</li>`).join('')}</div>` : ''}
-              ${(practice.interesting || []).length ? `<div class="calc-deep-interesting"><span class="mini-label">CURATED INTERESTING PROBLEMS</span>${practice.interesting.map((p) => `<span>${esc(String(p).replace(/-/g, ' '))}</span>`).join('')}</div>` : ''}
+              ${(practice.generators || []).length ? `<details class="calc-gen-fold calc-deep-gen-fold"><summary>${icon('shuffle', 13)} ${practice.generators.length} fresh procedural famil${practice.generators.length === 1 ? 'y' : 'ies'} for this lesson</summary><div class="calc-gen-list calc-deep-practice-gens">${practice.generators.map((g) => `<span>${esc(String(g).replace(/-/g, ' '))}</span>`).join('')}</div></details>` : ''}
+              ${(practice.interesting || []).length ? `<div class="calc-deep-interesting"><span class="mini-label">CURATED INTERESTING PROBLEMS</span><div class="calc-deep-interesting-links">${practice.interesting.map((p) => `<a href="#/practice/quiz?problem=curated-${esc(p)}">${icon('star', 11)} ${esc(getCuratedProblem(p)?.title || String(p).replace(/-/g, ' '))}</a>`).join('')}</div></div>` : ''}
               <div class="calc-deep-practice-actions">
                 ${unitId ? `<button type="button" class="btn btn-primary" data-deep-action="unit-practice" data-unit="${esc(unitId)}">${icon('bolt', 15)} Practice ${esc(UNIT_BY_ID[unitId]?.title || '')}</button>` : ''}
                 ${labId ? `<button type="button" class="btn btn-primary" data-deep-action="lab" data-lab="${esc(labId)}">${icon('orbit', 15)} Open the lab</button>` : ''}
@@ -698,7 +717,7 @@ export function mountCalculus(root, ctx) {
             ${unitId ? `<div class="calc-side-card calc-side-cta"><strong>${esc(UNIT_BY_ID[unitId]?.title || '')}</strong><span>This deep dive belongs to the ${UNIT_BY_ID[unitId]?.n || ''}${['1','2','3'].includes(String(UNIT_BY_ID[unitId]?.n)) ? ['st','nd','rd'][UNIT_BY_ID[unitId].n - 1] : 'th'} unit. Jump straight to its practice set, unit test or tight lesson sheet.</span><button type="button" class="btn btn-primary" data-deep-action="unit-practice" data-unit="${esc(unitId)}">${icon('bolt', 15)} Unit practice</button><button type="button" class="btn btn-ghost btn-sm" data-deep-action="unit" data-unit="${esc(unitId)}">Unit lesson sheet</button></div>` : ''}
             <div class="calc-side-card">
               <div class="eyebrow">ALL ${DEEP_LESSONS.length} DEEP DIVES</div>
-              <p class="calc-aside-note">${group.id === 'calc' ? '12 full calculus lessons in 4 modules.' : '6 cross-topic lessons matched to interactive labs and animations.'} Built from the aux/newversion course pack.</p>
+              <p class="calc-aside-note">${group.id === 'calc' ? '12 full calculus lessons in 4 modules.' : '6 cross-topic lessons matched to interactive labs and animations.'} Hand-picked for depth, intuition and problem-solving.</p>
               <button type="button" class="btn btn-ghost btn-sm" id="deep-all-library">Open lesson library ${icon('arrowRight', 13)}</button>
             </div>
           </aside>
@@ -710,29 +729,44 @@ export function mountCalculus(root, ctx) {
     root.querySelector('#deep-finish-library')?.addEventListener('click', () => ctx.navigate('calculus/lessons'));
     root.querySelector('#deep-final-btn')?.addEventListener('click', () => ctx.navigate('calculus/final'));
     root.querySelectorAll('[data-deep-nav]').forEach((btn) => btn.addEventListener('click', () => ctx.navigate(`calculus/lessons/${btn.dataset.deepNav}`)));
-    root.querySelectorAll('[data-deep-complete]').forEach((btn) => btn.addEventListener('click', () => {
-      const next = toggleDeepLessonComplete(lesson.id);
+    function setCompleteUI(completed) {
       root.querySelectorAll('[data-deep-complete]').forEach((b) => {
-        b.classList.toggle('is-complete', next.completed);
-        b.innerHTML = next.completed
+        b.classList.toggle('is-complete', completed);
+        b.innerHTML = completed
           ? `${icon('check', 16, 2.5)} Lesson complete — click to reopen`
           : `${icon('check', 16, 2.4)} Mark lesson complete`;
       });
-      const card = root.querySelector('.calc-deep-hero-card');
-      if (card) {
-        let status = card.querySelector('.calc-deep-complete-status');
-        if (!status) {
-          status = document.createElement('span');
-          status.className = 'calc-deep-complete-status';
-          card.appendChild(status);
-        }
-        status.innerHTML = next.completed ? `${icon('circleCheck', 13)} Completed` : 'Not completed yet';
-        status.classList.toggle('is-done', next.completed);
+      const status = root.querySelector('.calc-deep-complete-status');
+      if (status) {
+        status.innerHTML = completed ? `${icon('circleCheck', 13)} Completed` : 'Not completed yet';
+        status.classList.toggle('is-done', completed);
       }
       const prog = deepLessonProgress(DEEP_LESSONS.map((l) => l.id));
       const top = root.querySelector('.calc-progress-top');
-      if (top) top.querySelector('strong').textContent = `${prog.done}/${prog.total} done`;
+      if (top) {
+        const strong = top.querySelector('strong');
+        if (strong) strong.textContent = `${prog.done}/${prog.total} done`;
+      }
+    }
+    root.querySelectorAll('[data-deep-complete]').forEach((btn) => btn.addEventListener('click', () => {
+      const next = toggleDeepLessonComplete(lesson.id);
+      setCompleteUI(next.completed);
     }));
+    if (checkQuestions.length) {
+      const checkHost = root.querySelector('#deep-check-host');
+      if (checkHost) {
+        addDisposer(mountInlineCheck(checkHost, {
+          questions: checkQuestions,
+          accent: group.color,
+          mode: `lesson-check:${lesson.id}`,
+          label: 'QUICK CHECK',
+          onAllDone: () => {
+            setDeepLessonComplete(lesson.id, true);
+            setCompleteUI(true);
+          },
+        }));
+      }
+    }
     root.querySelectorAll('[data-deep-action]').forEach((btn) => btn.addEventListener('click', () => {
       const act = btn.dataset.deepAction;
       if (act === 'unit-practice') ctx.navigate(`calculus/${btn.dataset.unit}/practice`);
