@@ -1,0 +1,11 @@
+{
+  "name": "lattice-math-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lattice — a visual math studio, procedural quiz trainer and calculus course.",
+  "scripts": {
+    "start": "python3 serve.py 4173",
+    "test": "node --test tests/quiz.test.mjs"
+  }
+}

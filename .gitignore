@@ -1,0 +1,6 @@
+/target
+/server/target/
+/tools/lattice-tui/target/
+lattice-progress.json
+*.log
+aux/extensions/out/.aux-selftest-state.json

@@ -1,0 +1,81 @@
+/* MathNX animated explanations — scoped styles, theme-token aware.
+ * Works inside the Lattice app (inherits --ink/--paper/--accent variables)
+ * or standalone in the preview gallery.
+ */
+.nx-anim {
+  --nx-panel: var(--panel, #FFFDF9);
+  --nx-panel2: var(--panel-2, #F7F4EE);
+  --nx-paper: var(--paper, #FCFBF7);
+  --nx-paper2: var(--paper-2, #F3EFE6);
+  --nx-ink: var(--ink, #1A2521);
+  --nx-ink2: var(--ink-2, #46554F);
+  --nx-muted: var(--muted, #7A8681);
+  --nx-line: var(--line, #E6E0D4);
+  --nx-line-strong: var(--line-strong, #D1C9B8);
+  --nx-accent: var(--accent, #3B63F6);
+  --nx-coral: var(--coral, #FF6B4A);
+  --nx-amber: var(--amber, #E29212);
+  --nx-emerald: var(--emerald, #0E9E7B);
+  --nx-violet: var(--violet, #855CF8);
+  color: var(--nx-ink);
+  background: var(--nx-paper);
+  border: 1px solid var(--nx-line);
+  border-radius: 16px;
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: var(--font-sans, 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif);
+  font-size: 13px;
+  line-height: 1.45;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.nx-anim * { box-sizing: border-box; }
+.nx-anim-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.nx-anim-titlewrap { min-width: 0; }
+.nx-anim-eyebrow { font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nx-muted); margin-bottom: 3px; }
+.nx-anim-title { margin: 0; font-family: var(--font-serif, 'Fraunces', Georgia, serif); font-weight: 600; font-size: 19px; letter-spacing: -0.01em; line-height: 1.18; color: var(--nx-ink); }
+.nx-anim-blurb { margin: 3px 0 0; color: var(--nx-ink2); font-size: 12.5px; max-width: 60ch; }
+.nx-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: var(--nx-panel2); border: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+.nx-stage { position: relative; background: var(--nx-panel); border: 1px solid var(--nx-line); border-radius: 12px; overflow: hidden; }
+.nx-stage canvas { display: block; width: 100%; height: 290px; touch-action: none; }
+.nx-anim.is-compact .nx-stage canvas { height: 240px; }
+.nx-prompt { display: flex; gap: 7px; align-items: flex-start; padding: 8px 10px; background: var(--nx-panel2); border: 1px dashed var(--nx-line-strong); border-radius: 10px; color: var(--nx-ink2); font-size: 12px; }
+.nx-prompt b { color: var(--nx-ink); }
+.nx-controls { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; }
+.nx-btn { appearance: none; border: 1px solid var(--nx-line-strong); background: var(--nx-panel); color: var(--nx-ink); border-radius: 9px; padding: 6px 11px; font: inherit; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .15s, border-color .15s, transform .1s; }
+.nx-btn:hover { background: var(--nx-panel2); border-color: var(--nx-accent); }
+.nx-btn:active { transform: translateY(1px); }
+.nx-btn:focus-visible, .nx-seg button:focus-visible, .nx-anim input[type=range]:focus-visible { outline: 2px solid var(--nx-accent); outline-offset: 2px; }
+.nx-btn.is-primary { background: var(--nx-accent); border-color: var(--nx-accent); color: #fff; }
+.nx-btn.is-primary:hover { filter: brightness(1.06); background: var(--nx-accent); }
+.nx-range { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 700; color: var(--nx-muted); }
+.nx-range input[type=range] { width: 116px; accent-color: var(--nx-accent); margin: 0; }
+.nx-range output { font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-weight: 700; color: var(--nx-ink); min-width: 36px; text-align: right; font-size: 11.5px; }
+.nx-seg { display: inline-flex; border: 1px solid var(--nx-line-strong); border-radius: 9px; overflow: hidden; background: var(--nx-panel); }
+.nx-seg button { appearance: none; border: 0; background: transparent; padding: 6px 9px; font: inherit; font-size: 11px; font-weight: 700; color: var(--nx-muted); cursor: pointer; }
+.nx-seg button + button { border-left: 1px solid var(--nx-line); }
+.nx-seg button.is-active { background: var(--nx-accent); color: #fff; }
+.nx-readout { display: flex; flex-wrap: wrap; gap: 6px 8px; font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 11.5px; }
+.nx-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; background: var(--nx-panel2); border: 1px solid var(--nx-line); color: var(--nx-ink); white-space: nowrap; }
+.nx-pill b { font-weight: 800; }
+.nx-pill.is-accent { border-color: color-mix(in srgb, var(--nx-accent) 45%, var(--nx-line)); background: color-mix(in srgb, var(--nx-accent) 10%, var(--nx-panel)); }
+.nx-pill.is-coral { border-color: color-mix(in srgb, var(--nx-coral) 45%, var(--nx-line)); background: color-mix(in srgb, var(--nx-coral) 10%, var(--nx-panel)); }
+.nx-pill.is-emerald { border-color: color-mix(in srgb, var(--nx-emerald) 45%, var(--nx-line)); background: color-mix(in srgb, var(--nx-emerald) 10%, var(--nx-panel)); }
+.nx-pill.is-amber { border-color: color-mix(in srgb, var(--nx-amber) 45%, var(--nx-line)); background: color-mix(in srgb, var(--nx-amber) 10%, var(--nx-panel)); }
+.nx-caption { color: var(--nx-ink2); font-size: 12px; min-height: 2.6em; }
+.nx-caption b { color: var(--nx-ink); }
+.nx-math { font-family: 'STIX Two Text', 'Cambria Math', 'DejaVu Serif', Georgia, serif; font-size: 1.04em; }
+.nx-footnote { color: var(--nx-muted); font-size: 11px; }
+
+/* Preview gallery shell (standalone) */
+.nx-gallery-body { margin: 0; background: #F2EEE6; color: #1A2521; font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
+[data-theme="midnight"] .nx-gallery-body, .nx-gallery-body[data-theme="midnight"] { background: #0B1116; color: #EEF4F8; }
+.nx-gallery { max-width: 1220px; margin: 0 auto; padding: 30px 22px 70px; }
+.nx-gallery-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 24px; }
+.nx-gallery-head h1 { font-family: Georgia, 'Fraunces', serif; font-weight: 600; font-size: clamp(28px, 4vw, 42px); letter-spacing: -0.02em; margin: 0 0 6px; }
+.nx-gallery-head p { margin: 0; max-width: 68ch; opacity: .78; line-height: 1.5; }
+.nx-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 18px; align-items: start; }
+@media (max-width: 520px) { .nx-gallery-grid { grid-template-columns: 1fr; } .nx-stage canvas { height: 240px; } .nx-anim { padding: 12px; } }
+.nx-gallery-note { margin-top: 26px; opacity: .65; font-size: 12px; line-height: 1.55; }

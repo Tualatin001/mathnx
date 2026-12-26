@@ -1,0 +1,398 @@
+{
+  "exams": [
+    {
+      "id": "labs-checkpoint",
+      "title": "Trig, Complex & Geometry Checkpoint",
+      "subtitle": "Trigonometry · complex numbers · quaternions · geometry · graphs",
+      "description": "A cross-lab checkpoint matching the five Lattice labs: identity and equation fluency, complex powers and roots of unity, the quaternion rotation angle, circumcircles and plane distances, and Euler's formula with components.",
+      "source": "Original paper aligned with the five Lattice labs (trig, complex, quaternion, geometry, graphs)",
+      "duration_minutes": 30,
+      "difficulty": "Core",
+      "accent": "#8B5CF6",
+      "topics": [
+        "Trigonometry",
+        "Complex numbers",
+        "Quaternions",
+        "Geometry",
+        "Graphs"
+      ],
+      "formula_sheet": [
+        {
+          "title": "Trigonometry",
+          "lines": [
+            "$\\sin^2\\theta + \\cos^2\\theta = 1$",
+            "$\\sin 2\\theta = 2\\sin\\theta\\cos\\theta$ and $\\cos 2\\theta = 1 - 2\\sin^2\\theta$",
+            "In quadrant II: $\\sin\\theta > 0$ and $\\cos\\theta < 0$."
+          ]
+        },
+        {
+          "title": "Complex numbers",
+          "lines": [
+            "$z = re^{i\\theta}$ has modulus $|z| = r$ and argument $\\theta$",
+            "$(re^{i\\theta})^n = r^n e^{in\\theta}$ (De Moivre)",
+            "$z^n = 1$ has exactly $n$ distinct roots $e^{2\\pi i k/n}$, equally spaced on the unit circle"
+          ]
+        },
+        {
+          "title": "Quaternions",
+          "lines": [
+            "Unit quaternion: $q = \\cos\\alpha + u\\sin\\alpha$ with $|u| = 1$",
+            "The sandwich $v \\mapsto qvq^{-1}$ rotates by $2\\alpha$ about axis $u$",
+            "$i^2 = j^2 = k^2 = ijk = -1$"
+          ]
+        },
+        {
+          "title": "Geometry",
+          "lines": [
+            "The circumcenter is equidistant from all three vertices and lies on every perpendicular bisector",
+            "Distance from $(x_0, y_0, z_0)$ to $ax + by + cz = d$: $\\frac{|ax_0 + by_0 + cz_0 - d|}{\\sqrt{a^2 + b^2 + c^2}}$",
+            "For circumcenter $O$, $R^2 = OA^2 = OB^2 = OC^2$"
+          ]
+        },
+        {
+          "title": "Euler's formula",
+          "lines": [
+            "Connected planar graph: $V - E + F = 2$ ($F$ includes the outer face)",
+            "With $C$ connected components: $V - E + F = 1 + C$",
+            "A tree has $E = V - 1$ and therefore $F = 1$"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "lc1",
+          "topic": "Trigonometry",
+          "skill": "Double-angle identities",
+          "difficulty": "Easy",
+          "type": "choice",
+          "prompt": "Which expression is identical to $\\frac{1 - \\cos 2\\theta}{2}$ for every $\\theta$?",
+          "hints": [
+            "Use the double-angle identity $\\cos 2\\theta = 1 - 2\\sin^2\\theta$.",
+            "Rearrange it for $\\sin^2\\theta$."
+          ],
+          "solution": "Since $\\cos 2\\theta = 1 - 2\\sin^2\\theta$, we get $2\\sin^2\\theta = 1 - \\cos 2\\theta$, so $\\frac{1 - \\cos 2\\theta}{2} = \\sin^2\\theta$.",
+          "suggestion_wrong": "Rewrite $\\cos 2\\theta$ in terms of $\\sin\\theta$: $\\cos 2\\theta = 1 - 2\\sin^2\\theta$. Then isolate the square.",
+          "suggestion_right": "Double-angle identity recalled cleanly.",
+          "options": [
+            "$\\sin^2\\theta$",
+            "$\\cos^2\\theta$",
+            "$\\tan^2\\theta$",
+            "$1$"
+          ],
+          "answer_index": 0,
+          "display": "A — sin²θ"
+        },
+        {
+          "id": "lc2",
+          "topic": "Trigonometry",
+          "skill": "Double-angle formula & quadrant signs",
+          "difficulty": "Medium",
+          "type": "numeric",
+          "prompt": "If $\\cos\\theta = -\\frac{3}{5}$ and $\\theta$ lies in quadrant II, what is $\\sin 2\\theta$? Give the exact value as a fraction.",
+          "hints": [
+            "In quadrant II, $\\sin\\theta > 0$. Find it from $\\sin^2\\theta = 1 - \\cos^2\\theta$.",
+            "Use $\\sin 2\\theta = 2\\sin\\theta\\cos\\theta$."
+          ],
+          "solution": "$\\sin^2\\theta = 1 - \\frac{9}{25} = \\frac{16}{25}$, so $\\sin\\theta = \\frac{4}{5}$ because $\\theta$ is in quadrant II. Then $\\sin 2\\theta = 2 \\cdot \\frac{4}{5} \\cdot \\left(-\\frac{3}{5}\\right) = -\\frac{24}{25}$.",
+          "suggestion_wrong": "In quadrant II, $\\sin\\theta = +\\frac{4}{5}$ while $\\cos\\theta = -\\frac{3}{5}$. The double-angle formula is $2\\sin\\theta\\cos\\theta$; keep the negative sign.",
+          "suggestion_right": "Quadrant sign and double-angle formula both applied correctly.",
+          "answer": -0.96,
+          "display": "-24/25",
+          "tolerance": 1e-06
+        },
+        {
+          "id": "lc3",
+          "topic": "Complex numbers",
+          "skill": "Powers of complex numbers",
+          "difficulty": "Medium",
+          "type": "numeric",
+          "prompt": "Compute $(1 + i)^8$.",
+          "hints": [
+            "First calculate $(1 + i)^2$.",
+            "$(1 + i)^2 = 2i$, so square twice more: $(2i)^2 = -4$, then $(-4)^2$."
+          ],
+          "solution": "$(1 + i)^2 = 1 + 2i + i^2 = 2i$. Then $(1 + i)^4 = (2i)^2 = -4$, and $(1 + i)^8 = (-4)^2 = 16$. In polar form, $1 + i = \\sqrt{2}e^{i\\pi/4}$, so $(1 + i)^8 = (\\sqrt{2})^8 e^{2\\pi i} = 16$.",
+          "suggestion_wrong": "Square in stages and keep the imaginary unit: $(1+i)^2 = 2i$, not $2$. Then $(2i)^2 = -4$ and $(-4)^2 = 16$.",
+          "suggestion_right": "Complex powers handled cleanly.",
+          "answer": 16,
+          "display": "16"
+        },
+        {
+          "id": "lc4",
+          "topic": "Complex numbers",
+          "skill": "Roots of unity",
+          "difficulty": "Medium",
+          "type": "numeric",
+          "prompt": "How many distinct complex numbers $z$ satisfy $z^6 = 1$ but are not real?",
+          "hints": [
+            "The sixth roots of unity are $e^{2\\pi i k/6}$ for $k = 0, 1, \\ldots, 5$.",
+            "Which two lie on the real axis? They are $z = 1$ and $z = -1$."
+          ],
+          "solution": "The equation $z^6 = 1$ has exactly six distinct roots, equally spaced on the unit circle: $e^{i\\pi k/3}$ for $k = 0, 1, \\ldots, 5$. The real ones are $k = 0$ ($z = 1$) and $k = 3$ ($z = -1$). The remaining $4$ roots have nonzero imaginary part.",
+          "suggestion_wrong": "Picture the regular hexagon of sixth roots of unity on the unit circle; exactly two vertices lie on the real axis.",
+          "suggestion_right": "Roots of unity placed correctly on the unit circle.",
+          "answer": 4,
+          "display": "4"
+        },
+        {
+          "id": "lc5",
+          "topic": "Quaternions",
+          "skill": "Half-angle rotation sandwich",
+          "difficulty": "Medium",
+          "type": "numeric",
+          "prompt": "Let $q = \\cos 60^\\circ + k\\sin 60^\\circ$. The map $v \\mapsto qvq^{-1}$ fixes $k$ and rotates vectors in the $i$–$j$ plane. By how many degrees does it rotate them?",
+          "hints": [
+            "A unit quaternion $\\cos\\alpha + u\\sin\\alpha$ rotates by angle $2\\alpha$ about the unit axis $u$.",
+            "Here $\\alpha = 60^\\circ$ and the axis is $u = k$."
+          ],
+          "solution": "For a unit quaternion $q = \\cos\\alpha + u\\sin\\alpha$, conjugation $v \\mapsto qvq^{-1}$ rotates by $2\\alpha$ about the unit axis $u$. With $\\alpha = 60^\\circ$ and $u = k$ (the $z$-axis), the rotation angle is $120^\\circ$. Indeed $i \\mapsto \\cos 120^\\circ\\,i + \\sin 120^\\circ\\,j$.",
+          "suggestion_wrong": "The quaternion stores the half-angle: $\\cos\\alpha + u\\sin\\alpha$ produces a rotation of $2\\alpha$, so double $60^\\circ$.",
+          "suggestion_right": "Half-angle quaternion formula used correctly.",
+          "answer": 120,
+          "display": "120"
+        },
+        {
+          "id": "lc6",
+          "topic": "Geometry",
+          "skill": "Circumcenter & circumradius",
+          "difficulty": "Medium",
+          "type": "numeric",
+          "prompt": "Triangle $ABC$ has vertices $A(0, 0)$, $B(8, 0)$ and $C(2, 6)$. Find $R^2$, where $R$ is its circumradius.",
+          "hints": [
+            "$AB$ is horizontal, so the perpendicular bisector of $AB$ is $x = 4$.",
+            "Write the circumcenter as $O = (4, y)$ and equate $OA^2 = OC^2$."
+          ],
+          "solution": "Since $AB$ is horizontal, the perpendicular bisector of $AB$ is $x = 4$. Write $O = (4, y)$. Equating $OA^2 = OC^2$ gives $16 + y^2 = (4 - 2)^2 + (y - 6)^2 = 4 + y^2 - 12y + 36$. Hence $16 = 40 - 12y$, so $y = 2$. Therefore $R^2 = OA^2 = 4^2 + 2^2 = 20$.",
+          "suggestion_wrong": "Find the circumcenter first: it lies on $x = 4$ and satisfies $OA^2 = OC^2$, giving $O(4, 2)$. Then square the distance $OA$.",
+          "suggestion_right": "Circumcenter and radius squared computed correctly.",
+          "answer": 20,
+          "display": "20"
+        },
+        {
+          "id": "lc7",
+          "topic": "Geometry",
+          "skill": "Distance from a point to a plane",
+          "difficulty": "Medium",
+          "type": "numeric",
+          "prompt": "Find the distance from $P(3, 1, 2)$ to the plane $2x - y + 2z = 0$.",
+          "hints": [
+            "Use $\\frac{|ax_0 + by_0 + cz_0 - d|}{\\sqrt{a^2 + b^2 + c^2}}$.",
+            "Numerator: $|2(3) - 1 + 2(2)|$. Denominator: $\\sqrt{4 + 1 + 4}$."
+          ],
+          "solution": "The normal vector is $n = (2, -1, 2)$ with $|n| = \\sqrt{4 + 1 + 4} = 3$. Evaluating the left-hand side at $P$ gives $2(3) - 1 + 2(2) = 6 - 1 + 4 = 9$. Hence the distance is $\\frac{|9|}{3} = 3$.",
+          "suggestion_wrong": "Substitute $P$ into the plane formula and divide by the norm of the normal vector $(2, -1, 2)$, which is $3$. Don't forget the absolute value.",
+          "suggestion_right": "Point-to-plane distance formula applied correctly.",
+          "answer": 3,
+          "display": "3"
+        },
+        {
+          "id": "lc8",
+          "topic": "Graphs",
+          "skill": "Euler's formula with components",
+          "difficulty": "Medium",
+          "type": "numeric",
+          "prompt": "A planar graph has $2$ connected components, $V = 10$ vertices and $E = 11$ edges. How many faces $F$ does a planar drawing have, counting the outer face?",
+          "hints": [
+            "For a planar graph with $C$ connected components: $V - E + F = 1 + C$.",
+            "Substitute $C = 2$, $V = 10$ and $E = 11$."
+          ],
+          "solution": "Euler's formula for a planar graph with $C$ components is $V - E + F = 1 + C$. Here $10 - 11 + F = 1 + 2 = 3$, so $F = 4$. This includes the outer face and accounts for the two separate components in the drawing.",
+          "suggestion_wrong": "For a connected planar graph $V - E + F = 2$, but with $C = 2$ components the right side becomes $1 + C = 3$. Then solve for $F$.",
+          "suggestion_right": "Euler's formula with components applied correctly.",
+          "answer": 4,
+          "display": "4"
+        }
+      ]
+    },
+    {
+      "id": "math-level5-challenge",
+      "title": "MATH Level 4–5 Challenge",
+      "subtitle": "Number theory · counting · roots of unity · inverse trig · rotations",
+      "description": "Eight numeric-answer problems curated from the public MATH benchmark (Levels 4–5), spanning modular arithmetic, divisor counting, unordered teams, parity of binomial coefficients, roots of unity, inverse trig and a coordinate rotation. Worked solutions are adapted for the terminal renderer.",
+      "source": "MATH dataset (Hendrycks et al., 2021; MIT license) — curated numeric-answer subset, adapted",
+      "duration_minutes": 35,
+      "difficulty": "Competition",
+      "accent": "#0EA5E9",
+      "topics": [
+        "Number theory",
+        "Combinatorics",
+        "Trigonometry",
+        "Geometry"
+      ],
+      "formula_sheet": [
+        {
+          "title": "Number theory",
+          "lines": [
+            "$100 \\equiv 1 \\pmod{99}$, so $10^{2k} \\equiv 1 \\pmod{99}$",
+            "If $n = \\prod p_i^{e_i}$, the number of positive divisors is $\\prod (e_i + 1)$",
+            "If $64 = 8^2$, then $64^{-1} \\equiv (8^{-1})^2 \\pmod m$",
+            "Divisibility shortcuts: 3 and 9 use digit sums; 11 uses the alternating sum"
+          ]
+        },
+        {
+          "title": "Counting",
+          "lines": [
+            "Choose $k$ of $n$ objects: $\\binom{n}{k} = \\frac{n!}{k!(n-k)!}$",
+            "Splitting into equal unordered teams: divide ordered choices by the number of teams",
+            "$\\binom{n}{2} = \\frac{n(n-1)}{2}$ is odd exactly when $n \\equiv 2$ or $3 \\pmod 4$"
+          ]
+        },
+        {
+          "title": "Roots & inverse trig",
+          "lines": [
+            "$n$th roots of unity form a cyclic group of order $n$ under multiplication",
+            "The product of root groups of orders $a$ and $b$ has order $\\operatorname{lcm}(a, b)$",
+            "$\\arcsin(\\sin x)$ returns the angle in $[-\\frac{\\pi}{2}, \\frac{\\pi}{2}]$ with the same sine as $x$",
+            "$\\sin(\\pi - x) = \\sin x$ and $\\sin(x + 2\\pi) = \\sin x$"
+          ]
+        },
+        {
+          "title": "Rotations",
+          "lines": [
+            "A clockwise rotation by $90^\\circ$ about $(x, y)$ sends $(p, q)$ to $(x + q - y, y - p + x)$",
+            "Rotations preserve lengths, so compare $AB$ with $A'B'$ to identify the angle",
+            "To find the center, apply the rotation formula to one vertex and solve two linear equations"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "m5-1",
+          "topic": "Number theory",
+          "skill": "Remainders modulo 99",
+          "difficulty": "Hard",
+          "type": "numeric",
+          "prompt": "What is the remainder when $1{,}234{,}567{,}890$ is divided by $99$?",
+          "hints": [
+            "Group the digits in pairs: $1{,}234{,}567{,}890 = 12 \\cdot 10^8 + 34 \\cdot 10^6 + 56 \\cdot 10^4 + 78 \\cdot 10^2 + 90$.",
+            "Since $100 \\equiv 1 \\pmod{99}$, every even power $10^{2k}$ is $1 \\pmod{99}$."
+          ],
+          "solution": "Modulo $99$, we have $100 \\equiv 1$, so $10^{2k} \\equiv 1$ for every $k$. Hence $1{,}234{,}567{,}890 = 12 \\cdot 10^8 + 34 \\cdot 10^6 + 56 \\cdot 10^4 + 78 \\cdot 10^2 + 90 \\equiv 12 + 34 + 56 + 78 + 90 = 270 \\equiv 72 \\pmod{99}$. The remainder is $72$.",
+          "suggestion_wrong": "Use $100 \\equiv 1 \\pmod{99}$ to replace each pair of digits by its two-digit value; add the pairs $12 + 34 + 56 + 78 + 90 = 270$, then reduce modulo $99$.",
+          "suggestion_right": "Pairing digits modulo 99 is a clean shortcut.",
+          "answer": 72,
+          "display": "72"
+        },
+        {
+          "id": "m5-2",
+          "topic": "Number theory",
+          "skill": "Modular inverses",
+          "difficulty": "Hard",
+          "type": "numeric",
+          "prompt": "Given that $8^{-1} \\equiv 85 \\pmod{97}$, find $64^{-1} \\pmod{97}$ as a residue between $0$ and $96$.",
+          "hints": [
+            "Notice that $64 = 8^2$, so $64^{-1} \\equiv (8^{-1})^2 \\pmod{97}$.",
+            "Square $85$ modulo $97$: $85^2 = 7225$."
+          ],
+          "solution": "Since $64 = 8^2$, we have $64^{-1} \\equiv (8^2)^{-1} \\equiv (8^{-1})^2 \\equiv 85^2 \\pmod{97}$. Now $85^2 = 7225 = 97 \\cdot 74 + 47$, so the residue is $47$. Check: $64 \\cdot 47 = 3008 = 97 \\cdot 31 + 1$.",
+          "suggestion_wrong": "Square the known inverse: $64^{-1} = (8^{-1})^2 \\equiv 85^2 \\pmod{97}$. Reduce $7225$ by dividing by $97$.",
+          "suggestion_right": "Inverse of a square is the square of the inverse.",
+          "answer": 47,
+          "display": "47"
+        },
+        {
+          "id": "m5-3",
+          "topic": "Number theory",
+          "skill": "Divisor counting",
+          "difficulty": "Hard",
+          "type": "numeric",
+          "prompt": "Let $n = 2^4 \\cdot 3^5 \\cdot 4^6 \\cdot 6^7$. How many positive divisors does $n$ have?",
+          "hints": [
+            "Rewrite every base as a power of $2$ or $3$: $4^6 = 2^{12}$ and $6^7 = 2^7 \\cdot 3^7$.",
+            "A divisor is $2^a 3^b$; if $n = 2^A 3^B$, the count is $(A+1)(B+1)$."
+          ],
+          "solution": "Write everything over the primes $2$ and $3$: $4^6 = 2^{12}$ and $6^7 = 2^7 \\cdot 3^7$. Therefore $n = 2^{4+12+7} \\cdot 3^{5+7} = 2^{23} \\cdot 3^{12}$. Every positive divisor has the form $2^a 3^b$ with $0 \\le a \\le 23$ and $0 \\le b \\le 12$, giving $(23+1)(12+1) = 24 \\cdot 13 = 312$ divisors.",
+          "suggestion_wrong": "Combine exponents of 2 and 3 first: $n = 2^{23} \\cdot 3^{12}$. Then multiply $(23+1)(12+1)$ — don't forget the $+1$ for exponent zero.",
+          "suggestion_right": "Prime factorization before divisor counting.",
+          "answer": 312,
+          "display": "312"
+        },
+        {
+          "id": "m5-4",
+          "topic": "Combinatorics",
+          "skill": "Unordered equal teams",
+          "difficulty": "Medium",
+          "type": "numeric",
+          "prompt": "A basketball team has $10$ players. In how many ways can they be split into two teams of $5$ for a scrimmage if the two teams are not distinguished?",
+          "hints": [
+            "First choose $5$ players for one team: $\\binom{10}{5} = 252$.",
+            "Swapping the two teams produces the same split, so divide by $2$."
+          ],
+          "solution": "Choosing $5$ of the $10$ players gives $\\binom{10}{5} = 252$ choices for a first team. Since the two teams are interchangeable, each unordered split is counted twice. Therefore the number of splits is $252 / 2 = 126$.",
+          "suggestion_wrong": "Choosing one team gives $\\binom{10}{5} = 252$, but team order is irrelevant here; divide by $2$.",
+          "suggestion_right": "Unordered teams handled without double counting.",
+          "answer": 126,
+          "display": "126"
+        },
+        {
+          "id": "m5-5",
+          "topic": "Combinatorics",
+          "skill": "Parity of binomial coefficients",
+          "difficulty": "Hard",
+          "type": "numeric",
+          "prompt": "For how many integers $n$ with $2 \\le n \\le 100$ is $\\binom{n}{2} = \\frac{n(n-1)}{2}$ odd?",
+          "hints": [
+            "$\\binom{n}{2}$ is odd exactly when $n(n-1)$ has exactly one factor of $2$, i.e. $n \\equiv 2$ or $3 \\pmod 4$.",
+            "There are $99$ integers from $2$ to $100$; count how many are $0$ or $1 \\pmod 4$ and subtract."
+          ],
+          "solution": "$\\binom{n}{2} = \\frac{n(n-1)}{2}$ is odd exactly when $n(n-1) \\equiv 2 \\pmod 4$, which happens when $n \\equiv 2$ or $3 \\pmod 4$. Equivalently it fails when $n \\equiv 0$ or $1 \\pmod 4$. Among the $99$ integers from $2$ to $100$, there are $25$ multiples of $4$ and $24$ integers $\\equiv 1 \\pmod 4$ (namely $5, 9, \\ldots, 97$). Thus $99 - 25 - 24 = 50$ integers work.",
+          "suggestion_wrong": "Test small $n$: $\\binom{2}{2}=1$ and $\\binom{3}{2}=3$ are odd, while $\\binom{4}{2}=6$ and $\\binom{5}{2}=10$ are even. So count $n \\equiv 2, 3 \\pmod 4$ in the range.",
+          "suggestion_right": "Parity pattern of binomial coefficients found by cases modulo 4.",
+          "answer": 50,
+          "display": "50"
+        },
+        {
+          "id": "m5-6",
+          "topic": "Trigonometry",
+          "skill": "Products of roots of unity",
+          "difficulty": "Hard",
+          "type": "numeric",
+          "prompt": "Let $A = \\{z : z^{18} = 1\\}$ and $B = \\{w : w^{48} = 1\\}$. How many distinct complex numbers belong to $C = \\{zw : z \\in A,\\ w \\in B\\}$?",
+          "hints": [
+            "$A$ and $B$ are cyclic groups of orders $18$ and $48$ under multiplication.",
+            "The product set is the cyclic group of roots of unity whose order is $\\operatorname{lcm}(18, 48)$."
+          ],
+          "solution": "Roots of unity form cyclic groups under multiplication: $A$ has order $18$ and $B$ has order $48$. Their product set $C$ is generated by $e^{2\\pi i/18}$ and $e^{2\\pi i/48}$, hence is the cyclic group of roots of unity of order $\\operatorname{lcm}(18, 48)$. Since $18 = 2 \\cdot 3^2$ and $48 = 2^4 \\cdot 3$, the lcm is $2^4 \\cdot 3^2 = 144$. Thus $C$ has $144$ distinct elements. (Count by subgroups: $|C| = |A||B|/|A \\cap B| = 18 \\cdot 48 / 6 = 144$.)",
+          "suggestion_wrong": "The product of roots of unity of orders $18$ and $48$ spans the roots of unity of order $\\operatorname{lcm}(18,48)$. Take the prime factorizations: $18 = 2 \\cdot 3^2$, $48 = 2^4 \\cdot 3$.",
+          "suggestion_right": "Cyclic group orders combined via the lcm.",
+          "answer": 144,
+          "display": "144"
+        },
+        {
+          "id": "m5-7",
+          "topic": "Trigonometry",
+          "skill": "Inverse trig principal values",
+          "difficulty": "Hard",
+          "type": "numeric",
+          "prompt": "Compute $\\arcsin(\\sin 3) + \\arcsin(\\sin 4) + \\arcsin(\\sin 5)$ in radians. All angles are in radians.",
+          "hints": [
+            "The principal range of $\\arcsin$ is $[-\\frac{\\pi}{2}, \\frac{\\pi}{2}]$.",
+            "Use $\\sin(\\pi - x) = \\sin x$ for $3$ and $4$, and periodicity for $5$."
+          ],
+          "solution": "Since $\\pi - 3$ lies in $[-\\frac{\\pi}{2}, \\frac{\\pi}{2}]$ and $\\sin(\\pi - 3) = \\sin 3$, we have $\\arcsin(\\sin 3) = \\pi - 3$. Similarly $\\pi - 4$ lies in the principal range, so $\\arcsin(\\sin 4) = \\pi - 4$. Finally $5 - 2\\pi$ lies in $[-\\frac{\\pi}{2}, \\frac{\\pi}{2}]$ and $\\sin(5 - 2\\pi) = \\sin 5$, so $\\arcsin(\\sin 5) = 5 - 2\\pi$. Adding: $(\\pi - 3) + (\\pi - 4) + (5 - 2\\pi) = -2$.",
+          "suggestion_wrong": "Reduce each angle into $[-\\frac{\\pi}{2}, \\frac{\\pi}{2}]$ with the same sine: $3 \\mapsto \\pi - 3$, $4 \\mapsto \\pi - 4$, $5 \\mapsto 5 - 2\\pi$. The $\\pi$ terms cancel.",
+          "suggestion_right": "Principal branch respected for every inverse sine.",
+          "answer": -2,
+          "display": "-2"
+        },
+        {
+          "id": "m5-8",
+          "topic": "Geometry",
+          "skill": "Rotation about a point",
+          "difficulty": "Hard",
+          "type": "numeric",
+          "prompt": "Triangle $ABC$ has vertices $A(0, 0)$, $B(0, 12)$, $C(16, 0)$. A clockwise rotation by $m$ degrees about $(x, y)$, with $0 < m < 180$, maps $A, B, C$ to $A'(24, 18)$, $B'(36, 18)$, $C'(24, 2)$. Find $m + x + y$.",
+          "hints": [
+            "Compare the side vectors: $AB = (0, 12)$ and $A'B' = (12, 0)$.",
+            "A $90^\\circ$ clockwise rotation sends $(0, 12)$ to $(12, 0)$. Then use the rotation formula on $A$ to find the center."
+          ],
+          "solution": "The image of $AB = (0, 12)$ is $A'B' = (12, 0)$, so the rotation is $m = 90^\\circ$ clockwise. For a $90^\\circ$ clockwise rotation about $(x, y)$, a point $(p, q)$ maps to $(x + q - y, y - p + x)$. Applying this to $A(0, 0) \\mapsto (24, 18)$ gives $x - y = 24$ and $x + y = 18$. Solving gives $x = 21$ and $y = -3$. Therefore $m + x + y = 90 + 21 - 3 = 108$.",
+          "suggestion_wrong": "The side $(0, 12)$ becomes $(12, 0)$, so $m = 90$. Plug $A(0,0)$ into the $90^\\circ$ clockwise rotation formula: $x - y = 24$, $x + y = 18$.",
+          "suggestion_right": "Rotation angle and center recovered from two points.",
+          "answer": 108,
+          "display": "108"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MathNX · Animated explanations gallery</title>
+  <link rel="stylesheet" href="./animations.css">
+  <style>
+    :root {
+      --bg: #F2EEE6; --panel: #FFFDF9; --panel-2: #F7F4EE; --paper: #FCFBF7; --paper-2: #F3EFE6;
+      --ink: #1A2521; --ink-2: #46554F; --muted: #7A8681; --line: #E6E0D4; --line-strong: #D1C9B8;
+      --accent: #3B63F6; --coral: #FF6B4A; --amber: #E29212; --emerald: #0E9E7B; --violet: #855CF8;
+      --rose: #E44C8C; --teal: #0D9FBD;
+      --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --font-serif: Georgia, 'Fraunces', serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    [data-theme="midnight"] {
+      --bg: #0B1116; --panel: #121B22; --panel-2: #0F171D; --paper: #11171D; --paper-2: #18212A;
+      --ink: #EEF4F8; --ink-2: #B6C4CE; --muted: #8393A0; --line: #22303B; --line-strong: #334553;
+      --accent: #6B8BFF; --coral: #FF8366; --amber: #F0B23C; --emerald: #36C29B; --violet: #A58BFF;
+      --rose: #FF77AF; --teal: #38BBD8;
+    }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+    .nx-gallery-head h1 { font-family: var(--font-serif); }
+    .nx-gallery-head button { appearance: none; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); padding: 8px 13px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+    .nx-gallery-head button:hover { border-color: var(--accent); }
+  </style>
+</head>
+<body class="nx-gallery-body">
+  <main class="nx-gallery">
+    <header class="nx-gallery-head">
+      <div>
+        <div class="nx-anim-eyebrow" style="margin-bottom:8px">MATHNX · NEW VERSION CONTENT PACK</div>
+        <h1>Animated explanations</h1>
+        <p>Fourteen interactive, zero-dependency visual explanations for calculus and beyond. Press play, drag the slider, and read the live readouts — every one is a drop-in module for a lesson page.</p>
+      </div>
+      <button id="theme-toggle" type="button">Switch theme</button>
+    </header>
+    <div class="nx-gallery-grid" id="gallery"></div>
+    <p class="nx-gallery-note">Files: <code>core.js</code> · <code>calculus.js</code> · <code>extra.js</code> · <code>index.js</code> · <code>animations.css</code>. Mount any card in the app with <code>mountAnimation(id, element)</code>; the preview inlines the same modules for offline viewing.</p>
+  </main>
+  <script type="module">
+    import { ANIMATION_LIST, mountAnimation } from './index.js';
+    const gallery = document.getElementById('gallery');
+    const cleanups = [];
+    for (const anim of ANIMATION_LIST) {
+      const card = document.createElement('div');
+      card.dataset.animationCard = anim.id;
+      gallery.appendChild(card);
+      cleanups.push(mountAnimation(anim.id, card));
+    }
+    if (new URLSearchParams(location.search).get('theme') === 'midnight') {
+      document.documentElement.dataset.theme = 'midnight';
+      document.body.classList.add('nx-midnight');
+    }
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme === 'midnight';
+      if (dark) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = 'midnight';
+    });
+    window.addEventListener('beforeunload', () => cleanups.forEach((fn) => fn()));
+  </script>
+</body>
+</html>

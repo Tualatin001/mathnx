@@ -1,0 +1,381 @@
+{
+  "version": 1,
+  "labs": [
+    {
+      "id": "numbertheory",
+      "title": "Number Theory Lab",
+      "short": "Number theory",
+      "eyebrow": "NUMBER THEORY LAB",
+      "tagline": "Modular cycles · divisors & primes · congruences · totient",
+      "blurb": "Drill the backbone of olympiad number theory: remainders and power cycles, gcd/lcm and divisor counts, then linear congruences and applications with instant hints and worked explanations.",
+      "color": "#10B981",
+      "categories": [
+        {
+          "id": "modular",
+          "title": "Modular arithmetic",
+          "tasks": [
+            {
+              "id": "nt-modular-1",
+              "prompt": "What is the remainder when 7¹⁰ is divided by 5?",
+              "hint": "Reduce the base first: 7 ≡ 2 (mod 5). Then find the cycle of powers of 2 modulo 5.",
+              "solution": "7 ≡ 2 (mod 5), so 7¹⁰ ≡ 2¹⁰ (mod 5). Since 2⁴ = 16 ≡ 1 (mod 5), 2¹⁰ = 2⁸ · 2² ≡ 1 · 4 = 4 (mod 5).",
+              "explain": "The cycle of powers of 2 modulo 5 is 2, 4, 3, 1; the exponent 10 has remainder 2 modulo 4.",
+              "type": "numeric",
+              "fields": [
+                "remainder"
+              ],
+              "answer": [
+                4
+              ],
+              "display": "4"
+            },
+            {
+              "id": "nt-modular-2",
+              "prompt": "What is the last digit of 3²⁰²⁶?",
+              "hint": "Last digits of powers of 3 repeat with period 4: 3, 9, 7, 1. Reduce the exponent modulo 4.",
+              "solution": "The units digits of 3ⁿ cycle as 3, 9, 7, 1 with period 4. Since 2026 = 4 · 506 + 2, the last digit matches 3² = 9.",
+              "explain": "2026 ≡ 2 (mod 4), and the second entry in the cycle 3, 9, 7, 1 is 9.",
+              "type": "numeric",
+              "fields": [
+                "last digit"
+              ],
+              "answer": [
+                9
+              ],
+              "display": "9"
+            },
+            {
+              "id": "nt-modular-3",
+              "prompt": "What is the remainder when 1,234,567 is divided by 9?",
+              "hint": "A number and its digit sum have the same remainder modulo 9.",
+              "solution": "The digit sum is 1 + 2 + 3 + 4 + 5 + 6 + 7 = 28. Since 28 = 3 · 9 + 1, the remainder is 1.",
+              "explain": "Modulo 9, 10 ≡ 1, so replacing each power of 10 by 1 gives the digit sum 28 ≡ 1.",
+              "type": "numeric",
+              "fields": [
+                "remainder"
+              ],
+              "answer": [
+                1
+              ],
+              "display": "1"
+            },
+            {
+              "id": "nt-modular-4",
+              "prompt": "What is the smallest positive integer x such that 3x ≡ 1 (mod 7)?",
+              "hint": "List multiples of 3 modulo 7, or use the inverse 3⁻¹ ≡ 5 (mod 7) because 3 · 5 = 15 ≡ 1.",
+              "solution": "We need 3x ≡ 1 (mod 7). Testing x = 1, 2, …: 3 · 5 = 15 = 2 · 7 + 1, so x = 5 works and is the smallest positive solution.",
+              "explain": "5 is the modular inverse of 3 modulo 7: 3 · 5 = 15 ≡ 1 (mod 7).",
+              "type": "numeric",
+              "fields": [
+                "x"
+              ],
+              "answer": [
+                5
+              ],
+              "display": "5"
+            },
+            {
+              "id": "nt-modular-5",
+              "prompt": "Which number is congruent to 2²⁰ modulo 17?",
+              "hint": "Compute 2⁴ modulo 17 first. It is −1, so raising to the fifth power is easy.",
+              "solution": "2⁴ = 16 ≡ −1 (mod 17), so 2²⁰ = (2⁴)⁵ ≡ (−1)⁵ = −1 ≡ 16 (mod 17).",
+              "explain": "Since 2⁴ ≡ −1 modulo 17, an odd number of factors of 2⁴ gives −1 ≡ 16.",
+              "type": "choice",
+              "options": [
+                "1",
+                "4",
+                "16",
+                "15"
+              ],
+              "correct": 2
+            },
+            {
+              "id": "nt-modular-6",
+              "prompt": "How many integers n with 1 ≤ n ≤ 60 satisfy n² ≡ 4 (mod 7)?",
+              "hint": "Squares modulo 7 are 0, 1, 2, 4. Find which residues n mod 7 square to 4, then count them in 1..60.",
+              "solution": "Modulo 7, n² ≡ 4 when n ≡ 2 or 5 (mod 7). In 1..60 there are 9 numbers ≡ 2 (2, 9, …, 58) and 8 numbers ≡ 5 (5, 12, …, 54), for 17 in total.",
+              "explain": "60 = 7 · 8 + 4, so every residue appears 8 times plus residues 1, 2, 3, 4 once more; the extra residue 2 adds one to the 8 + 8 = 16 base count.",
+              "type": "numeric",
+              "fields": [
+                "count"
+              ],
+              "answer": [
+                17
+              ],
+              "display": "17"
+            },
+            {
+              "id": "nt-modular-7",
+              "prompt": "What is the units digit of 2¹⁰⁰ + 3¹⁰⁰?",
+              "hint": "Powers of 2 modulo 10 have period 4 (2, 4, 8, 6); powers of 3 have period 4 (3, 9, 7, 1). Both exponents are multiples of 4.",
+              "solution": "2¹⁰⁰: since 100 ≡ 0 (mod 4), the units digit is the fourth term of 2, 4, 8, 6, namely 6. 3¹⁰⁰: similarly the fourth term of 3, 9, 7, 1 is 1. The sum ends in 6 + 1 = 7.",
+              "explain": "Both cycles have period 4, and 100 is divisible by 4, so take 2⁴ ≡ 6 and 3⁴ ≡ 1 (mod 10).",
+              "type": "numeric",
+              "fields": [
+                "units digit"
+              ],
+              "answer": [
+                7
+              ],
+              "display": "7"
+            }
+          ]
+        },
+        {
+          "id": "divisibility",
+          "title": "Divisors & primes",
+          "tasks": [
+            {
+              "id": "nt-divisibility-1",
+              "prompt": "Find gcd(1071, 462).",
+              "hint": "Use the Euclidean algorithm: divide 1071 by 462, then replace (1071, 462) with (462, remainder).",
+              "solution": "1071 = 2 · 462 + 147. Then 462 = 3 · 147 + 21, and 147 = 7 · 21 + 0. The last nonzero remainder is 21, so gcd(1071, 462) = 21.",
+              "explain": "Euclid's algorithm: 1071 → 462 → 147 → 21 → 0, so the gcd is 21.",
+              "type": "numeric",
+              "fields": [
+                "gcd"
+              ],
+              "answer": [
+                21
+              ],
+              "display": "21"
+            },
+            {
+              "id": "nt-divisibility-2",
+              "prompt": "Find lcm(18, 24).",
+              "hint": "Factor both numbers into primes, or use lcm(a, b) = ab / gcd(a, b).",
+              "solution": "18 = 2 · 3² and 24 = 2³ · 3. Taking the highest power of each prime gives lcm = 2³ · 3² = 8 · 9 = 72. Equivalently, 18 · 24 / gcd(18, 24) = 432 / 6 = 72.",
+              "explain": "The largest prime powers are 2³ and 3², whose product is 72.",
+              "type": "numeric",
+              "fields": [
+                "lcm"
+              ],
+              "answer": [
+                72
+              ],
+              "display": "72"
+            },
+            {
+              "id": "nt-divisibility-3",
+              "prompt": "How many positive divisors does 360 have?",
+              "hint": "Write 360 as a product of prime powers, then multiply (exponent + 1) for each prime.",
+              "solution": "360 = 36 · 10 = (2² · 3²)(2 · 5) = 2³ · 3² · 5. A divisor is 2^a 3^b 5^c with a ∈ {0,1,2,3}, b ∈ {0,1,2}, c ∈ {0,1}, so there are 4 · 3 · 2 = 24 divisors.",
+              "explain": "Each exponent ranges independently: (3 + 1)(2 + 1)(1 + 1) = 24.",
+              "type": "numeric",
+              "fields": [
+                "divisors"
+              ],
+              "answer": [
+                24
+              ],
+              "display": "24"
+            },
+            {
+              "id": "nt-divisibility-4",
+              "prompt": "What is the smallest prime factor of 221?",
+              "hint": "Test primes up to √221 ≈ 14.9: 2, 3, 5, 7, 11, 13.",
+              "solution": "221 is odd and not divisible by 3 (digit sum 5), 5, 7 (7 · 31 = 217), or 11 (alternating sum 2 − 2 + 1 = 1). Trying 13 gives 221 = 13 · 17, so the smallest prime factor is 13.",
+              "explain": "221 = 13 · 17; both factors are prime, so 13 is the smallest.",
+              "type": "numeric",
+              "fields": [
+                "prime"
+              ],
+              "answer": [
+                13
+              ],
+              "display": "13"
+            },
+            {
+              "id": "nt-divisibility-5",
+              "prompt": "How many trailing zeros does 100! have?",
+              "hint": "Each trailing zero needs a factor 10 = 2 · 5. Count the factors of 5 in 100! with Legendre's formula ⌊100/5⌋ + ⌊100/25⌋ + ⌊100/125⌋.",
+              "solution": "Factors of 2 are plentiful, so trailing zeros equal factors of 5: ⌊100/5⌋ + ⌊100/25⌋ = 20 + 4 = 24. (The next term ⌊100/125⌋ is 0.)",
+              "explain": "Legendre's formula counts multiples of 5 (20) plus extra factors of 5 from multiples of 25 (4), totaling 24.",
+              "type": "numeric",
+              "fields": [
+                "trailing zeros"
+              ],
+              "answer": [
+                24
+              ],
+              "display": "24"
+            },
+            {
+              "id": "nt-divisibility-6",
+              "prompt": "Which of these numbers is prime?",
+              "hint": "Check divisibility by small primes 2, 3, 5, 7, 11. Note that several options factor as 7 · something.",
+              "solution": "91 = 7 · 13, 119 = 7 · 17, and 143 = 11 · 13. The number 127 is not divisible by 2, 3, 5, 7, or 11, and √127 < 12, so 127 is prime.",
+              "explain": "Each composite option hides a factor of 7 or 11; 127 survives every small-prime test up to its square root.",
+              "type": "choice",
+              "options": [
+                "91",
+                "119",
+                "127",
+                "143"
+              ],
+              "correct": 2
+            },
+            {
+              "id": "nt-divisibility-7",
+              "prompt": "What is the sum of all positive divisors of 12?",
+              "hint": "List the divisor pairs of 12, or use σ(12) = (1 + 2 + 4)(1 + 3) from 12 = 2² · 3.",
+              "solution": "The positive divisors of 12 are 1, 2, 3, 4, 6 and 12. Their sum is 1 + 2 + 3 + 4 + 6 + 12 = 28. Using the formula: σ(12) = (1 + 2 + 4)(1 + 3) = 7 · 4 = 28.",
+              "explain": "Pairing 1 with 12, 2 with 6, 3 with 4 gives 13 + 8 + 7 = 28.",
+              "type": "numeric",
+              "fields": [
+                "sum"
+              ],
+              "answer": [
+                28
+              ],
+              "display": "28"
+            }
+          ]
+        },
+        {
+          "id": "diophantine",
+          "title": "Congruences & applications",
+          "tasks": [
+            {
+              "id": "nt-diophantine-1",
+              "prompt": "Find x in 1 ≤ x ≤ 20 satisfying x ≡ 3 (mod 5) and x ≡ 4 (mod 7).",
+              "hint": "Numbers congruent to 4 mod 7 in range are 4, 11, 18. Check which is also ≡ 3 mod 5.",
+              "solution": "Candidates for x ≡ 4 (mod 7) are 4, 11, 18. Modulo 5 they are 4, 1, 3 respectively, so x = 18. Since gcd(5, 7) = 1, the solution is unique modulo 35.",
+              "explain": "The certificates are coprime; matching 18 ≡ 3 (mod 5) and 18 ≡ 4 (mod 7) pins down the unique solution below 35.",
+              "type": "numeric",
+              "fields": [
+                "x"
+              ],
+              "answer": [
+                18
+              ],
+              "display": "18"
+            },
+            {
+              "id": "nt-diophantine-2",
+              "prompt": "What is the remainder when 2¹⁰⁰ is divided by 7?",
+              "hint": "Find the order of 2 modulo 7: 2³ = 8 ≡ 1 (mod 7). Then reduce 100 modulo 3.",
+              "solution": "Since 2³ = 8 ≡ 1 (mod 7), powers repeat with period 3. Write 100 = 3 · 33 + 1, so 2¹⁰⁰ = (2³)³³ · 2 ≡ 1 · 2 = 2 (mod 7).",
+              "explain": "2³ ≡ 1, and 100 ≡ 1 (mod 3), so the remainder is 2.",
+              "type": "numeric",
+              "fields": [
+                "remainder"
+              ],
+              "answer": [
+                2
+              ],
+              "display": "2"
+            },
+            {
+              "id": "nt-diophantine-3",
+              "prompt": "How many positive integers n ≤ 100 are divisible by 3 or 5?",
+              "hint": "Use inclusion–exclusion: ⌊100/3⌋ + ⌊100/5⌋ − ⌊100/15⌋.",
+              "solution": "Multiples of 3: ⌊100/3⌋ = 33. Multiples of 5: 20. Multiples of 15 were counted twice: ⌊100/15⌋ = 6. Thus 33 + 20 − 6 = 47.",
+              "explain": "Inclusion–exclusion removes the six multiples of 15 counted in both groups.",
+              "type": "numeric",
+              "fields": [
+                "count"
+              ],
+              "answer": [
+                47
+              ],
+              "display": "47"
+            },
+            {
+              "id": "nt-diophantine-4",
+              "prompt": "A positive integer n leaves remainder 2 when divided by 3 and remainder 3 when divided by 5. What is the smallest such n?",
+              "hint": "Numbers ≡ 3 (mod 5) are 3, 8, 13, …; test them modulo 3.",
+              "solution": "Numbers congruent to 3 modulo 5 are 3, 8, 13, … . Modulo 3 they are 0, 2, 1, …; the first one congruent to 2 modulo 3 is 8. Check: 8 = 2 · 3 + 2 and 8 = 1 · 5 + 3.",
+              "explain": "Combining n ≡ 3 (mod 5) with n ≡ 2 (mod 3) gives n = 8.",
+              "type": "numeric",
+              "fields": [
+                "n"
+              ],
+              "answer": [
+                8
+              ],
+              "display": "8"
+            },
+            {
+              "id": "nt-diophantine-5",
+              "prompt": "Which of these is a solution of 6x ≡ 4 (mod 8)?",
+              "hint": "Reduce the congruence by dividing through by gcd(6, 8) = 2, or simply test the four options.",
+              "solution": "Testing: 6 · 2 = 12 ≡ 4 (mod 8). The other options give 6, 18 ≡ 2, and 24 ≡ 0 modulo 8. Dividing by 2 gives 3x ≡ 2 (mod 4), so x ≡ 2 (mod 4).",
+              "explain": "The solutions modulo 8 are x = 2 and x = 6, so 2 is the smallest positive one.",
+              "type": "choice",
+              "options": [
+                "1",
+                "2",
+                "3",
+                "4"
+              ],
+              "correct": 1
+            },
+            {
+              "id": "nt-diophantine-6",
+              "prompt": "What is φ(36), Euler's totient of 36?",
+              "hint": "Factor 36 = 2² · 3², then use φ(pᵏ) = pᵏ − pᵏ⁻¹ or φ(36) = 36(1 − 1/2)(1 − 1/3).",
+              "solution": "36 = 2² · 3². Thus φ(36) = 36 · (1 − 1/2) · (1 − 1/3) = 36 · 1/2 · 2/3 = 12. Equivalently φ(4)φ(9) = 2 · 6 = 12.",
+              "explain": "φ counts numbers 1..36 coprime to 36; excluding multiples of 2 or 3 leaves 12.",
+              "type": "numeric",
+              "fields": [
+                "φ(36)"
+              ],
+              "answer": [
+                12
+              ],
+              "display": "12"
+            },
+            {
+              "id": "nt-diophantine-7",
+              "prompt": "What is the smallest positive integer with exactly 6 positive divisors?",
+              "hint": "A number with 6 divisors has prime exponent pattern (5) or (2, 1). Try n = p⁵ and n = p²q for small primes.",
+              "solution": "For 6 divisors, exponent patterns are (5) or (2, 1). The smallest p⁵ is 2⁵ = 32. For p²q, choose p = 2, q = 3: 2² · 3 = 12 (the alternative 3² · 2 = 18 is larger). Thus 12 is the smallest; its divisors are 1, 2, 3, 4, 6, 12.",
+              "explain": "12 = 2² · 3 has (2 + 1)(1 + 1) = 6 divisors, and every smaller number has at most 4.",
+              "type": "numeric",
+              "fields": [
+                "n"
+              ],
+              "answer": [
+                12
+              ],
+              "display": "12"
+            }
+          ]
+        }
+      ],
+      "formulas": [
+        "a ≡ b (mod m) means m divides a − b",
+        "If a ≡ b (mod m), then aᵏ ≡ bᵏ (mod m)",
+        "Fermat: a^(p−1) ≡ 1 (mod p) for prime p not dividing a",
+        "Euler: a^φ(m) ≡ 1 (mod m) whenever gcd(a, m) = 1",
+        "ax ≡ b (mod m) has gcd(a, m) solutions mod m iff gcd(a, m) divides b",
+        "gcd(a, b) by Euclid; lcm(a, b) · gcd(a, b) = ab",
+        "If n = ∏ pᵢ^eᵢ: divisor count d(n) = ∏ (eᵢ + 1)",
+        "σ(n) = ∏ (pᵢ^(eᵢ+1) − 1) / (pᵢ − 1) for n = ∏ pᵢ^eᵢ",
+        "φ(pᵏ) = pᵏ − pᵏ⁻¹; φ is multiplicative on coprime factors",
+        "Trailing zeros of n! = Σ ⌊n / 5ᵏ⌋",
+        "CRT: if gcd(m, n) = 1, x ≡ a (mod m), x ≡ b (mod n) has one solution mod mn",
+        "Divisibility: 3 and 9 by digit sum; 11 by alternating sum; 4 by last two digits; 8 by last three"
+      ],
+      "facts": [
+        {
+          "title": "Euclid's algorithm (c. 300 BCE)",
+          "body": "The oldest algorithm still used every day: replace (a, b) by (b, a mod b) until the remainder is 0. It finds gcd(a, b) in O(log min(a, b)) steps, and back-substitution gives Bézout coefficients u, v with ua + vb = gcd(a, b)."
+        },
+        {
+          "title": "Fermat's little theorem",
+          "body": "For a prime p and integer a not divisible by p, a^(p−1) ≡ 1 (mod p). It proves that every nonzero residue mod p has an inverse, powers the Miller–Rabin primality test, and underlies RSA encryption."
+        },
+        {
+          "title": "Chinese Remainder Theorem",
+          "body": "Sunzi's classic problem asked for n ≡ 2 (mod 3), n ≡ 3 (mod 5), n ≡ 2 (mod 7); the answer is 23 modulo 105. Coprime moduli behave like independent clocks, and their solutions multiply into one residue modulo the product."
+        },
+        {
+          "title": "Euler's totient and unit groups",
+          "body": "φ(n) counts the residues 1..n coprime to n — the size of the multiplicative group (Z/nZ)*. That group is cyclic exactly for n = 1, 2, 4, pᵏ, or 2pᵏ with p an odd prime; φ(36) = 12."
+        }
+      ]
+    }
+  ]
+}

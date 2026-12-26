@@ -1,0 +1,20 @@
+[package]
+name = "lattice-server"
+version = "0.2.0"
+edition = "2021"
+description = "Lattice visual math trainer — Rust API for marathon blitzes and exam grading"
+publish = false
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+mime_guess = "2"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 4
+strip = true
