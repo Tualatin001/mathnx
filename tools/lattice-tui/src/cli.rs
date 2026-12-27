@@ -259,9 +259,9 @@ fn print_wrapped(text: &str, width: usize, indent: &str) {
 fn raw_bank(globals: &Globals, kind: &str) -> Result<(String, String), String> {
     let dir = crate::data::resolve_data_dir(globals.data.as_deref())?;
     let (file, embedded) = match kind {
-        "exams" | "exams.json" => ("exams.json", crate::data::EMBEDDED_EXAMS),
-        "labs" | "labs.json" => ("labs.json", crate::data::EMBEDDED_LABS),
-        "playbooks" | "playbooks.json" => ("playbooks.json", crate::data::EMBEDDED_PLAYBOOKS),
+        "exams" | "exams.yaml" | "exams.json" => ("exams.yaml", crate::data::EMBEDDED_EXAMS),
+        "labs" | "labs.yaml" | "labs.json" => ("labs.yaml", crate::data::EMBEDDED_LABS),
+        "playbooks" | "playbooks.yaml" | "playbooks.json" => ("playbooks.yaml", crate::data::EMBEDDED_PLAYBOOKS),
         other => return Err(format!("unknown data bank '{other}' (use exams, labs or playbooks)")),
     };
     if let Some(d) = dir {
@@ -375,11 +375,13 @@ fn cmd_data(globals: &Globals, args: &[String]) -> Result<i32, String> {
             let a = Args::parse(rest, &["id"], &["raw", "json", "help"])?;
             let kind = a.need_pos(0, "bank (exams|labs|playbooks)")?;
             let (raw, src) = raw_bank(globals, kind)?;
-            let mut val: Value = serde_json::from_str(&raw).map_err(|e| format!("{kind}: invalid JSON: {e}"))?;
+            let mut val: Value = serde_json::from_str(&raw)
+                .or_else(|_| serde_yaml::from_str(&raw).map_err(|e| e.to_string()))
+                .map_err(|e| format!("{kind}: invalid YAML/JSON: {e}"))?;
             if let Some(id) = a.val("id") {
                 let key: &str = match kind {
-                    "exams" | "exams.json" => "exams",
-                    "labs" | "labs.json" => "labs",
+                    "exams" | "exams.yaml" | "exams.json" => "exams",
+                    "labs" | "labs.yaml" | "labs.json" => "labs",
                     _ => "playbooks",
                 };
                 if key == "playbooks" {

@@ -4,11 +4,12 @@
 pub mod data;
 pub mod eval;
 pub mod labs;
-pub mod linalg;
+pub mod legacy;
+pub use lattice_engine::{linalg, tex};
 pub mod model;
 pub mod quiz;
 pub mod rng;
 pub mod save;
-pub mod tex;
+pub mod schema;
 pub mod api;
 pub mod expr;

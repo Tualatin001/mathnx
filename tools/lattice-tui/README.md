@@ -2,7 +2,7 @@
 
 Optional Linux terminal/CLI companion for debugging and headless checks. The main Lattice app is the web stack in the repository root — see `../../README.md`.
 
-**See the math. Then solve it.** A debloated Linux math trainer: one Rust binary with a full terminal app, a scriptable CLI, deterministic exercise engines, editable JSON exercise banks and a built-in selftest.
+**See the math. Then solve it.** A debloated Linux math trainer: one Rust binary with a full terminal app, a scriptable CLI, deterministic exercise engines, editable YAML exercise banks and a built-in selftest.
 
 No browser, no JavaScript, no Python, no screenshots, no intermediaries. Everything you can click in the TUI you can also drive from a pipe or a test.
 
@@ -23,10 +23,10 @@ Requirements: Rust (edition 2024) on Linux/Unix, a UTF-8 terminal of at least 72
 | Area | Contents |
 | --- | --- |
 | **Blitz Arena** | 9 timed modes: Gauss, Determinants, Products, Operative Gauntlet, Trig, Complex, Quaternion, Geometry, Euler Graphs. 3 adaptive tiers, combo/XP scoring, instant checks, hints that keep the task open, worked answer on the second miss. Every mode has a 4-page playbook (Example · Formulas · Algorithm · Refs). |
-| **Exam Hall** | 5 papers, 40 questions (Linear Algebra, Number Theory Olympiad, AMC/AIME Sprint, Calculus & Analysis, Discrete Math). Hints, formula sheet, per-question checking with worked solutions, then a diagnostic report with topic stats, suggestions and full worked review. |
-| **Labs & Drills** | 5 labs, 118 drills: Trig (23), Complex (24), Quaternion (20), Geometry (30), Graphs (21). Each lab has formulas and “beautiful facts” in a side reference panel. |
+| **Exam Hall** | 7 papers, 56 questions (canonical YAML bank shared with the root server and Dioxus edition). Hints, formula sheet, per-question checking with worked solutions, then a diagnostic report with topic stats, suggestions and full worked review. |
+| **Labs & Drills** | 7 labs, 161 drills: Trig (23), Complex (24), Quaternion (20), Geometry (30), Graphs (21), Number Theory (21), Linear Algebra (22). Each lab has formulas and “beautiful facts” in a side reference panel. |
 | **Reference** | All 9 playbooks and all lab formula/fact sheets in one pager. |
-| **Data & Modding** | Every static exercise bank is plain JSON in `data/`. Override any file via `--data DIR` or `LATTICE_DATA`. Inspect, validate, export and initialise banks from the CLI. |
+| **Data & Modding** | Canonical banks are versioned YAML in `../../lattice-rs/data/` (embedded by default). Override any file via `--data DIR` or `LATTICE_DATA` (YAML preferred; legacy JSON accepted). Inspect, validate, export and initialise banks from the CLI. |
 | **Progress** | Local JSON profile: XP, daily goal, day streak, per-mode solved/attempts, recent blitz runs, recent exam attempts, personal bests. |
 
 Blitz tasks are generated algorithmically and are reproducible from `(mode, level, seed)` — see `lattice blitz task ... --seed N`.
@@ -70,7 +70,7 @@ Run `lattice` with no arguments on an interactive terminal (or `lattice tui`).
 - Below 100 columns the reference side panel is hidden; the keys still work.
 
 ### Reference, Data, Stats
-- **Reference:** `↑`/`↓` choose one of 9 playbooks or 5 lab references (`1`–`9`, `a`–`e` also jump); `Enter` opens a pager (`PgUp`/`PgDn`/`←`/`→` page, `↑`/`↓` scroll, `Esc` back).
+- **Reference:** `↑`/`↓` choose one of 9 playbooks or 7 lab references (`1`–`9`, `a`–`g` also jump); `Enter` opens a pager (`PgUp`/`PgDn`/`←`/`→` page, `↑`/`↓` scroll, `Esc` back).
 - **Data & Modding:** active data directory, per-file sources, audit status, modding workflow and CLI cheat-sheet (scrollable).
 - **Progress & Stats:** totals, daily goal bar, per-mode stats, recent blitzes and exam attempts (scrollable).
 
@@ -94,8 +94,8 @@ lattice [GLOBAL OPTIONS] <COMMAND>
 | `data list` | Show each bank file and whether it is external or embedded. |
 | `data stats [--json]` | Counts per exam, lab category, playbook. |
 | `data validate [--json]` | Parse and validate all banks + cross-references. |
-| `data show <exams\|labs\|playbooks> [--id ID]` | Print pretty JSON; `--id` selects one exam, lab or playbook mode. |
-| `data init [DIR] [--force]` | Write editable copies of the three embedded JSON banks. |
+| `data show <exams\|labs\|playbooks> [--id ID]` | Print pretty JSON (parsed from canonical YAML); `--id` selects one exam, lab or playbook mode. |
+| `data init [DIR] [--force]` | Write editable YAML copies of the three embedded banks. |
 | `blitz list [--json]` | List the 9 blitz modes. |
 | `blitz task <mode> [--level 1-3] [--seed N] [--show-answer] [--json]` | Echo a deterministic generated task. Without `--show-answer` no answer leaks (JSON is the public task only). |
 | `blitz check <mode> --level N --seed N --answer "..." [--json]` | Grade an answer against the seeded task; prints hint on a miss. |
@@ -143,10 +143,10 @@ lattice selftest --seeds 25
 ## Exercise data & modding
 
 ```
-data/
-  exams.json       5 papers / 40 questions (prompts in TeX subset, hints, answers, solutions, suggestions, formula sheets)
-  labs.json        5 labs / 118 drills (prompt, hint, solution, explanation, numeric answers or options) + formulas + facts
-  playbooks.json   9 blitz playbooks × 4 pages (Example, Formulas, Algorithm, Refs)
+lattice-rs/data/     canonical YAML (embedded; schema + version headers)
+  exams.yaml       7 papers / 56 questions (prompts in TeX subset, hints, answers, solutions, suggestions, formula sheets)
+  labs.yaml        7 labs / 161 drills (prompt, hint, solution, explanation, numeric answers or options) + formulas + facts
+  playbooks.yaml   9 blitz playbooks × 4 pages (Example, Formulas, Algorithm, Refs)
 ```
 
 **Resolution order for the data directory:**
@@ -160,17 +160,17 @@ Missing files fall back to embedded defaults per file, so a partial override is 
 
 ```sh
 lattice data init ./my-data        # write editable copies
-$EDITOR ./my-data/labs.json
+$EDITOR ./my-data/labs.yaml
 lattice --data ./my-data data validate
 lattice --data ./my-data tui
 ```
 
-Useful inspection commands: `data stats`, `data show exams --id …`, `data show labs --id trig`, `data show playbooks --id quaternion`, `exams show … --full`, `labs show trig --solutions`. Both `exams.json` and `labs.json` are validated for unique ids, answer shapes, choice ranges, numeric consistency and non-empty hints/solutions/explanations; `playbooks.json` must cover every blitz mode.
+Useful inspection commands: `data stats`, `data show exams --id …`, `data show labs --id trig`, `data show playbooks --id quaternion`, `exams show … --full`, `labs show trig --solutions`. Both `exams.yaml` and `labs.yaml` are validated for unique ids, answer shapes, choice ranges, numeric consistency and non-empty hints/solutions/explanations; `playbooks.yaml` must cover every blitz mode and all three enforce their `schema`/`version` headers. Legacy `.json` files in a custom `--data` directory are still accepted.
 
 **Progress file:** `--state FILE` › `LATTICE_STATE` › `$XDG_DATA_HOME/lattice/progress.json` › `$HOME/.local/share/lattice/progress.json` › `./lattice-progress.json`. It is plain JSON; use `--state` to isolate experiments or tests.
 
-### Optional extension bundle
-`../../aux/extensions/` holds an optional extra bank (Trig/Complex/Geometry Checkpoint, MATH Level 4–5 Challenge, and a Number Theory Lab with 21 drills). It merges the debug app's core banks into `../../aux/extensions/out/` and validates the result with the same binary:
+### Extension bundle provenance
+The optional extension pack (Trig/Complex/Geometry Checkpoint, MATH Level 4–5 Challenge, Number Theory Lab and Linear Algebra Lab) is now merged into the canonical `lattice-rs/data/*.yaml` banks. Historical build artifacts remain under `../../aux/extensions/out/` for provenance:
 
 ```sh
 python3 ../../aux/extensions/build_data.py --validate --bin ./target/release/lattice
@@ -185,20 +185,17 @@ python3 ../../aux/extensions/build_data.py --validate --bin ./target/release/lat
 ```
 src/
   main.rs      entry point, global flags, SIGPIPE handling, TTY autodetect
-  blitz.rs     SplitMix64 Rng, 9 mode generators, hints, session engine, scoring, summaries, seeded preview
-  exams.rs     exam bank validation, question checking, report + suggestions
-  labs.rs      lab bank validation and drill grading
-  data.rs      embedded/external JSON loading, playbook validation, audit, init
-  tex.rs       TeX-subset → Unicode renderer (fractions, roots, matrices/cases, powers, Greek, relations)
+  labs.rs      lab bank validation and drill grading (canonical YAML + legacy JSON)
+  data.rs      embedded/external YAML loading, playbook validation, audit, init
   render.rs    plain-text rendering of blitz tasks (systems, determinants, vectors, quaternion pairs, expressions)
   store.rs     progress JSON, XP/streak/daily goal, recent runs/attempts
   cli.rs       argument parsing and every command (incl. selftest and line REPLs)
   tui.rs       terminal primitives (raw mode, ANSI frame buffer, keys) and all TUI flows
-  linalg.rs    exact Frac, Bareiss determinant, RREF/solve, products, number parsing
   util.rs      word wrapping / centering
 tests/cli.rs   end-to-end binary tests: blitz determinism/checks/sim, exams, labs play/state, data modding, selftest, TTY guard
 ```
 
+- **Shared engines.** `blitz`, `exams`, `linalg` and `tex` live in the workspace crate `../../lattice-rs/crates/engine` (`lattice-engine`) and are consumed unchanged by this TUI, the root JSON server and the Dioxus server.
 - **Deterministic by construction.** All blitz tasks come from a seeded SplitMix64 RNG in-tree, so `blitz task --seed`, `blitz check --seed`, `blitz sim`, `selftest` and unit tests are reproducible. No `rand` dependency.
 - **One grading path.** TUI, CLI and selftest share `blitz::grade_expected`, `exams::check_question`/`build_report`, `labs::check_lab_task` and `store::Store`.
 - **Selftest as foundation.** `lattice selftest --seeds 25` runs thousands of assertions across every bank and generator; `tests/cli.rs` exercises the compiled binary end-to-end. Use these before/after editing data or generators.
@@ -211,7 +208,7 @@ tests/cli.rs   end-to-end binary tests: blitz determinism/checks/sim, exams, lab
 - Blitz task generation, exam checking, lab grading, XP/streak logic and progress tracking remain fully functional offline.
 
 ### Development loop
-1. Edit code or `data/*.json`.
+1. Edit code or canonical `../../lattice-rs/data/*.yaml`.
 2. `cargo test --offline` — unit tests plus binary-level integration tests.
 3. `lattice selftest --seeds 25` — data and engine audit.
 4. `lattice blitz task … --show-answer` / `lattice data show …` — inspect any exercise without launching anything.

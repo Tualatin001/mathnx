@@ -19,7 +19,7 @@ use crate::state::{AppCtx, Route};
 use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
 use lattice_core::data;
-use lattice_core::save::{SaveData, SaveFile};
+use lattice_core::save::SaveFile;
 
 fn main() {
     dioxus::launch(App);
@@ -27,19 +27,43 @@ fn main() {
 
 #[component]
 fn App() -> Element {
-    let save = use_signal(state::load_initial_save);
+    let initial = use_hook(state::load_initial_state);
+    let initial_save = initial.save.clone();
+    let initial_revision = initial.revision;
+    let initial_updated_at = initial.updated_at;
+    let migrated = initial.migrated;
+    let save = use_signal(move || initial_save);
+    let revision = use_signal(move || initial_revision);
+    let updated_at = use_signal(move || initial_updated_at);
+    let sync_due = use_signal(|| 0.0f64);
+    let syncing = use_signal(|| false);
+    let retry_backoff = use_signal(|| 1000u32);
     let day = use_signal(api::today_string);
     let route = use_signal(|| Route::parse(&state::current_hash()));
     let toast = use_signal(|| Option::<String>::None);
-    let api_status = use_signal(|| "YAML saved · local");
+    let api_status = use_signal(|| "Saved · local");
     let quiz_play = use_signal(|| Option::<state::QuizSession>::None);
     let quiz_topic = use_signal(|| "mixed".to_string());
     let blitz_duration = use_signal(|| 300u32);
-    let ctx = AppCtx { save, route, toast, api_status, quiz_play, quiz_topic, day, blitz_duration };
+    let ctx = AppCtx {
+        save,
+        revision,
+        updated_at,
+        sync_due,
+        syncing,
+        retry_backoff,
+        route,
+        toast,
+        api_status,
+        quiz_play,
+        quiz_topic,
+        day,
+        blitz_duration,
+    };
     use_context_provider(|| ctx);
     let mut show_save = use_signal(|| false);
     let mut save_yaml_text = use_signal(String::new);
-    let server_yaml_text = use_signal(String::new);
+    let mut server_yaml_text = use_signal(String::new);
 
     // Browser back/forward + manual hash edits update the route signal.
     use_hook(move || {
@@ -85,22 +109,68 @@ fn App() -> Element {
             });
         }
     });
-    // Best-effort initial sync with the YAML server save (only if local save is fresh).
+    // Cross-tab localStorage sync: adopt newer YAML saves written by another tab.
     use_hook(move || {
-        let mut api_status = api_status;
-        spawn(async move {
-            let fresh = save.read().xp == 0 && save.read().solved == 0;
-            if !fresh { return; }
-            if let Ok(raw) = api::api_get_yaml("/api/save").await {
-                if let Ok(file) = SaveFile::from_yaml(&raw) {
-                    if file.save.xp > 0 || file.save.solved > 0 {
-                        let mut sig = save;
-                        sig.set(file.save);
-                        api_status.set("Loaded YAML save ← server");
-                    }
+        let sync_ctx = ctx;
+        api::on_storage_change(move |key, value| {
+            let (Some(key), Some(value)) = (key, value) else { return; };
+            let profile = sync_ctx.current_profile_id();
+            if key != state::local_save_key(&profile) { return; }
+            let Ok(file) = SaveFile::from_yaml(&value) else { return; };
+            let current_rev = *sync_ctx.revision.read();
+            let current_upd = *sync_ctx.updated_at.read();
+            if file.revision > current_rev || (file.revision == current_rev && file.updated_at > current_upd) {
+                let target_profile = sync_ctx.current_profile_id();
+                let pending = !state::load_outbox(&target_profile).is_empty();
+                if pending {
+                    let mut merged = sync_ctx.save.read().clone();
+                    merged.merge_progress(&file.save);
+                    let new_rev = file.revision.max(current_rev).saturating_add(1);
+                    let now = state::now_ms_u64();
+                    let env = state::envelope_from_parts(merged.clone(), new_rev, now);
+                    let mut sig = sync_ctx.save;
+                    sig.set(merged);
+                    let mut rev = sync_ctx.revision;
+                    rev.set(new_rev);
+                    let mut upd = sync_ctx.updated_at;
+                    upd.set(now);
+                    state::write_local_envelope(&target_profile, &env);
+                    let _ = state::enqueue_outbox(&target_profile, env);
+                    let mut due = sync_ctx.sync_due;
+                    due.set(api::now_ms() + 50.0);
+                    let mut status = sync_ctx.api_status;
+                    status.set("Merged another tab · sync pending");
+                } else {
+                    sync_ctx.adopt_envelope(&file, "Synced from another tab");
                 }
             }
         });
+    });
+    // Initial reconcile with the server save, then legacy / offline notices.
+    use_hook(move || {
+        let boot_ctx = ctx;
+        if let Some(kind) = migrated {
+            if kind == "legacy-js" {
+                boot_ctx.notify("Imported legacy progress into versioned YAML save");
+            } else {
+                boot_ctx.notify("Migrated save to per-profile YAML key");
+            }
+        }
+        spawn(async move {
+            state::initial_sync(boot_ctx).await;
+        });
+    });
+    // Debounced sync worker: flushes the offline outbox after save.autosave_ms.
+    let worker_ctx = ctx;
+    use_future(move || async move {
+        loop {
+            TimeoutFuture::new(50).await;
+            let due = *worker_ctx.sync_due.read();
+            let busy = *worker_ctx.syncing.read();
+            if due > 0.0 && api::now_ms() >= due && !busy {
+                state::flush_sync(worker_ctx).await;
+            }
+        }
     });
 
     let current = route.read().clone();
@@ -110,6 +180,10 @@ fn App() -> Element {
     let status_str = *api_status.read();
     let toast_val = toast.read().clone();
     let nav_routes = data::app_config().routes.clone();
+    let profile_now = save.read().profile_id();
+    let local_key_now = state::local_save_key(&profile_now);
+    let rev_now = *revision.read();
+    let updated_now = *updated_at.read();
 
     rsx! {
         div { class: "shell",
@@ -136,8 +210,9 @@ fn App() -> Element {
                         class: "pill-btn",
                         title: "{status_str}",
                         onclick: move |_| {
-                            let file = SaveFile { version: 1, saved_at: None, save: save.read().clone() };
+                            let file = state::envelope_from_parts(save.read().clone(), *revision.read(), *updated_at.read());
                             save_yaml_text.set(file.to_yaml());
+                            server_yaml_text.set(String::new());
                             show_save.set(true);
                         },
                         "YAML"
@@ -162,12 +237,19 @@ fn App() -> Element {
                     div { class: "modal-card save-modal",
                         header { class: "modal-head",
                             div {
-                                div { class: "eyebrow", "YAML SAVE · lattice.rs.save.v1" }
+                                div { class: "eyebrow", "YAML SAVE · lattice.save v1 · REV {rev_now}" }
                                 h2 { "Save, sync & inspect" }
                             }
                             button { class: "icon-btn", onclick: move |_| show_save.set(false), "✕" }
                         }
-                        p { class: "muted", "Local save is YAML in localStorage; the same YAML document syncs to /api/save via POST." }
+                        p { class: "muted",
+                            "Profile "
+                            strong { "{profile_now}" }
+                            " · local key "
+                            code { "{local_key_now}" }
+                            " · revision {rev_now} · updated_at {updated_now} ms · {status_str}"
+                        }
+                        p { class: "muted", "Local save is a versioned YAML envelope in localStorage. Commits sync after save.autosave_ms ({data::app_config().save.autosave_ms} ms); offline changes stay in the per-profile outbox until the YAML API is reachable. Revisions resolve conflicts monotonically." }
                         textarea {
                             class: "yaml-box",
                             rows: "14",
@@ -176,7 +258,7 @@ fn App() -> Element {
                             oninput: move |e| save_yaml_text.set(e.value()),
                         }
                         if !server_yaml_text.read().is_empty() {
-                            div { class: "eyebrow", "SERVER RESPONSE" }
+                            div { class: "eyebrow", "YAML API RESPONSE" }
                             pre { class: "yaml-pre", "{server_yaml_text}" }
                         }
                         div { class: "modal-actions",
@@ -184,20 +266,11 @@ fn App() -> Element {
                                 class: "btn btn-primary",
                                 onclick: move |_| {
                                     let yaml = save_yaml_text.read().clone();
-                                    match SaveFile::from_yaml(&yaml) {
+                                    match SaveFile::from_yaml_strict(&yaml) {
                                         Ok(file) => {
-                                            let text = file.to_yaml();
-                                            api::save_local_yaml(state::SAVE_KEY, &text);
-                                            ctx.set_save(file.save);
-                                            let mut st = api_status;
-                                            let mut srv = server_yaml_text;
-                                            spawn(async move {
-                                                match api::api_post_yaml("/api/save", &text).await {
-                                                    Ok(resp) => { srv.set(resp); st.set("YAML saved · server synced"); }
-                                                    Err(e) => { srv.set(format!("error: {e}")); st.set("YAML saved · local"); }
-                                                }
-                                            });
-                                            ctx.notify("Save YAML applied");
+                                            let env = ctx.apply_edited_envelope(file);
+                                            save_yaml_text.set(env.to_yaml());
+                                            ctx.notify("Save YAML applied — sync queued");
                                         }
                                         Err(e) => ctx.notify(format!("Invalid save YAML: {e}")),
                                     }
@@ -207,17 +280,22 @@ fn App() -> Element {
                             button {
                                 class: "btn btn-ghost",
                                 onclick: move |_| {
+                                    let profile = save.read().profile_id();
                                     let mut srv = server_yaml_text;
                                     spawn(async move {
-                                        match api::api_get_yaml("/api/save").await {
-                                            Ok(raw) => {
-                                                srv.set(raw.clone());
-                                                if let Ok(file) = SaveFile::from_yaml(&raw) {
-                                                    ctx.set_save(file.save.clone());
-                                                    api::save_local_yaml(state::SAVE_KEY, &raw);
-                                                    ctx.notify("Loaded YAML save from server");
+                                        match api::api_request_yaml("GET", &format!("/api/save?profile={profile}"), None).await {
+                                            Ok(resp) if resp.status == 200 => {
+                                                srv.set(resp.body.clone());
+                                                match SaveFile::from_yaml(&resp.body) {
+                                                    Ok(file) => {
+                                                        ctx.adopt_server_envelope(&file);
+                                                        save_yaml_text.set(resp.body.clone());
+                                                        ctx.notify("Loaded server save");
+                                                    }
+                                                    Err(e) => ctx.notify(format!("Invalid server save YAML: {e}")),
                                                 }
                                             }
+                                            Ok(resp) => srv.set(format!("HTTP {}: {}", resp.status, resp.body)),
                                             Err(e) => srv.set(format!("error: {e}")),
                                         }
                                     });
@@ -227,7 +305,7 @@ fn App() -> Element {
                             button {
                                 class: "btn btn-ghost",
                                 onclick: move |_| {
-                                    let yaml = SaveFile { version: 1, saved_at: None, save: save.read().clone() }.to_yaml();
+                                    let yaml = ctx.envelope().to_yaml();
                                     api::copy_to_clipboard(&yaml);
                                     ctx.notify("YAML save copied to clipboard");
                                 },
@@ -236,11 +314,8 @@ fn App() -> Element {
                             button {
                                 class: "btn btn-ghost",
                                 onclick: move |_| {
-                                    let fresh = SaveData::default();
-                                    ctx.set_save(fresh);
-                                    let yaml = SaveFile { version: 1, saved_at: None, save: SaveData::default() }.to_yaml();
-                                    api::save_local_yaml(state::SAVE_KEY, &yaml);
-                                    save_yaml_text.set(yaml);
+                                    ctx.reset_progress();
+                                    save_yaml_text.set(ctx.envelope().to_yaml());
                                     ctx.notify("Progress reset");
                                 },
                                 "Reset progress"

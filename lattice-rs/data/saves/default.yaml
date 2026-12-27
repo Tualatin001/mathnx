@@ -1,10 +1,15 @@
-# Default Lattice save document (also written by the UI to localStorage and
-# POSTed to /api/save as YAML). Every field has a serde default.
+# Default Lattice save envelope (also written by the UI to localStorage and
+# POSTed to /api/save?profile=default as YAML). revision + updated_at implement
+# optimistic sync; save.autosave_ms debounces writes and offline changes stay in
+# the browser outbox until flushed.
+schema: lattice.save
 version: 1
-saved_at: null
+revision: 0
+updated_at: 0
 save:
   version: 1
   profile:
+    id: default
     name: Learner
     theme: paper
     daily_goal: 60

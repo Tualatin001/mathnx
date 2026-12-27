@@ -39,10 +39,11 @@ Browser                                    Rust server (server/)
 │ index.html                    │          │ main.rs  routes + static host│
 │ js/app.js  hash router        │          │  ├─ /api/health              │
 │  ├─ views/*  8 workspaces     │  fetch   │  ├─ /api/blitz/*  blitz.rs   │
-│  ├─ quiz/*   banks + runner   │ ───────▶ │  ├─ /api/exams/*  exams.rs   │
-│  ├─ labs/*   workbench+drills │          │  └─ data/exams.json (7×8 Q)  │
-│  ├─ animations/* (14)         │          │ linalg.rs  exact kernels     │
-│  ├─ math/*   parser+TeX       │          └──────────────────────────────┘
+│  ├─ quiz/*   banks + runner   │ ───────▶ │  ├─ /api/exams/*  exams      │
+│  ├─ labs/*   workbench+drills │          │  └─ lattice-engine crate     │
+│  ├─ animations/* (14)         │          │     blitz · exams · linalg ·  │
+│  ├─ math/*   parser+TeX       │          │     tex  (shared Rust core)   │
+│  └─ store.js · arena-store.js │          └──────────────────────────────┘
 │  ├─ graph/*  canvas stages    │                        ▲
 │  └─ store.js · arena-store.js │                        │ static files
 │     course-store.js · theme   │          repo root: index.html · css/ · js/
@@ -106,7 +107,8 @@ Keyboard: `1–8` routes · `?` field guide · `Enter` check/next · `H` hint ·
 
 Tertiary: `aux/` (research, content packs, audits, prototypes) · `tools/lattice-tui/README.md` (debug TUI).
 
-Pure Rust + Dioxus + YAML edition: [`lattice-rs/README.md`](lattice-rs/README.md).
+Pure Rust + Dioxus + YAML edition: [`lattice-rs/README.md`](lattice-rs/README.md).  
+Shared Rust engines: `lattice-rs/crates/engine` (`blitz`, `exams`, `linalg`, `tex`) consumed by this server, the TUI and the Dioxus server. Canonical content YAML + schemas + explicit scope: `lattice-rs/data/`, `lattice-rs/schemas/`, drift check `python3 lattice-rs/scripts/check_drift.py`. The Rust edition can import legacy JS localStorage progress into its versioned YAML save.
 
 ---
 
@@ -121,7 +123,7 @@ Shapes: `docs/ARCHITECTURE.md` §4. Reset: clear site data.
 index.html · css/{styles,animations}.css · assets/fonts/
 js/{app,api,focus,icons,store,theme,ui,arena-store}.js
 js/{views,quiz,quiz/auxgen,animations,labs,trainer,math,graph,data}/
-server/{Cargo.toml,src/*.rs,data/exams.json}
+server/{Cargo.toml,src/main.rs} · lattice-rs/crates/engine/ (shared engines)
 tests/quiz.test.mjs · tools/lattice-tui/ · aux/ · docs/
 ```
 
@@ -130,7 +132,7 @@ tests/quiz.test.mjs · tools/lattice-tui/ · aux/ · docs/
 - **Add quiz family** → generator `{id, gen(rng, level)}` in `js/quiz/{banks,calculus}.js`; register in `RAW_BANKS` / `CALC_GENERATORS`.
 - **Add curated gem** → append def in `js/quiz/curated.js`.
 - **Add lesson/animation/lab/path** → see `docs/ARCHITECTURE.md` §6.
-- **Add exam paper** → edit `server/data/exams.json`; restart server.
+- **Add exam paper** → edit canonical `lattice-rs/data/exams.yaml` (schema `lattice.exams`); restart server.
 - **Expression syntax** → Studio `?` → *Graph syntax* tab (operators, implicit multiplication, functions, param/polar, transforms).
 
 ## Credits

@@ -106,7 +106,7 @@ Mini-lessons: `js/labs/lessons.js` (`LAB_LESSONS`, 6 labs); drill runtime: `js/l
 
 ---
 
-## 6 · Exam hall (`server/data/exams.json`)
+## 6 · Exam hall (canonical `lattice-rs/data/exams.yaml`; legacy JS app is drift-checked)
 
 | id | Paper | Time | Qs | Focus |
 | --- | --- | --- | --- | --- |

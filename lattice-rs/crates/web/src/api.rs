@@ -18,29 +18,79 @@ pub fn save_local_yaml(key: &str, yaml: &str) {
     }
 }
 
-pub async fn api_get_yaml(path: &str) -> Result<String, String> {
-    let resp = Request::get(path).send().await.map_err(|e| format!("network: {e}"))?;
-    let status = resp.status();
-    let text = resp.text().await.map_err(|e| format!("read: {e}"))?;
-    if !(200..300).contains(&status) {
-        return Err(format!("HTTP {status}: {}", text.lines().take(3).collect::<Vec<_>>().join(" ")));
+pub fn remove_local_yaml(key: &str) {
+    if let Some(ls) = local_storage() {
+        let _ = ls.remove_item(key);
     }
-    Ok(text)
+}
+
+#[derive(Clone, Debug, serde::Deserialize, Default)]
+pub struct YamlError {
+    #[serde(default)]
+    pub error: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub body: String,
+}
+
+/// Raw YAML HTTP request: network errors are `Err`, while any HTTP status is
+/// returned in `HttpResponse` so sync callers can handle 409 conflicts.
+pub async fn api_request_yaml(method: &str, path: &str, body: Option<&str>) -> Result<HttpResponse, String> {
+    let resp = match (method.eq_ignore_ascii_case("GET"), body) {
+        (true, _) => Request::get(path)
+            .header("Accept", "application/yaml")
+            .send()
+            .await
+            .map_err(|e| format!("network: {e}"))?,
+        (false, Some(text)) => Request::post(path)
+            .header("Content-Type", "application/yaml")
+            .header("Accept", "application/yaml")
+            .body(text.to_string())
+            .map_err(|e| format!("request: {e}"))?
+            .send()
+            .await
+            .map_err(|e| format!("network: {e}"))?,
+        (false, None) => Request::post(path)
+            .header("Content-Type", "application/yaml")
+            .header("Accept", "application/yaml")
+            .send()
+            .await
+            .map_err(|e| format!("network: {e}"))?,
+    };
+    let status = resp.status();
+    let body = resp.text().await.map_err(|e| format!("read: {e}"))?;
+    Ok(HttpResponse { status, body })
+}
+
+pub async fn api_get_yaml(path: &str) -> Result<String, String> {
+    let resp = api_request_yaml("GET", path, None).await?;
+    if !(200..300).contains(&resp.status) {
+        return Err(format!("HTTP {}: {}", resp.status, resp.body.lines().take(3).collect::<Vec<_>>().join(" ")));
+    }
+    Ok(resp.body)
 }
 
 pub async fn api_post_yaml(path: &str, body: &str) -> Result<String, String> {
-    let req = Request::post(path)
-        .header("Content-Type", "application/yaml")
-        .header("Accept", "application/yaml")
-        .body(body.to_string())
-        .map_err(|e| format!("request: {e}"))?;
-    let resp = req.send().await.map_err(|e| format!("network: {e}"))?;
-    let status = resp.status();
-    let text = resp.text().await.map_err(|e| format!("read: {e}"))?;
-    if !(200..300).contains(&status) {
-        return Err(format!("HTTP {status}: {}", text.lines().take(3).collect::<Vec<_>>().join(" ")));
+    let resp = api_request_yaml("POST", path, Some(body)).await?;
+    if !(200..300).contains(&resp.status) {
+        return Err(format!("HTTP {}: {}", resp.status, resp.body.lines().take(3).collect::<Vec<_>>().join(" ")));
     }
-    Ok(text)
+    Ok(resp.body)
+}
+
+/// Listen to cross-tab localStorage changes (used for YAML save multi-tab sync).
+pub fn on_storage_change<F: FnMut(Option<String>, Option<String>) + 'static>(mut f: F) {
+    let Some(win) = web_sys::window() else { return; };
+    let closure = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::StorageEvent)>::new(
+        move |event: web_sys::StorageEvent| {
+            f(event.key(), event.new_value());
+        },
+    );
+    let _ = win.add_event_listener_with_callback("storage", closure.as_ref().unchecked_ref());
+    closure.forget();
 }
 
 pub fn today_string() -> String {

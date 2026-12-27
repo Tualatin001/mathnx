@@ -1,24 +1,23 @@
 //! lattice-server — pure Rust axum server:
 //!   • YAML REST API (`application/yaml`) for quiz generation, saves, exams & blitz
 //!   • static host for the built Dioxus/WASM frontend (`dist/`)
-//!   • YAML save persistence (`saves/profile.yaml`)
-
-mod blitz;
-mod exams;
+//!   • YAML save persistence (`saves/<profile>.yaml`, versioned revisions)
 
 use axum::body::Body;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::http::{Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
-use blitz::{AnswerRequest, BlitzErr, BlitzStore, FinishRequest, StartRequest};
-use exams::{CheckRequest, ExamBank, SubmitRequest};
+mod save;
+use save::{parse_save_envelope, read_or_default, validate_profile_id, SaveWrite};
+use lattice_engine::blitz::{self, AnswerRequest, BlitzErr, BlitzStore, FinishRequest, StartRequest};
 use lattice_core::api::*;
+use lattice_engine::exams::{self, CheckRequest, ExamBank, SubmitRequest};
 use lattice_core::data;
 use lattice_core::model::Task;
-use lattice_core::save::{SaveData, SaveFile};
+use lattice_core::save::SAVE_VERSION;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -31,10 +30,14 @@ struct AppState {
     blitz: Arc<Mutex<BlitzStore>>,
     static_dir: Arc<PathBuf>,
     saves_dir: Arc<PathBuf>,
+    save_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Serialize)]
 struct ExamsList { exams: Vec<exams::ExamSummary> }
+
+#[derive(serde::Deserialize, Default)]
+struct SaveQuery { profile: Option<String> }
 
 fn err(status: StatusCode, msg: impl Into<String>) -> Response {
     let body = serde_yaml::to_string(&ErrorResponse::new(msg)).unwrap_or_else(|_| "error: unknown\n".into());
@@ -133,52 +136,52 @@ async fn quiz_generate(body: String) -> Response {
     })
 }
 
-async fn get_save(State(state): State<Arc<AppState>>) -> Response {
-    let path = state.saves_dir.join("profile.yaml");
-    let file = match std::fs::read_to_string(&path) {
-        Ok(raw) => match SaveFile::from_yaml(&raw) {
-            Ok(f) => f,
-            Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, format!("saved YAML is corrupt: {e}")),
-        },
-        Err(_) => SaveFile { version: 1, saved_at: None, save: SaveData::default() },
-    };
-    yaml_ok(&file)
+fn yaml_status<T: Serialize>(status: StatusCode, value: &T) -> Response {
+    match serde_yaml::to_string(value) {
+        Ok(body) => Response::builder()
+            .status(status)
+            .header(CONTENT_TYPE, YAML_TYPE)
+            .header(CACHE_CONTROL, "no-store")
+            .body(Body::from(body))
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, format!("YAML serialization failed: {e}")),
+    }
 }
 
-async fn post_save(State(state): State<Arc<AppState>>, body: String) -> Response {
-    if body.trim().is_empty() {
-        return err(StatusCode::BAD_REQUEST, "empty YAML body for save");
-    }
-    // Accept either a SaveFile envelope (`save:` + `version:`) or a bare SaveData document.
-    let mut file: SaveFile = match serde_yaml::from_str::<SaveFile>(&body) {
-        Ok(f) if !f.save.profile.name.is_empty() || body.contains("\nsave:") || body.starts_with("save:") => f,
-        _ => match serde_yaml::from_str::<SaveData>(&body) {
-            Ok(s) => SaveFile::new(s),
-            Err(e) => return err(StatusCode::BAD_REQUEST, format!("invalid save YAML: {e}")),
-        },
+async fn get_save(State(state): State<Arc<AppState>>, Query(query): Query<SaveQuery>) -> Response {
+    let profile = match validate_profile_id(query.profile.as_deref()) {
+        Ok(p) => p,
+        Err(e) => return err(StatusCode::BAD_REQUEST, e),
     };
-    file.version = lattice_core::save::SAVE_VERSION;
-    let saved_at = format!("unix:{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0));
-    file.saved_at = Some(saved_at.clone());
-    let yaml = match serde_yaml::to_string(&file) {
-        Ok(y) => y,
-        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, format!("save serialization failed: {e}")),
+    let _guard = state.save_lock.lock().await;
+    match read_or_default(&state.saves_dir, &profile).await {
+        Ok(file) => yaml_ok(&file),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+async fn post_save(State(state): State<Arc<AppState>>, Query(query): Query<SaveQuery>, body: String) -> Response {
+    let profile = match validate_profile_id(query.profile.as_deref()) {
+        Ok(p) => p,
+        Err(e) => return err(StatusCode::BAD_REQUEST, e),
     };
-    if let Err(e) = std::fs::create_dir_all(&*state.saves_dir) {
-        return err(StatusCode::INTERNAL_SERVER_ERROR, format!("cannot create saves dir: {e}"));
+    let incoming = match parse_save_envelope(&body) {
+        Ok(file) => file,
+        Err(e) => return err(StatusCode::BAD_REQUEST, e),
+    };
+    let _guard = state.save_lock.lock().await;
+    match save::write_envelope(&state.saves_dir, &profile, incoming).await {
+        Ok(SaveWrite::Written { envelope, path, bytes }) => yaml_ok(&SaveResponse {
+            ok: true,
+            path: path.display().to_string(),
+            version: SAVE_VERSION,
+            revision: envelope.revision,
+            updated_at: envelope.updated_at,
+            bytes,
+        }),
+        Ok(SaveWrite::Conflict(current)) => yaml_status(StatusCode::CONFLICT, &current),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
     }
-    let path = state.saves_dir.join("profile.yaml");
-    let tmp = state.saves_dir.join("profile.yaml.tmp");
-    if let Err(e) = std::fs::write(&tmp, yaml.as_bytes()).and_then(|_| std::fs::rename(&tmp, &path)) {
-        return err(StatusCode::INTERNAL_SERVER_ERROR, format!("cannot write save: {e}"));
-    }
-    yaml_ok(&SaveResponse {
-        ok: true,
-        path: path.display().to_string(),
-        saved_at,
-        version: file.version,
-        bytes: yaml.len(),
-    })
 }
 
 async fn exams_list(State(state): State<Arc<AppState>>) -> Response {
@@ -365,13 +368,15 @@ async fn main() {
         .unwrap_or_else(|| cfg.server.host.clone());
     let static_dir = resolve_static_dir(&dist_cli);
     let saves_dir = resolve_saves_dir(&saves_cli);
-    let bank = ExamBank::load();
+    let bank = ExamBank::from_yaml(lattice_core::data::EXAMS_YAML)
+        .expect("canonical data/exams.yaml is valid");
     let exams_count = bank.summaries().len();
     let state = Arc::new(AppState {
         bank: Arc::new(bank),
         blitz: Arc::new(Mutex::new(BlitzStore::new())),
         static_dir: Arc::new(static_dir.clone()),
         saves_dir: Arc::new(saves_dir.clone()),
+        save_lock: Arc::new(tokio::sync::Mutex::new(())),
     });
     let app = Router::new()
         .route("/api/health", get(health))

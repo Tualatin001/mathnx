@@ -1,22 +1,24 @@
 # Topic registry — mirrors the web app topics + generator counts.
+schema: lattice.topics
+version: 1
 counts:
-  procedural: 147
+  procedural: 55
   curated: 36
-  all: 183
+  all: 91
 topics:
 - id: mixed
   name: Mixed Everything
   icon: spark
   color: '#3B63F6'
   desc: Balanced interleaving across every topic — the best daily workout.
-  count: 183
+  count: 91
   is_procedural: false
 - id: calculus
   name: Calculus
   icon: function
   color: '#7A54E8'
   desc: Limits, derivatives, integrals, series, ODEs and applications — procedural + curated gems.
-  count: 92
+  count: 39
   is_procedural: true
 - id: curated
   name: Interesting Problems
@@ -31,61 +33,61 @@ topics:
   icon: transform
   color: '#FF6B4A'
   desc: Determinants, inverses, eigenvalues, matrix–vector products and linear systems.
-  count: 7
+  count: 4
   is_procedural: true
 - id: probability
   name: Probability & Counting
   icon: shapes
   color: '#C0266D'
   desc: Birthday matches, dice maxima, coupon collector, binomial counts, Catalan paths, derangements and inclusion–exclusion.
-  count: 8
+  count: 4
   is_procedural: true
 - id: numbertheory
   name: Number Theory
   icon: shapes
   color: '#10B981'
   desc: Power cycles, divisors, totients, CRT and linear congruences.
-  count: 15
+  count: 9
   is_procedural: true
 - id: trig
   name: Trigonometry
   icon: orbit
   color: '#3B63F6'
   desc: Identities, quadrant signs, waves, equations and triangles.
-  count: 6
+  count: 3
   is_procedural: true
 - id: complex
   name: Complex Numbers
   icon: spark
   color: '#855CF8'
   desc: Products, quotients, moduli, powers, roots of unity and arguments.
-  count: 10
+  count: 4
   is_procedural: true
 - id: quaternion
   name: Quaternions
   icon: layers
   color: '#D6820B'
   desc: Norms, Hamilton products, pure squares and 3D rotation actions.
-  count: 8
+  count: 4
   is_procedural: true
 - id: geometry
   name: Geometry
   icon: shapes
   color: '#0E9E7B'
   desc: Distances, section formula, centres, conics, circles and determinants.
-  count: 14
+  count: 8
   is_procedural: true
 - id: graphs
   name: Graphs & Euler
   icon: transform
   color: '#0D9FBD'
   desc: Euler faces, trees, handshake lemma, planar bounds, duals and planarity.
-  count: 11
+  count: 5
   is_procedural: true
 - id: patterns
   name: Patterns & Tricks
   icon: calculator
   color: '#E29212'
   desc: Difference of squares, near-100 products, squares ending in 5 and series tricks.
-  count: 12
+  count: 11
   is_procedural: true

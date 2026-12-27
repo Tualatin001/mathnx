@@ -8,6 +8,7 @@
  * Run: node aux/polish/audit_content.mjs
  */
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { generateQuestions, generateDailyMix, TOPIC_IDS, QUIZ_TOPICS, getTopicGenerators, allGenerators } from '../../js/quiz/banks.js';
 import { CURATED_BANK_DEFS } from '../../js/quiz/curated.js';
 import { CURATED_GOLD_DEFS } from '../../js/quiz/curated_gold.js';
@@ -174,10 +175,15 @@ for (const u of CALC_UNITS) scanLesson('calc-unit', u.id, u.lesson);
 for (const c of [CALCULUS_COURSE, EXTRA_LESSONS]) for (const l of c.lessons) scanLesson(c.id, l.id, l);
 
 // ---------------------------------------------------------------------------
-// 4) Exam bank (server/data/exams.json) TeX + structure
+// 4) Exam bank (canonical lattice-rs/data/exams.yaml) TeX + structure
 // ---------------------------------------------------------------------------
 try {
-  const exams = JSON.parse(fs.readFileSync(new URL('../../server/data/exams.json', import.meta.url), 'utf8')).exams;
+  const examYaml = new URL('../../lattice-rs/data/exams.yaml', import.meta.url).pathname;
+  const exams = JSON.parse(execFileSync('python3', [
+    '-c',
+    'import sys, json, yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1]))["exams"]))',
+    examYaml,
+  ], { encoding: 'utf8' }));
   const prompts = new Map();
   for (const ex of exams) {
     for (const q of ex.questions) {

@@ -18,4 +18,4 @@ gloo-timers = { version = "0.3", features = ["futures"] }
 serde = { workspace = true }
 serde_yaml = { workspace = true }
 serde_json = { workspace = true }
-web-sys = { version = "0.3", features = ["Window", "Storage", "Location", "Document", "Element", "HtmlElement", "EventTarget", "Event", "KeyboardEvent", "Performance", "DomTokenList", "Navigator", "Clipboard"] }
+web-sys = { version = "0.3", features = ["Window", "Storage", "StorageEvent", "Location", "Document", "Element", "HtmlElement", "EventTarget", "Event", "KeyboardEvent", "Performance", "DomTokenList", "Navigator", "Clipboard"] }

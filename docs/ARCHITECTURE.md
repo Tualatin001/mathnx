@@ -69,8 +69,8 @@ Zero-build browser app + Rust API/static server. State lives in `localStorage` a
 | Views | `js/views/trainer.js`, `quiz.js`, `paths.js`, `calculus.js`, `labs.js`, `exams.js`, `marathons.js`, `studio.js`, `transform.js`, `library.js` | Route mount functions `mount*(root, ctx)`; return cleanup. |
 | Trainers | `js/trainer/data.js` + `forge.js`, `systems.js`, `matrix.js`, `numberline.js`, `mental.js`, `numbertheory.js`, `common.js` | 6 visual training grounds; `TRACKS`, `MODES`, question generators. |
 | Labs | `js/labs/shared.js`, `lessons.js`, `drill.js`, `trig.js`, `complex.js`, `quaternion.js`, `geometry.js`, `graphs.js`, `numbertheory.js`, `linearalgebra.js` | 7 lab workbenches; `LABS`, `labHeader`, mini-lesson folds, `DrillRunner`; 161 drills. |
-| Server | `server/src/main.rs`, `linalg.rs`, `blitz.rs`, `exams.rs`, `server/data/exams.json` | Axum routes + static host; exact fraction kernels; 9 blitz modes; exam grading/reports; 7 papers / 56 questions. |
-| Debug | `tools/lattice-tui/` | Standalone Rust TUI/CLI for headless engine checks. |
+| Server | `server/src/main.rs` → `lattice-rs/crates/engine` | Axum routes + static host; shared engine crate provides exact kernels, 9 blitz modes, exam grading/reports (canonical `lattice-rs/data/exams.yaml`: 7 papers / 56 questions). |
+| Debug | `tools/lattice-tui/` | Standalone Rust TUI/CLI for headless engine checks; consumes the same `lattice-engine` crate and canonical YAML banks. |
 | Tests | `tests/quiz.test.mjs` | 20 Node tests: generators, grading, lessons, paths, store, TeX, no double-sign. |
 | Aux | `aux/` | Research, packs, audits, prototype previews. Additive; blocked from static serving. |
 
@@ -236,8 +236,8 @@ Data flow: **event → engine → store writer → `emit()` → subscribed views
 | Animation | Object in `js/animations/{calculus,extra}.js` `{id,topic,title,blurb,prompt,mount(root)}`; style in `css/animations.css`. |
 | Lab | Card in `labs/shared.js`; mount in `views/labs.js`; workbench + tasks in `labs/<id>.js`; mini-lesson in `labs/lessons.js`. |
 | Guided path | Append steps to `PATHS` in `quiz/paths.js`; kinds map to stores automatically. |
-| Exam paper/question | Edit `server/data/exams.json`; rebuild/restart Rust server. |
-| Blitz mode | Generator pool + meta in `server/src/blitz.rs`; UI meta in `arena-store.js`; playbook/UI in `views/marathons.js`. |
+| Exam paper/question | Edit canonical `lattice-rs/data/exams.yaml` (`schema: lattice.exams`, `version: 1`); rebuild/restart Rust server. |
+| Blitz mode | Shared engine `lattice-rs/crates/engine/src/blitz.rs`; UI meta in `arena-store.js`; playbook/UI in `views/marathons.js`. |
 | Trainer | Metadata/generator in `trainer/data.js`; view in `trainer/*.js`; map in `views/trainer.js`. |
 | Recipe | `PRESETS` in `js/data/presets.js`. |
 
@@ -247,7 +247,7 @@ Data flow: **event → engine → store writer → `emit()` → subscribed views
 
 ```bash
 node --test tests/quiz.test.mjs                              # 20 tests
-cargo test --offline --manifest-path server/Cargo.toml       # 13 tests
+cargo test --offline --manifest-path lattice-rs/Cargo.toml   # shared engine + core + server tests
 node aux/polish/audit_content.mjs                            # content audit (generators, curated, lessons, exams)
 node aux/newversion/generators/selftest.mjs                  # pack selftest
 node aux/newversion/integrations/selftest_integrations.mjs   # integration selftest

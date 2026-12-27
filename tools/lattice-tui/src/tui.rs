@@ -2622,7 +2622,7 @@ impl App {
         let how_raw = [
             bold("Modding workflow"),
             "  1. lattice data init ./my-data        write editable copies of all banks".into(),
-            "  2. edit exams.json · labs.json · playbooks.json in your editor".into(),
+            "  2. edit exams.yaml · labs.yaml · playbooks.yaml in your editor".into(),
             "  3. lattice --data ./my-data data validate".into(),
             "  4. lattice --data ./my-data tui       (or export LATTICE_DATA=./my-data)".into(),
             String::new(),

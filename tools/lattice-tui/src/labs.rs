@@ -1,5 +1,5 @@
-//! Interactive lab drill banks (Trig, Complex, Quaternion, Geometry, Graphs):
-//! data loading, validation and grading. Pure Rust, shared by TUI and CLI.
+//! Interactive lab drill banks (7 labs / 161 drills): canonical YAML loading with
+//! legacy JSON support for external data directories. Pure Rust, shared by TUI and CLI.
 
 use crate::linalg::parse_number;
 use serde::{Deserialize, Serialize};
@@ -65,6 +65,8 @@ pub struct Lab {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct LabsFile {
     #[serde(default)]
+    schema: Option<String>,
+    #[serde(default)]
     version: Option<u32>,
     labs: Vec<Lab>,
 }
@@ -75,8 +77,24 @@ pub struct LabBank {
 }
 
 impl LabBank {
-    pub fn load() -> Self {
-        Self::from_json(include_str!("../data/labs.json")).expect("embedded data/labs.json is valid")
+    pub fn from_yaml(raw: &str) -> Result<Self, String> {
+        let file: LabsFile = serde_yaml::from_str(raw).map_err(|e| format!("labs.yaml: {e}"))?;
+        match file.schema.as_deref() {
+            Some("lattice.labs") => {}
+            Some(other) => return Err(format!("labs.yaml: unsupported schema '{other}'")),
+            None => return Err("labs.yaml: missing schema header".into()),
+        }
+        match file.version {
+            Some(1) => {}
+            Some(other) => return Err(format!("labs.yaml: unsupported version {other}")),
+            None => return Err("labs.yaml: missing version".into()),
+        }
+        let errors = validate_labs(&file.labs);
+        if errors.is_empty() {
+            Ok(LabBank { labs: file.labs })
+        } else {
+            Err(errors.join("\n"))
+        }
     }
 
     pub fn from_json(raw: &str) -> Result<Self, String> {
@@ -115,13 +133,13 @@ impl LabBank {
 pub fn validate_labs(labs: &[Lab]) -> Vec<String> {
     let mut errors = Vec::new();
     if labs.is_empty() {
-        errors.push("labs.json: no labs defined".to_string());
+        errors.push("labs.yaml: no labs defined".to_string());
     }
     let mut lab_ids = HashSet::new();
     let mut task_ids = HashSet::new();
     for lab in labs {
         if !lab_ids.insert(lab.id.clone()) {
-            errors.push(format!("labs.json: duplicate lab id '{}'", lab.id));
+            errors.push(format!("labs.yaml: duplicate lab id '{}'", lab.id));
         }
         if lab.title.trim().is_empty() {
             errors.push(format!("lab '{}': title is empty", lab.id));
@@ -319,9 +337,9 @@ mod tests {
 
     #[test]
     fn embedded_labs_are_valid() {
-        let bank = LabBank::load();
-        assert_eq!(bank.labs().len(), 5);
-        assert!(bank.task_count() >= 110, "expected the full drill banks, got {}", bank.task_count());
+        let bank = LabBank::from_yaml(include_str!("../../../lattice-rs/data/labs.yaml")).unwrap();
+        assert_eq!(bank.labs().len(), 7);
+        assert_eq!(bank.task_count(), 161);
     }
 
     #[test]

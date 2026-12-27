@@ -1,4 +1,5 @@
 # Six visual training grounds.
+schema: lattice.trainers
 version: 1
 trainers:
 - mode: forge

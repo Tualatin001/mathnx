@@ -1,11 +1,11 @@
-// Node dump helper — converts existing project data (JS/JSON) to plain JSON for YAML conversion.
+// Drift-check helper — dumps legacy JS data to plain JSON for check_drift.py.
 import fs from 'node:fs';
 const ROOT = new URL('../../', import.meta.url).pathname;
 const out = {};
 const { CURATED_BANK_DEFS } = await import(ROOT + 'js/quiz/curated.js');
 const { CURATED_GOLD_DEFS } = await import(ROOT + 'js/quiz/curated_gold.js');
 const { createRng } = await import(ROOT + 'js/quiz/core.js');
-const { QUIZ_TOPICS, topicGeneratorCount, PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT } = await import(ROOT + 'js/quiz/banks.js');
+const { QUIZ_TOPICS, topicGeneratorCount, PROCEDURAL_GENERATOR_COUNT, CURATED_GENERATOR_COUNT, getTopicGenerators, TOPIC_IDS } = await import(ROOT + 'js/quiz/banks.js');
 const { CALC_UNITS, CALC_FINAL } = await import(ROOT + 'js/quiz/calculus.js');
 const { CALCULUS_COURSE } = await import(ROOT + 'js/quiz/calc_course.js');
 const { EXTRA_LESSONS } = await import(ROOT + 'js/quiz/extra_lessons.js');
@@ -88,8 +88,11 @@ const { LABS } = await import(ROOT + 'js/labs/shared.js');
 out.labs_meta = LABS;
 out.lab_lessons = (await import(ROOT + 'js/labs/lessons.js')).LAB_LESSONS;
 out.tui_labs = JSON.parse(fs.readFileSync(ROOT + 'aux/extensions/out/labs.json', 'utf8'));
-out.exams = JSON.parse(fs.readFileSync(ROOT + 'server/data/exams.json', 'utf8'));
-out.playbooks = JSON.parse(fs.readFileSync(ROOT + 'tools/lattice-tui/data/playbooks.json', 'utf8')).playbooks;
+out.procedural_ids = [];
+for (const t of TOPIC_IDS) {
+  for (const g of getTopicGenerators(t).filter((g) => !g.curated)) out.procedural_ids.push(g.id);
+}
+out.trainer_modes = TRACKS.map((t) => t.mode);
 const outPath = process.argv[2] || '/tmp/opencode/lattice_data.json';
 fs.writeFileSync(outPath, JSON.stringify(out, null, 1));
 console.log('dumped', Object.keys(out));

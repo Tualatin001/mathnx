@@ -1,10 +1,6 @@
 //! Lattice Rust backend — axum API for marathon blitzes and the Exam Hall,
 //! plus static hosting for the zero-build frontend.
 
-mod blitz;
-mod exams;
-mod linalg;
-
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
@@ -12,11 +8,12 @@ use axum::http::{Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use blitz::{
+use lattice_engine::{blitz, exams};
+use lattice_engine::blitz::{
     AnswerRequest, AnswerResponse, BlitzErr, BlitzStore, BlitzSummary, FinishRequest, StartRequest,
     StartResponse,
 };
-use exams::{
+use lattice_engine::exams::{
     CheckRequest, CheckResponse, ExamBank, ExamReport, PublicExam, SubmitRequest,
 };
 use serde_json::{json, Value};
@@ -193,7 +190,8 @@ async fn main() {
         .or_else(|| std::env::var("PORT").ok().and_then(|s| s.parse::<u16>().ok()))
         .unwrap_or(4173);
     let static_root = resolve_static_root();
-    let bank = ExamBank::load();
+    let bank = ExamBank::from_yaml(include_str!("../../lattice-rs/data/exams.yaml"))
+        .expect("canonical lattice-rs/data/exams.yaml is valid");
     let exams_count = bank.summaries().len();
 
     let state = AppState {

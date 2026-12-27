@@ -1,4 +1,6 @@
 # Lattice (Rust + Dioxus) — application config.
+schema: lattice.config.app
+version: 1
 app:
   name: Lattice
   tagline: "See the math. Then solve it."

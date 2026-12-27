@@ -11,7 +11,7 @@ pub struct FormulaSection {
     pub lines: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Question {
     pub id: String,
     pub topic: String,
@@ -38,7 +38,7 @@ pub struct Question {
     pub suggestion_right: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Exam {
     pub id: String,
     pub title: String,
@@ -57,8 +57,16 @@ pub struct Exam {
 
 #[derive(Clone, Debug, Deserialize)]
 struct ExamsFile {
+    #[serde(default)]
+    schema: Option<String>,
+    #[serde(default)]
+    version: Option<u32>,
     exams: Vec<Exam>,
 }
+
+/// Canonical exam YAML schema name and version (see `lattice-rs/schemas/`).
+pub const EXAMS_SCHEMA: &str = "lattice.exams";
+pub const EXAMS_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ExamSummary {
@@ -103,7 +111,7 @@ pub struct CheckRequest {
     pub answer: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct CheckResponse {
     pub question_id: String,
     pub correct: bool,
@@ -178,31 +186,105 @@ pub struct ExamReport {
     pub questions: Vec<ReportQuestion>,
 }
 
+#[derive(Clone, Debug)]
 pub struct ExamBank {
     exams: Vec<Exam>,
 }
 
 impl ExamBank {
-    pub fn load() -> Self {
-        let raw = include_str!("../data/exams.json");
-        let file: ExamsFile = serde_json::from_str(raw).expect("server/data/exams.json is not valid");
-        assert!(!file.exams.is_empty(), "exam bank must not be empty");
+    /// Parse the canonical versioned YAML exam bank. Requires the
+    /// `lattice.exams` schema header and a supported version.
+    pub fn from_yaml(raw: &str) -> Result<Self, String> {
+        let file: ExamsFile = serde_yaml::from_str(raw).map_err(|e| format!("exams.yaml: {e}"))?;
+        match file.schema.as_deref() {
+            Some(EXAMS_SCHEMA) => {}
+            Some(other) => return Err(format!("exams.yaml: unsupported schema '{other}' (expected '{EXAMS_SCHEMA}')")),
+            None => return Err("exams.yaml: missing schema header".into()),
+        }
+        match file.version {
+            Some(v) if v == EXAMS_SCHEMA_VERSION => {}
+            Some(v) => return Err(format!("exams.yaml: unsupported version {v} (supported: {EXAMS_SCHEMA_VERSION})")),
+            None => return Err("exams.yaml: missing schema version".into()),
+        }
+        Self::validate(file)
+    }
+
+    /// Legacy JSON loader (used by external JSON data directories). Validates
+    /// the same structural rules so modded banks give readable errors.
+    pub fn from_json(raw: &str) -> Result<Self, String> {
+        let file: ExamsFile = serde_json::from_str(raw).map_err(|e| format!("exams.json: {e}"))?;
+        Self::validate(file)
+    }
+
+    fn validate(file: ExamsFile) -> Result<Self, String> {
+        let mut errors = Vec::new();
+        if file.exams.is_empty() {
+            errors.push("exam bank must contain at least one exam".to_string());
+        }
         let mut ids = HashSet::new();
         for exam in &file.exams {
-            assert!(ids.insert(exam.id.clone()), "duplicate exam id {}", exam.id);
+            if !ids.insert(exam.id.clone()) {
+                errors.push(format!("duplicate exam id '{}'", exam.id));
+            }
+            if exam.title.trim().is_empty() {
+                errors.push(format!("exam '{}': title is empty", exam.id));
+            }
+            if exam.questions.is_empty() {
+                errors.push(format!("exam '{}': has no questions", exam.id));
+            }
             let mut qids = HashSet::new();
             for q in &exam.questions {
-                assert!(qids.insert(q.id.clone()), "duplicate question id {} in {}", q.id, exam.id);
-                assert!(q.qtype == "numeric" || q.qtype == "choice", "unsupported question type {}", q.qtype);
-                if q.qtype == "numeric" {
-                    assert!(q.answer.is_some(), "numeric question {} needs answer", q.id);
-                } else {
-                    let idx = q.answer_index.expect("choice question needs answer_index");
-                    assert!(q.options.as_ref().map(|o| idx < o.len()).unwrap_or(false), "choice index out of range for {}", q.id);
+                let where_ = format!("exam '{}' question '{}'", exam.id, q.id);
+                if !qids.insert(q.id.clone()) {
+                    errors.push(format!("{where_}: duplicate question id"));
+                }
+                if q.prompt.trim().is_empty() {
+                    errors.push(format!("{where_}: prompt is empty"));
+                }
+                if q.display.trim().is_empty() {
+                    errors.push(format!("{where_}: display answer is empty"));
+                }
+                if q.solution.trim().is_empty() {
+                    errors.push(format!("{where_}: solution is empty"));
+                }
+                match q.qtype.as_str() {
+                    "numeric" => match q.answer {
+                        Some(a) if a.is_finite() => {
+                            if let Some(v) = parse_number(&q.display) {
+                                let tol = q.tolerance.unwrap_or(1e-6);
+                                if (v - a).abs() > tol.max(1e-9) {
+                                    errors.push(format!("{where_}: display '{v}' disagrees with answer {a}"));
+                                }
+                            } else {
+                                errors.push(format!("{where_}: numeric display '{}' is not parseable", q.display));
+                            }
+                        }
+                        _ => errors.push(format!("{where_}: numeric question needs a finite answer")),
+                    },
+                    "choice" => {
+                        let options = q.options.as_ref().map(|o| o.len()).unwrap_or(0);
+                        if options == 0 {
+                            errors.push(format!("{where_}: choice question needs options"));
+                        }
+                        match q.answer_index {
+                            Some(idx) if idx < options => {}
+                            Some(idx) => errors.push(format!("{where_}: answer_index {idx} out of range (options {options})")),
+                            None => errors.push(format!("{where_}: choice question needs answer_index")),
+                        }
+                    }
+                    other => errors.push(format!("{where_}: unsupported question type '{other}'")),
                 }
             }
         }
-        ExamBank { exams: file.exams }
+        if errors.is_empty() {
+            Ok(ExamBank { exams: file.exams })
+        } else {
+            Err(errors.join("\n"))
+        }
+    }
+
+    pub fn exams(&self) -> &[Exam] {
+        &self.exams
     }
 
     pub fn summaries(&self) -> Vec<ExamSummary> {
@@ -315,125 +397,64 @@ fn drill_for_topic(topic: &str, skill: &str) -> Suggestion {
     match topic {
         "Linear systems" => Suggestion {
             title: "Drill: Gaussian elimination under the clock".into(),
-            body: "Run Gauss Blitz for five minutes. Focus on choosing a pivot, clearing its column and back-substituting without sign slips.".into(),
-            action_kind: "marathon".into(),
+            body: "Run Gauss Blitz. Focus on choosing a pivot, clearing its column and back-substituting without sign slips.".into(),
+            action_kind: "blitz".into(),
             action_target: "gauss".into(),
             action_label: "Start Gauss Blitz".into(),
         },
         "Determinants" => Suggestion {
             title: "Drill: determinants at speed".into(),
             body: "Determinant Rush builds fluent cofactor expansion. In 3×3 and sparse 4×4 matrices, look for zeros before expanding.".into(),
-            action_kind: "marathon".into(),
+            action_kind: "blitz".into(),
             action_target: "det".into(),
             action_label: "Start Determinant Rush".into(),
         },
         "Matrix algebra" | "Vectors" => Suggestion {
             title: "Drill: matrix & vector products".into(),
             body: "Product Blitz mixes dot products, cross products, scalar–vector and matrix–matrix products so the index patterns become automatic.".into(),
-            action_kind: "marathon".into(),
+            action_kind: "blitz".into(),
             action_target: "products".into(),
             action_label: "Start Product Blitz".into(),
         },
         "Eigenvalues" => Suggestion {
-            title: "Warm up linear maps in Matrix Forge".into(),
-            body: "Eigenvalues solve det(A − λI) = 0. Matrix Forge keeps determinants, traces and basis images sharp so the characteristic equation feels natural.".into(),
-            action_kind: "track".into(),
-            action_target: "matrix".into(),
-            action_label: "Practice Matrix Forge".into(),
+            title: "Solidify matrix algebra with Product Blitz".into(),
+            body: "Eigenvalues solve det(A − λI) = 0. Sharpen determinants and matrix products first, then revisit the worked solution and re-attempt this question.".into(),
+            action_kind: "blitz".into(),
+            action_target: "products".into(),
+            action_label: "Start Product Blitz".into(),
         },
         "Number theory" | "Modular arithmetic" | "Diophantine equations" => Suggestion {
-            title: "Drill: number theory patterns in the lab".into(),
-            body: "Open the Number Theory Lab: follow modular multiplication orbits on the clock, then drill power cycles, divisors, totients and linear congruences with 21 guided tasks.".into(),
-            action_kind: "lab".into(),
-            action_target: "numbertheory".into(),
-            action_label: "Open Number Theory Lab".into(),
-        },
-        "Trigonometry" => Suggestion {
-            title: "Spin the unit circle in the Trig Lab".into(),
-            body: "Use the interactive unit circle and wave plotter to check quadrant signs, amplitudes and periods, then drill identities, equations and applications with instant hints.".into(),
-            action_kind: "lab".into(),
-            action_target: "trig".into(),
-            action_label: "Open Trig Lab".into(),
-        },
-        "Complex numbers" => Suggestion {
-            title: "See z·w and z/w on the Argand plane".into(),
-            body: "The Complex Lab visualises multiplication, division, modulus and argument live. Drill products, quotients, powers and roots of unity afterwards.".into(),
-            action_kind: "lab".into(),
-            action_target: "complex".into(),
-            action_label: "Open Complex Lab".into(),
-        },
-        "Quaternions" => Suggestion {
-            title: "Rotate 3D vectors with quaternions".into(),
-            body: "The Quaternion Lab shows the Hamilton product step by step and lets you rotate a 3D axis with q = cos(θ/2) + u sin(θ/2), then drills norms, products and rotation actions.".into(),
-            action_kind: "lab".into(),
-            action_target: "quaternion".into(),
-            action_label: "Open Quaternion Lab".into(),
-        },
-        "Geometry" => Suggestion {
-            title: "Drag a triangle in the Geometry Lab".into(),
-            body: "Move the vertices to watch centroids, circumcentres, incentres, ratios and radii update live, then drill the section formula, conics, circles and point–line distance.".into(),
-            action_kind: "lab".into(),
-            action_target: "geometry".into(),
-            action_label: "Open Geometry Lab".into(),
-        },
-        "Graphs" => Suggestion {
-            title: "Count faces live in the Graph Lab".into(),
-            body: "Build and drag planar graphs, watch faces light up and inspect the dual graph to see why V − E + F = 2, then drill Euler, trees, degrees, planar bounds and planarity.".into(),
-            action_kind: "lab".into(),
-            action_target: "graphs".into(),
-            action_label: "Open Graph Lab".into(),
-        },
-        "Functions & calculus" => {
-            if skill_l.contains("series") || skill_l.contains("taylor") || skill_l.contains("maclaurin") || skill_l.contains("geometric") {
-                Suggestion {
-                    title: "Work through the Calculus course".into(),
-                    body: "The new Calculus course pairs animated explanations with procedural practice, unit tests and a timed final — start with the Sequences & Series unit to rebuild convergence and Maclaurin coefficients.".into(),
-                    action_kind: "course".into(),
-                    action_target: "series".into(),
-                    action_label: "Open Series unit".into(),
-                }
-            } else {
-                Suggestion {
-                    title: "Work through the Calculus course".into(),
-                    body: "Seven units from limits to ODEs: read the animated lesson, then drill fresh procedural problems with mistake-specific feedback and a timed unit test.".into(),
-                    action_kind: "course".into(),
-                    action_target: "".into(),
-                    action_label: "Open Calculus course".into(),
-                }
-            }
-        }
-        "Limits" => Suggestion {
-            title: "Limits: see the hole, then cancel it".into(),
-            body: "Start with the Limits & Continuity lesson and its animated explanation, then drill 0/0 factoring, infinity limits, special trig/exponential limits and continuity problems until they are automatic.".into(),
-            action_kind: "course".into(),
-            action_target: "limits".into(),
-            action_label: "Open Limits unit".into(),
-        },
-        "Series" | "Sequences & series" => Suggestion {
-            title: "Series: approximations you can see".into(),
-            body: "The Sequences & Series unit includes a Taylor-polynomial animation, geometric/telescoping sums, convergence tests and radius of convergence, plus a shadowed unit test.".into(),
-            action_kind: "course".into(),
-            action_target: "series".into(),
-            action_label: "Open Series unit".into(),
-        },
-        "Combinatorics" | "Discrete math" | "Probability" => Suggestion {
-            title: "Sharpen operative thinking in the Gauntlet".into(),
-            body: "Operative Gauntlet mixes mental arithmetic, remainders, gcd, determinants and products. Fast mixed retrieval makes counting and case-work more reliable.".into(),
-            action_kind: "marathon".into(),
+            title: "Drill: mixed number-theory patterns".into(),
+            body: "Operative Gauntlet mixes remainders, gcd and quick arithmetic so modular patterns become automatic.".into(),
+            action_kind: "blitz".into(),
             action_target: "gauntlet".into(),
             action_label: "Start Operative Gauntlet".into(),
         },
-        "Algebra" => Suggestion {
-            title: "Cross-train with a mixed auto quiz".into(),
-            body: "Generate a fresh Mixed Everything quiz, or focus number theory/geometry in the Auto Quiz builder. Every seed produces new variants with hints and slip diagnoses.".into(),
-            action_kind: "quiz".into(),
-            action_target: "mixed".into(),
-            action_label: "Open Auto Quiz".into(),
+        "Functions & calculus" | "Limits" | "Series" => {
+            let body = if skill_l.contains("series") || skill_l.contains("taylor") || skill_l.contains("maclaurin") || skill_l.contains("geometric") {
+                "Memorise the standard expansions (geometric, e^x, sin, cos) and their radii of convergence. Read the worked solution line by line, then retake the paper."
+            } else {
+                "Read the worked solution, note the first step you missed, and redo the question from scratch. The Trig Lab wave applications and formulas are a useful warm-up for limits."
+            };
+            Suggestion {
+                title: "Review the worked steps, then retake".into(),
+                body: body.into(),
+                action_kind: String::new(),
+                action_target: String::new(),
+                action_label: String::new(),
+            }
+        }
+        "Combinatorics" | "Discrete math" | "Probability" | "Sequences & series" | "Algebra" => Suggestion {
+            title: "Sharpen operative thinking in the Gauntlet".into(),
+            body: "Operative Gauntlet mixes mental arithmetic, remainders, gcd, determinants and products. Fast mixed retrieval makes counting and case-work more reliable.".into(),
+            action_kind: "blitz".into(),
+            action_target: "gauntlet".into(),
+            action_label: "Start Operative Gauntlet".into(),
         },
         _ => Suggestion {
             title: "Cross-train with the Operative Gauntlet".into(),
             body: "A mixed five-minute blitz sharpens speed and switching between representations, then come back and retake this paper.".into(),
-            action_kind: "marathon".into(),
+            action_kind: "blitz".into(),
             action_target: "gauntlet".into(),
             action_label: "Start Operative Gauntlet".into(),
         },
@@ -548,7 +569,7 @@ pub fn build_report(exam: &Exam, req: SubmitRequest) -> ExamReport {
         suggestions.push(Suggestion {
             title: "You aced this paper — step up to the Gauntlet".into(),
             body: "Everything is correct. Raise the intensity with a 5-minute Operative Gauntlet, or sit a different exam paper to test transfer.".into(),
-            action_kind: "marathon".into(),
+            action_kind: "blitz".into(),
             action_target: "gauntlet".into(),
             action_label: "Start Operative Gauntlet".into(),
         });
@@ -570,7 +591,7 @@ pub fn build_report(exam: &Exam, req: SubmitRequest) -> ExamReport {
             suggestions.push(Suggestion {
                 title: "Pace check: you used nearly all the time".into(),
                 body: "Your reasoning held up under time pressure. Try a 5-minute blitz to make the routine moves automatic, then return with more time for the hard questions.".into(),
-                action_kind: "marathon".into(),
+                action_kind: "blitz".into(),
                 action_target: "gauntlet".into(),
                 action_label: "Start Operative Gauntlet".into(),
             });
@@ -600,9 +621,24 @@ pub fn build_report(exam: &Exam, req: SubmitRequest) -> ExamReport {
 mod tests {
     use super::*;
 
+    const CANONICAL_EXAMS_YAML: &str = include_str!("../../../data/exams.yaml");
+
+    fn bank() -> ExamBank {
+        ExamBank::from_yaml(CANONICAL_EXAMS_YAML).expect("canonical exams.yaml is valid")
+    }
+
+    #[test]
+    fn schema_version_is_enforced() {
+        assert!(ExamBank::from_yaml("exams: []\n").is_err());
+        let bad_schema = CANONICAL_EXAMS_YAML.replace("schema: lattice.exams", "schema: wrong");
+        assert!(ExamBank::from_yaml(&bad_schema).is_err());
+        let bad_version = CANONICAL_EXAMS_YAML.replace("version: 1", "version: 99");
+        assert!(ExamBank::from_yaml(&bad_version).is_err());
+    }
+
     #[test]
     fn exam_bank_loads_and_has_expected_shape() {
-        let bank = ExamBank::load();
+        let bank = bank();
         let summaries = bank.summaries();
         assert!(summaries.len() >= 5);
         for s in summaries {
@@ -615,7 +651,7 @@ mod tests {
 
     #[test]
     fn checking_and_report_work() {
-        let bank = ExamBank::load();
+        let bank = bank();
         let exam = bank.get("linear-algebra-midterm").unwrap();
         // Build a perfect submission and a blank one.
         let mut answers = HashMap::new();
@@ -638,7 +674,7 @@ mod tests {
 
     #[test]
     fn fraction_answers_are_accepted() {
-        let bank = ExamBank::load();
+        let bank = bank();
         let exam = bank.get("amc-aime-sprint").unwrap();
         let q = exam.questions.iter().find(|q| q.id == "amc6").unwrap();
         let ok = check_question(exam, CheckRequest { question_id: q.id.clone(), answer: "2/9".into() }).unwrap();

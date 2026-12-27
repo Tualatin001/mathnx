@@ -1,27 +1,154 @@
 //! YAML save model: progress, daily goal/streak, modes, course mastery,
-//! deep lessons, blitz/exam bests. Serialises to one readable YAML document.
+//! deep lessons, blitz/exam bests. One readable versioned YAML envelope is
+//! used locally and over the YAML API.
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
+pub const SAVE_SCHEMA: &str = "lattice.save";
 pub const SAVE_VERSION: u32 = 1;
+pub const OUTBOX_SCHEMA: &str = "lattice.outbox";
+pub const OUTBOX_VERSION: u32 = 1;
 
 fn default_goal() -> u32 { 60 }
 fn default_theme() -> String { "paper".into() }
 fn default_profile_name() -> String { "Learner".into() }
+fn default_profile_id() -> String { "default".into() }
+fn default_save_schema() -> String { SAVE_SCHEMA.into() }
+fn default_outbox_schema() -> String { OUTBOX_SCHEMA.into() }
 
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+/// Normalise a profile id into a safe storage key / filename slug.
+pub fn slugify_profile(raw: &str) -> String {
+    let mut out = String::new();
+    let mut last_dash = false;
+    for ch in raw.trim().to_lowercase().chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            out.push(ch);
+            last_dash = false;
+        } else if !last_dash && !out.is_empty() {
+            out.push('-');
+            last_dash = true;
+        }
+    }
+    let out = out.trim_matches('-').to_string();
+    let out = if out.is_empty() { "default".to_string() } else { out };
+    out.chars().take(40).collect()
+}
+
+/// Versioned save envelope. `revision` implements optimistic concurrency;
+/// `updated_at` is Unix epoch milliseconds. Both default to 0 so legacy local
+/// saves from before the sync protocol migrate smoothly.
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SaveFile {
+    #[serde(default = "default_save_schema")]
+    pub schema: String,
     pub version: u32,
-    pub saved_at: Option<String>,
+    pub revision: u64,
+    pub updated_at: u64,
     pub save: SaveData,
 }
 
+impl Default for SaveFile {
+    fn default() -> Self { Self::new(SaveData::default()) }
+}
+
 impl SaveFile {
-    pub fn new(save: SaveData) -> Self { Self { version: SAVE_VERSION, saved_at: None, save } }
+    pub fn new(save: SaveData) -> Self {
+        Self { schema: SAVE_SCHEMA.into(), version: SAVE_VERSION, revision: 0, updated_at: 0, save }
+    }
+    pub fn with_meta(mut self, revision: u64, updated_at: u64) -> Self {
+        self.revision = revision;
+        self.updated_at = updated_at;
+        self
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        if self.schema != SAVE_SCHEMA {
+            return Err(format!("save schema is '{}' (expected '{SAVE_SCHEMA}')", self.schema));
+        }
+        if self.version != SAVE_VERSION {
+            return Err(format!("save version {} is unsupported (supported: {SAVE_VERSION})", self.version));
+        }
+        if self.save.version != SAVE_VERSION {
+            return Err(format!("save payload version {} is unsupported", self.save.version));
+        }
+        Ok(())
+    }
     pub fn to_yaml(&self) -> String { serde_yaml::to_string(self).unwrap_or_default() }
-    pub fn from_yaml(raw: &str) -> Result<Self, String> { serde_yaml::from_str(raw).map_err(|e| e.to_string()) }
+    /// Compatibility loader for legacy local saves (missing schema defaults to
+    /// `lattice.save`, missing revision/updated_at default to 0).
+    pub fn from_yaml(raw: &str) -> Result<Self, String> {
+        let file: Self = serde_yaml::from_str(raw).map_err(|e| e.to_string())?;
+        file.validate()?;
+        Ok(file)
+    }
+    /// Strict loader for explicit API/UI documents: requires the envelope keys
+    /// `schema`, `version`, `revision`, `updated_at` and `save` to be present.
+    pub fn from_yaml_strict(raw: &str) -> Result<Self, String> {
+        let value: serde_yaml::Value = serde_yaml::from_str(raw).map_err(|e| e.to_string())?;
+        let map = value.as_mapping().ok_or_else(|| "save document must be a YAML mapping".to_string())?;
+        for key in ["schema", "version", "revision", "updated_at", "save"] {
+            if !map.contains_key(&serde_yaml::Value::String(key.to_string())) {
+                return Err(format!("save envelope is missing top-level '{key}'"));
+            }
+        }
+        let file: Self = serde_yaml::from_str(raw).map_err(|e| e.to_string())?;
+        file.validate()?;
+        Ok(file)
+    }
+}
+
+/// Local offline outbox: full-state YAML snapshots waiting to sync. Snapshots
+/// are coalesced per profile (the newest snapshot already contains all prior
+/// progress), while still keeping a real persisted queue for retries.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OutboxFile {
+    #[serde(default = "default_outbox_schema")]
+    pub schema: String,
+    pub version: u32,
+    pub profile_id: String,
+    pub pending: Vec<SaveFile>,
+}
+
+impl Default for OutboxFile {
+    fn default() -> Self {
+        Self { schema: default_outbox_schema(), version: OUTBOX_VERSION, profile_id: "default".into(), pending: Vec::new() }
+    }
+}
+
+impl OutboxFile {
+    pub fn new(profile_id: &str) -> Self {
+        Self { profile_id: slugify_profile(profile_id), ..Self::default() }
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        if self.schema != OUTBOX_SCHEMA { return Err(format!("outbox schema '{}' is unsupported", self.schema)); }
+        if self.version != OUTBOX_VERSION { return Err(format!("outbox version {} is unsupported", self.version)); }
+        Ok(())
+    }
+    pub fn to_yaml(&self) -> String { serde_yaml::to_string(self).unwrap_or_default() }
+    pub fn from_yaml(raw: &str) -> Result<Self, String> {
+        let out: Self = serde_yaml::from_str(raw).map_err(|e| e.to_string())?;
+        out.validate()?;
+        Ok(out)
+    }
+    pub fn enqueue(&mut self, file: SaveFile) {
+        let profile = file.save.profile_id();
+        self.pending.retain(|pending| pending.save.profile_id() != profile);
+        self.pending.push(file);
+        if self.pending.len() > 8 {
+            let drop = self.pending.len() - 8;
+            self.pending.drain(0..drop);
+        }
+        self.profile_id = profile;
+    }
+    pub fn next(&self) -> Option<&SaveFile> { self.pending.first() }
+    pub fn pop(&mut self) -> Option<SaveFile> {
+        if self.pending.is_empty() { None } else { Some(self.pending.remove(0)) }
+    }
+    pub fn prepend(&mut self, file: SaveFile) { self.pending.insert(0, file); }
+    pub fn len(&self) -> usize { self.pending.len() }
+    pub fn is_empty(&self) -> bool { self.pending.is_empty() }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -62,13 +189,14 @@ impl Default for SaveData {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Profile {
+    pub id: String,
     pub name: String,
     pub theme: String,
     pub daily_goal: u32,
 }
 impl Default for Profile {
     fn default() -> Self {
-        Self { name: default_profile_name(), theme: default_theme(), daily_goal: default_goal() }
+        Self { id: default_profile_id(), name: default_profile_name(), theme: default_theme(), daily_goal: default_goal() }
     }
 }
 
@@ -158,6 +286,147 @@ pub struct ExamAttemptSave {
 }
 
 impl SaveData {
+    /// True when any durable progress exists (used for initial sync/merge).
+    pub fn has_progress(&self) -> bool {
+        self.xp > 0 || self.solved > 0 || self.attempts > 0 || self.sessions > 0
+            || !self.modes.is_empty() || !self.course.units.is_empty()
+            || self.course.deep_lessons.values().any(|v| *v)
+            || !self.blitz.bests.is_empty() || !self.blitz.runs.is_empty()
+            || !self.exams.bests.is_empty() || !self.exams.attempts.is_empty()
+    }
+
+    /// Stable profile slug used for local keys and server save filenames.
+    pub fn profile_id(&self) -> String {
+        let raw = if self.profile.id.trim().is_empty() { &self.profile.name } else { &self.profile.id };
+        slugify_profile(raw)
+    }
+
+    /// Monotonic merge of two progress snapshots (used to resolve 409 conflicts
+    /// and merge legacy / multi-tab saves without losing earned progress).
+    pub fn merge_progress(&mut self, other: &SaveData) {
+        self.xp = self.xp.max(other.xp);
+        self.solved = self.solved.max(other.solved);
+        self.attempts = self.attempts.max(other.attempts);
+        self.sessions = self.sessions.max(other.sessions);
+        self.day_streak = self.day_streak.max(other.day_streak);
+        self.last_day = match (&self.last_day, &other.last_day) {
+            (Some(a), Some(b)) => Some(if a >= b { a.clone() } else { b.clone() }),
+            (a, b) => a.clone().or_else(|| b.clone()),
+        };
+        if self.profile.id.trim().is_empty() || (self.profile.id == "default" && other.profile.id != "default") {
+            self.profile.id = other.profile.id.clone();
+        }
+        if self.profile.name == "Learner" && !other.profile.name.is_empty() { self.profile.name = other.profile.name.clone(); }
+        if self.profile.theme != other.profile.theme && self.profile.theme == "paper" { self.profile.theme = other.profile.theme.clone(); }
+        self.profile.daily_goal = self.profile.daily_goal.max(other.profile.daily_goal);
+        if other.daily.date > self.daily.date {
+            self.daily = other.daily.clone();
+        } else if other.daily.date == self.daily.date {
+            self.daily.xp = self.daily.xp.max(other.daily.xp);
+            self.daily.goal = self.daily.goal.max(other.daily.goal);
+        }
+        self.daily.goal = self.daily.goal.max(self.profile.daily_goal);
+
+        for (mode, om) in &other.modes {
+            let entry = self.modes.entry(mode.clone()).or_default();
+            entry.solved = entry.solved.max(om.solved);
+            entry.attempts = entry.attempts.max(om.attempts);
+            entry.best = entry.best.max(om.best);
+        }
+        for (unit, ou) in &other.course.units {
+            let u = self.course.units.entry(unit.clone()).or_default();
+            let was_passed = u.test_passed;
+            u.solved = u.solved.max(ou.solved);
+            u.first_try = u.first_try.max(ou.first_try);
+            u.attempts = u.attempts.max(ou.attempts);
+            for (sub, os) in &ou.subtopics {
+                let s = u.subtopics.entry(sub.clone()).or_default();
+                s.seen = s.seen.max(os.seen);
+                s.first_try = s.first_try.max(os.first_try);
+                s.misses = s.misses.max(os.misses);
+            }
+            u.best_test_pct = u.best_test_pct.max(ou.best_test_pct);
+            u.test_passed = was_passed || ou.test_passed;
+            u.test_attempts = u.test_attempts.max(ou.test_attempts);
+            u.last_test_pct = match (u.last_test_pct, ou.last_test_pct) {
+                (Some(a), Some(b)) => Some(a.max(b)),
+                (a, b) => a.or(b),
+            };
+            u.last_practice_day = match (&u.last_practice_day, &ou.last_practice_day) {
+                (Some(a), Some(b)) => Some(if a >= b { a.clone() } else { b.clone() }),
+                (a, b) => a.clone().or_else(|| b.clone()),
+            };
+        }
+        let fs = &mut self.course.final_exam;
+        fs.best_pct = fs.best_pct.max(other.course.final_exam.best_pct);
+        fs.passed = fs.passed || other.course.final_exam.passed;
+        fs.attempts = fs.attempts.max(other.course.final_exam.attempts);
+        fs.last_pct = match (fs.last_pct, other.course.final_exam.last_pct) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+        for (lesson, done) in &other.course.deep_lessons {
+            let entry = self.course.deep_lessons.entry(lesson.clone()).or_insert(false);
+            *entry = *entry || *done;
+        }
+        {
+            let mut seen = HashSet::new();
+            let mut merged = Vec::new();
+            for h in self.course.history.iter().chain(other.course.history.iter()) {
+                let key = format!("{}|{}|{}|{}|{}", h.kind, h.id, h.pct, h.passed, h.day);
+                if seen.insert(key) { merged.push(h.clone()); }
+            }
+            merged.sort_by(|a, b| b.day.cmp(&a.day));
+            merged.truncate(80);
+            self.course.history = merged;
+        }
+        for (mode, ob) in &other.blitz.bests {
+            let b = self.blitz.bests.entry(mode.clone()).or_default();
+            let self_better = b.solved > ob.solved
+                || (b.solved == ob.solved && b.accuracy >= ob.accuracy && b.xp >= ob.xp);
+            if !self_better || b.day.is_empty() {
+                b.solved = b.solved.max(ob.solved);
+                b.first_try = b.first_try.max(ob.first_try);
+                b.accuracy = b.accuracy.max(ob.accuracy);
+                b.best_combo = b.best_combo.max(ob.best_combo);
+                b.xp = b.xp.max(ob.xp);
+                if ob.day > b.day { b.day = ob.day.clone(); }
+            }
+        }
+        {
+            let mut seen = HashSet::new();
+            let mut runs = Vec::new();
+            for r in self.blitz.runs.iter().chain(other.blitz.runs.iter()) {
+                let key = format!("{}|{}|{}|{}|{}|{}", r.mode, r.day, r.solved, r.attempts, r.xp, r.duration_secs);
+                if seen.insert(key) { runs.push(r.clone()); }
+            }
+            runs.sort_by(|a, b| b.day.cmp(&a.day));
+            runs.truncate(40);
+            self.blitz.runs = runs;
+        }
+        for (exam, ob) in &other.exams.bests {
+            let b = self.exams.bests.entry(exam.clone()).or_default();
+            if ob.pct > b.pct || (ob.pct == b.pct && ob.correct > b.correct) || b.day.is_empty() {
+                b.pct = b.pct.max(ob.pct);
+                b.correct = b.correct.max(ob.correct);
+                b.total = b.total.max(ob.total);
+                if ob.day > b.day { b.day = ob.day.clone(); }
+            }
+        }
+        {
+            let mut seen = HashSet::new();
+            let mut attempts = Vec::new();
+            for a in self.exams.attempts.iter().chain(other.exams.attempts.iter()) {
+                let key = format!("{}|{}|{}|{}|{}", a.exam_id, a.day, a.correct, a.total, a.elapsed_secs);
+                if seen.insert(key) { attempts.push(a.clone()); }
+            }
+            attempts.sort_by(|a, b| b.day.cmp(&a.day));
+            attempts.truncate(40);
+            self.exams.attempts = attempts;
+        }
+        self.daily_attempt = self.daily_attempt.max(other.daily_attempt);
+    }
+
     pub fn to_yaml(&self) -> String {
         serde_yaml::to_string(self).unwrap_or_default()
     }
@@ -336,9 +605,12 @@ mod tests {
         s.record_deep_lesson("calc-limits", true);
         assert!(s.step_done("deep", "calc-limits"));
         assert!(s.step_done("unit-test", "limits"));
-        let yaml = SaveFile { version: 1, saved_at: None, save: s }.to_yaml();
+        let yaml = SaveFile::new(s).with_meta(3, 1_700_000_000_000).to_yaml();
+        assert!(yaml.contains("schema: lattice.save"));
+        assert!(yaml.contains("revision: 3"));
         assert!(yaml.contains("deep_lessons:"));
         let parsed = SaveFile::from_yaml(&yaml).unwrap();
+        assert_eq!(parsed.revision, 3);
         assert_eq!(parsed.save.xp, 10);
         assert!(parsed.save.unit_test_passed("limits"));
     }
@@ -351,5 +623,92 @@ mod tests {
         assert_eq!(s.day_streak, 2);
         s.record_answer("quiz", true, 5, "2026-12-28");
         assert_eq!(s.day_streak, 1);
+    }
+
+    #[test]
+    fn save_envelope_rejects_bad_schema_or_version() {
+        let mut file = SaveFile::new(SaveData::default());
+        assert!(file.validate().is_ok());
+        file.schema = "wrong".into();
+        assert!(file.validate().is_err());
+        let mut file = SaveFile::new(SaveData::default());
+        file.version = 99;
+        assert!(file.validate().is_err());
+        let mut file = SaveFile::new(SaveData::default());
+        file.save.version = 99;
+        assert!(file.validate().is_err());
+    }
+
+    #[test]
+    fn strict_loader_requires_envelope_keys() {
+        let bare = SaveData::default().to_yaml();
+        assert!(SaveFile::from_yaml_strict(&bare).is_err());
+        let ok = SaveFile::new(SaveData::default()).to_yaml();
+        assert!(SaveFile::from_yaml_strict(&ok).is_ok());
+        // Compatibility loader still accepts pre-schema local saves.
+        let legacy = format!("version: 1\nsaved_at: null\nsave:\n{}", SaveData::default().to_yaml().lines().map(|l| format!("  {l}")).collect::<Vec<_>>().join("\n"));
+        assert_eq!(SaveFile::from_yaml(&legacy).unwrap().revision, 0);
+    }
+
+    #[test]
+    fn profile_slugs_are_safe_and_stable() {
+        assert_eq!(slugify_profile("Learner One"), "learner-one");
+        assert_eq!(slugify_profile("  "), "default");
+        assert_eq!(slugify_profile("../etc/passwd"), "etc-passwd");
+        let mut s = SaveData::default();
+        s.profile.id = "Alice_2".into();
+        assert_eq!(s.profile_id(), "alice_2");
+    }
+
+    #[test]
+    fn merge_progress_is_monotonic_and_deduplicates() {
+        let mut a = SaveData::default();
+        a.record_answer("quiz", true, 10, "2026-12-26");
+        a.record_practice("limits", "limits", true, 0, "2026-12-26");
+        a.record_deep_lesson("calc-limits", true);
+        let mut b = SaveData::default();
+        b.record_answer("quiz", true, 5, "2026-12-27");
+        b.record_practice("limits", "limits", false, 2, "2026-12-27");
+        b.record_unit_test("limits", 80, 9, 12, "2026-12-27");
+        b.record_deep_lesson("calc-limits", true);
+        b.record_deep_lesson("la-eigen", true);
+        a.merge_progress(&b);
+        // Progress snapshots merge monotonically (max of each counter), never summing duplicates.
+        assert_eq!(a.xp, 10);
+        assert_eq!(a.solved, 1);
+        assert!(a.unit_test_passed("limits"));
+        assert_eq!(a.course.units["limits"].solved, 1);
+        assert_eq!(a.course.units["limits"].subtopics["limits"].misses, 2);
+        assert!(a.deep_done("la-eigen"));
+        assert_eq!(a.daily.date, "2026-12-27");
+        assert_eq!(a.daily.xp, 5);
+        // Idempotent + commutative on the maxima.
+        let c = a.clone();
+        a.merge_progress(&b);
+        assert_eq!(a.xp, c.xp);
+        let mut d = b.clone();
+        d.merge_progress(&c);
+        d.merge_progress(&a);
+        assert_eq!(d.course.units["limits"].solved, 1);
+        assert!(d.unit_test_passed("limits"));
+    }
+
+    #[test]
+    fn outbox_coalesces_pending_snapshots() {
+        let mut out = OutboxFile::new("default");
+        assert!(out.is_empty());
+        let mut s1 = SaveData::default();
+        s1.xp = 10;
+        let mut s2 = SaveData::default();
+        s2.xp = 20;
+        out.enqueue(SaveFile::new(s1).with_meta(1, 100));
+        out.enqueue(SaveFile::new(s2).with_meta(2, 200));
+        assert_eq!(out.len(), 1);
+        assert_eq!(out.next().unwrap().save.xp, 20);
+        let yaml = out.to_yaml();
+        let mut parsed = OutboxFile::from_yaml(&yaml).unwrap();
+        assert_eq!(parsed.next().unwrap().revision, 2);
+        let popped = parsed.pop().unwrap();
+        assert_eq!(popped.save.xp, 20);
     }
 }

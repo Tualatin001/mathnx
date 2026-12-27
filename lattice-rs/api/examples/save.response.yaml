@@ -1,5 +1,6 @@
 ok: true
-path: ./saves/profile.yaml
-saved_at: unix:1798315067
+path: ./saves/default.yaml
 version: 1
-bytes: 1459
+revision: 5
+updated_at: 1798396094341
+bytes: 1420

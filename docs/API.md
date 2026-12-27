@@ -139,7 +139,7 @@ new QuizRunner(container, {
 
 ### Persistence keys
 `lattice.progress.v2`, `lattice.course.v1`, `lattice.blitz.v1`, `lattice.exams.v1`, `lattice.theme`, `lattice.arena.duration`, `lattice.arena.playbook.*`, `lattice.daily.attempt.v1`.  
-See `docs/ARCHITECTURE.md` §4 for shapes.
+See `docs/ARCHITECTURE.md` §4 for shapes. The Rust + Dioxus edition migrates these keys automatically into its versioned YAML save (`lattice.rs.save.v1.<profile>`); see `lattice-rs/README.md`.
 
 ---
 
@@ -147,11 +147,11 @@ See `docs/ARCHITECTURE.md` §4 for shapes.
 
 | File | Responsibility |
 | --- | --- |
-| `server/src/main.rs` | Router, JSON error envelope, static host, port/static-root resolution. |
-| `server/src/linalg.rs` | Exact `Frac`; Bareiss determinant; exact RREF/Gauss-Jordan unique solver; vector/matrix products; numeric parser; tests. |
-| `server/src/blitz.rs` | 9 mode task generators; `Mutex<HashMap<…>>` session store; timing; grading/hints/solution; adaptive tier/combo/XP; summaries; tests. |
-| `server/src/exams.rs` | Loads/validates `data/exams.json`; public projection; check/submit grading; topic stats; drill suggestion routing; tests. |
-| `server/data/exams.json` | 7 papers / 56 questions with hints, solutions, suggestions, formula sheets. |
+| `server/src/main.rs` | Router, JSON error envelope, static host, port/static-root resolution; loads canonical YAML exam bank via shared engine. |
+| `lattice-rs/crates/engine/src/linalg.rs` | Shared exact `Frac`; Bareiss determinant; exact RREF/Gauss-Jordan unique solver; vector/matrix products; numeric parser; tests. |
+| `lattice-rs/crates/engine/src/blitz.rs` | Shared 9-mode task generators; in-memory session store; timing; grading/hints/solution; adaptive tier/combo/XP; summaries; tests. |
+| `lattice-rs/crates/engine/src/exams.rs` | Shared exam bank loaders (canonical YAML + legacy JSON), public projection, check/submit grading, topic stats, drill suggestion routing; tests. |
+| `lattice-rs/data/exams.yaml` | Canonical 7 papers / 56 questions with hints, solutions, suggestions, formula sheets (`schema: lattice.exams`, `version: 1`). |
 
 ---
 

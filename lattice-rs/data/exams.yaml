@@ -1,4 +1,6 @@
 # Exam Hall — 7 papers / 56 questions with hints, solutions, suggestions, formula sheets.
+schema: lattice.exams
+version: 1
 exams:
 - id: linear-algebra-midterm
   title: Linear Algebra Midterm

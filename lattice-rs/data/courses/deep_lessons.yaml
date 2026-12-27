@@ -1,4 +1,5 @@
 # 18 full lessons in two groups + inline-check generator mapping.
+schema: lattice.courses.deep_lessons
 version: 1
 groups:
 - id: calculus

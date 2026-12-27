@@ -19,34 +19,62 @@ pub const LABS_YAML: &str = include_str!("../../../data/labs.yaml");
 pub const LAB_LESSONS_YAML: &str = include_str!("../../../data/lab_lessons.yaml");
 pub const TRAINER_SETS_YAML: &str = include_str!("../../../data/tasks/trainer_sets.yaml");
 pub const MARATHONS_YAML: &str = include_str!("../../../data/marathons.yaml");
+pub const EXAMS_YAML: &str = include_str!("../../../data/exams.yaml");
 
 macro_rules! cached {
-    ($fn_name:ident, $ty:ty, $yaml:ident) => {
+    ($fn_name:ident, $ty:ty, $yaml:ident, $schema:expr) => {
         pub fn $fn_name() -> &'static $ty {
             static CELL: OnceLock<$ty> = OnceLock::new();
-            CELL.get_or_init(|| parse_or_panic(concat!(stringify!($ty), " YAML"), $yaml))
+            CELL.get_or_init(|| parse_or_panic(concat!(stringify!($ty), " YAML"), $yaml, $schema))
         }
     };
 }
 
-fn parse_or_panic<T: serde::de::DeserializeOwned>(name: &str, raw: &str) -> T {
+fn parse_or_panic<T: serde::de::DeserializeOwned>(name: &str, raw: &str, schema: &str) -> T {
+    crate::schema::validate_envelope(raw, schema, crate::schema::CURRENT_SCHEMA_VERSION)
+        .unwrap_or_else(|e| panic!("{name} schema check failed: {e}"));
     serde_yaml::from_str(raw).unwrap_or_else(|e| panic!("{name} failed to parse: {e}"))
 }
 
-cached!(app_config, AppConfig, APP_YAML);
-cached!(topics_file, TopicsFile, TOPICS_YAML);
-cached!(curated_file, CuratedFile, CURATED_YAML);
-cached!(templates_file, TemplatesFile, TEMPLATES_YAML);
-cached!(calculus_file, CalculusFile, CALC_UNITS_YAML);
-cached!(deep_file, DeepFile, DEEP_LESSONS_YAML);
-cached!(paths_file, PathsFile, PATHS_YAML);
-cached!(presets_file, PresetsFile, PRESETS_YAML);
-cached!(trainers_file, TrainersFile, TRAINERS_YAML);
-cached!(animations_file, AnimationsFile, ANIMATIONS_YAML);
-cached!(playbooks_file, PlaybooksFile, PLAYBOOKS_YAML);
-cached!(lab_lessons_file, LabLessonsFile, LAB_LESSONS_YAML);
-cached!(trainer_sets_file, TrainerSetsFile, TRAINER_SETS_YAML);
-cached!(marathons_file, MarathonsFile, MARATHONS_YAML);
+/// Raw canonical YAML files keyed by their `lattice-rs/`-relative path, used by
+/// tests and content tooling to validate schema headers across every asset.
+pub fn raw_assets() -> [(&'static str, &'static str); 18] {
+    [
+        ("config/app.yaml", APP_YAML),
+        ("data/config/topics.yaml", TOPICS_YAML),
+        ("data/tasks/curated.yaml", CURATED_YAML),
+        ("data/tasks/templates.yaml", TEMPLATES_YAML),
+        ("data/tasks/trainer_sets.yaml", TRAINER_SETS_YAML),
+        ("data/tasks/scope.yaml", include_str!("../../../data/tasks/scope.yaml")),
+        ("data/courses/calculus_units.yaml", CALC_UNITS_YAML),
+        ("data/courses/deep_lessons.yaml", DEEP_LESSONS_YAML),
+        ("data/exams.yaml", EXAMS_YAML),
+        ("data/labs.yaml", LABS_YAML),
+        ("data/lab_lessons.yaml", LAB_LESSONS_YAML),
+        ("data/marathons.yaml", MARATHONS_YAML),
+        ("data/paths.yaml", PATHS_YAML),
+        ("data/playbooks.yaml", PLAYBOOKS_YAML),
+        ("data/presets.yaml", PRESETS_YAML),
+        ("data/trainers.yaml", TRAINERS_YAML),
+        ("data/animations.yaml", ANIMATIONS_YAML),
+        ("data/saves/default.yaml", include_str!("../../../data/saves/default.yaml")),
+    ]
+}
+
+cached!(app_config, AppConfig, APP_YAML, "lattice.config.app");
+cached!(topics_file, TopicsFile, TOPICS_YAML, "lattice.topics");
+cached!(curated_file, CuratedFile, CURATED_YAML, "lattice.tasks.curated");
+cached!(templates_file, TemplatesFile, TEMPLATES_YAML, "lattice.tasks.templates");
+cached!(calculus_file, CalculusFile, CALC_UNITS_YAML, "lattice.courses.calculus");
+cached!(deep_file, DeepFile, DEEP_LESSONS_YAML, "lattice.courses.deep_lessons");
+cached!(paths_file, PathsFile, PATHS_YAML, "lattice.paths");
+cached!(presets_file, PresetsFile, PRESETS_YAML, "lattice.presets");
+cached!(trainers_file, TrainersFile, TRAINERS_YAML, "lattice.trainers");
+cached!(animations_file, AnimationsFile, ANIMATIONS_YAML, "lattice.animations");
+cached!(playbooks_file, PlaybooksFile, PLAYBOOKS_YAML, "lattice.playbooks");
+cached!(lab_lessons_file, LabLessonsFile, LAB_LESSONS_YAML, "lattice.lab_lessons");
+cached!(trainer_sets_file, TrainerSetsFile, TRAINER_SETS_YAML, "lattice.tasks.trainer_sets");
+cached!(marathons_file, MarathonsFile, MARATHONS_YAML, "lattice.marathons");
 
 pub fn curated_tasks() -> &'static [Task] { &curated_file().tasks }
 pub fn templates() -> &'static [TaskTemplate] { &templates_file().templates }
@@ -85,9 +113,28 @@ pub fn marathon_mode(id: &str) -> Option<&'static MarathonMode> { marathons_file
 mod tests {
     use super::*;
     #[test]
+    fn all_canonical_yaml_has_schema_and_version() {
+        for (file, raw) in raw_assets() {
+            crate::schema::validate_file(file, raw)
+                .unwrap_or_else(|e| panic!("schema header check failed: {e}"));
+        }
+    }
+
+    #[test]
+    fn default_save_document_is_a_valid_envelope() {
+        let raw = include_str!("../../../data/saves/default.yaml");
+        let file = crate::save::SaveFile::from_yaml_strict(raw).unwrap();
+        assert_eq!(file.revision, 0);
+        assert_eq!(file.save.profile.id, "default");
+        assert!(!file.save.has_progress());
+    }
+
+    #[test]
     fn all_yaml_assets_parse_and_validate() {
         assert_eq!(app_config().app.name, "Lattice");
         assert_eq!(topics_file().topics.len(), 12);
+        assert_eq!(topics_file().counts.procedural, 55);
+        assert_eq!(topics_file().counts.all, 91);
         assert_eq!(curated_tasks().len(), 36);
         assert_eq!(templates().len(), 57);
         assert_eq!(calculus_units().len(), 7);

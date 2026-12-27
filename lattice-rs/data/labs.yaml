@@ -1,4 +1,5 @@
 # Seven interactive labs — formulas, facts, drill banks (161 tasks).
+schema: lattice.labs
 version: 1
 labs:
 - id: trig

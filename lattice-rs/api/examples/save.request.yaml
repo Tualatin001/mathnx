@@ -1,17 +1,26 @@
+schema: lattice.save
 version: 1
-saved_at: unix:1798315067
+revision: 4
+updated_at: 1798396094000
 save:
   version: 1
-  profile: { name: Learner, theme: paper, daily_goal: 60 }
-  xp: 5
-  solved: 1
-  attempts: 3
-  sessions: 0
-  day_streak: 1
-  last_day: '2026-12-26'
-  daily: { date: '2026-12-26', xp: 5, goal: 60 }
+  profile:
+    id: default
+    name: Learner
+    theme: paper
+    daily_goal: 60
+  xp: 25
+  solved: 2
+  attempts: 4
+  sessions: 1
+  day_streak: 2
+  last_day: '2026-12-27'
+  daily:
+    date: '2026-12-27'
+    xp: 15
+    goal: 60
   modes:
-    autoquiz:mixed: { solved: 1, attempts: 3, best: 0 }
+    autoquiz:mixed: { solved: 2, attempts: 4, best: 0 }
   course:
     units: {}
     final: { best_pct: 0, passed: false, attempts: 0, last_pct: null }

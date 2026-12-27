@@ -2,19 +2,17 @@
 //! One Rust binary: interactive terminal app (default on a TTY), scriptable
 //! CLI, deterministic engines, exercise-data tools and selftests.
 
-mod blitz;
 mod cli;
 mod data;
-mod exams;
 mod labs;
-mod linalg;
 mod render;
 mod store;
-mod tex;
 mod tui;
 mod util;
 
 use std::io::IsTerminal;
+
+pub use lattice_engine::{blitz, exams, linalg, tex};
 
 fn main() {
     // Behave like a good Unix tool when stdout is closed early (e.g. `| head`).

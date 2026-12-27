@@ -64,6 +64,8 @@ pub struct Lab {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct LabsFile {
     #[serde(default)]
+    schema: Option<String>,
+    #[serde(default)]
     version: Option<u32>,
     labs: Vec<Lab>,
 }
@@ -79,6 +81,7 @@ impl LabBank {
     }
 
     pub fn from_yaml(raw: &str) -> Result<Self, String> {
+        crate::schema::validate_envelope(raw, "lattice.labs", crate::schema::CURRENT_SCHEMA_VERSION)?;
         let file: LabsFile = serde_yaml::from_str(raw).map_err(|e| format!("labs.yaml: {e}"))?;
         let errors = validate_labs(&file.labs);
         if errors.is_empty() {
@@ -114,13 +117,13 @@ impl LabBank {
 pub fn validate_labs(labs: &[Lab]) -> Vec<String> {
     let mut errors = Vec::new();
     if labs.is_empty() {
-        errors.push("labs.json: no labs defined".to_string());
+        errors.push("labs.yaml: no labs defined".to_string());
     }
     let mut lab_ids = HashSet::new();
     let mut task_ids = HashSet::new();
     for lab in labs {
         if !lab_ids.insert(lab.id.clone()) {
-            errors.push(format!("labs.json: duplicate lab id '{}'", lab.id));
+            errors.push(format!("labs.yaml: duplicate lab id '{}'", lab.id));
         }
         if lab.title.trim().is_empty() {
             errors.push(format!("lab '{}': title is empty", lab.id));

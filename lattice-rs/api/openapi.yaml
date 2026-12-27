@@ -76,30 +76,46 @@ paths:
   /api/save:
     get:
       tags: [saves]
-      summary: Read server-side YAML save (or default save)
+      summary: Read versioned YAML save for a profile (or default envelope)
+      parameters:
+        - { name: profile, in: query, required: false, schema: { type: string, pattern: '^[a-z0-9_-]{1,40}$', default: default } }
       responses:
         '200':
-          description: SaveFile (YAML)
+          description: SaveFile envelope (YAML) with schema, version, revision, updated_at and save
           content:
             application/yaml:
               schema: { $ref: '#/components/schemas/SaveFile' }
+        '400': { description: Invalid profile id or YAML request }
+        '500': { description: Corrupt saved YAML or I/O error }
     post:
       tags: [saves]
-      summary: Persist YAML save to saves/profile.yaml (atomic write)
+      summary: Persist an explicit SaveFile envelope to saves/<profile>.yaml (async atomic write, optimistic revision)
+      parameters:
+        - { name: profile, in: query, required: false, schema: { type: string, pattern: '^[a-z0-9_-]{1,40}$', default: default } }
       requestBody:
         required: true
+        description: |
+          Explicit SaveFile envelope only. Bare SaveData documents are rejected with 400.
+          The request carries the base revision; the server stores `revision = max(stored, incoming) + 1`.
         content:
           application/yaml:
-            schema:
-              oneOf:
-                - { $ref: '#/components/schemas/SaveFile' }
-                - { $ref: '#/components/schemas/SaveData' }
+            schema: { $ref: '#/components/schemas/SaveFile' }
       responses:
         '200':
           description: SaveResponse (YAML)
           content:
             application/yaml:
               schema: { $ref: '#/components/schemas/SaveResponse' }
+        '400':
+          description: Invalid envelope/schema/version or bare SaveData
+          content:
+            application/yaml:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: Stale revision; body is the current server SaveFile envelope for monotonic merge + retry
+          content:
+            application/yaml:
+              schema: { $ref: '#/components/schemas/SaveFile' }
   /api/exams:
     get:
       tags: [exams]
@@ -253,15 +269,19 @@ components:
         meta: { type: object, nullable: true }
     SaveFile:
       type: object
+      required: [schema, version, revision, updated_at, save]
       properties:
+        schema: { type: string, const: lattice.save }
         version: { type: integer, const: 1 }
-        saved_at: { type: string, nullable: true }
+        revision: { type: integer, minimum: 0, description: 'Monotonic optimistic-concurrency revision (0 for fresh/legacy saves)' }
+        updated_at: { type: integer, minimum: 0, description: 'Unix epoch milliseconds' }
         save: { $ref: '#/components/schemas/SaveData' }
     SaveData:
       type: object
+      required: [version, profile]
       properties:
-        version: { type: integer }
-        profile: { type: object, properties: { name: { type: string }, theme: { type: string, enum: [paper, midnight] }, daily_goal: { type: integer } } }
+        version: { type: integer, const: 1 }
+        profile: { type: object, required: [id], properties: { id: { type: string, default: default }, name: { type: string }, theme: { type: string, enum: [paper, midnight] }, daily_goal: { type: integer } } }
         xp: { type: integer }
         solved: { type: integer }
         attempts: { type: integer }
@@ -285,8 +305,9 @@ components:
       properties:
         ok: { type: boolean }
         path: { type: string }
-        saved_at: { type: string }
         version: { type: integer }
+        revision: { type: integer, description: 'New stored revision after this write' }
+        updated_at: { type: integer, description: 'Server write timestamp (Unix epoch ms)' }
         bytes: { type: integer }
     ExamCheckRequest:
       type: object

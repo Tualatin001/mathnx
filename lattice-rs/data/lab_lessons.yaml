@@ -1,4 +1,5 @@
 # Collapsible mini-lessons for labs.
+schema: lattice.lab_lessons
 version: 1
 lessons:
   trig:

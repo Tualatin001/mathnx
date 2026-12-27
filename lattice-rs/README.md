@@ -2,16 +2,17 @@
 
 Reconstruction of the full Lattice functional surface in **Rust only**:
 Dioxus 0.6 (WASM) frontend · axum server · YAML for configs, saves, tasks, courses, labs, exams, requests, API & communication.  
-No handwritten JavaScript; no JS/CSS/JSON runtime imports from the main app. Existing project assets were converted once into YAML (`scripts/convert.py`) and fonts copied verbatim.
+No handwritten JavaScript; no JS/CSS/JSON runtime imports from the main app. Canonical content lives in versioned YAML (`schemas/`, `data/`), shared engines live in `crates/engine`, and the legacy zero-build JS app is drift-checked + explicitly scoped rather than silently duplicated.
 
 ```
 lattice-rs/
 ├── config/app.yaml              app · theme · routes · server · save config
 ├── data/
-│   ├── config/topics.yaml       12 topics + counts
+│   ├── config/topics.yaml       12 topics + canonical counts
 │   ├── tasks/curated.yaml       36 curated gems (full hints/diagnosis)
 │   ├── tasks/templates.yaml     57 procedural YAML templates (variables → expressions → task)
 │   ├── tasks/trainer_sets.yaml  16 hand-authored trainer tasks (forge/systems/matrix/numberline)
+│   ├── tasks/scope.yaml         explicit YAML coverage + scoped-out JS families/trainers
 │   ├── courses/calculus_units.yaml   7 units · tight sheets · animations · deep links
 │   ├── courses/deep_lessons.yaml     18 full lessons + inline-check map
 │   ├── paths.yaml · trainers.yaml · animations.yaml · presets.yaml
@@ -19,17 +20,19 @@ lattice-rs/
 │   ├── labs.yaml                7 labs · 161 drills · formulas · facts
 │   ├── lab_lessons.yaml         mini-lessons
 │   ├── exams.yaml               7 papers · 56 questions
-│   └── saves/default.yaml       example save document
-├── api/openapi.yaml             YAML API contract
+│   └── saves/default.yaml       default versioned save envelope
+├── schemas/                     JSON Schema (YAML) + envelope/versioning notes
+├── api/openapi.yaml             YAML API contract (incl. save revisions/conflicts)
 ├── api/examples/*.yaml          request/response YAML examples
 ├── crates/
-│   ├── core/                    lattice-core: model · data · quiz · save · labs · expr · eval · tex · linalg · rng · api
-│   ├── server/                  lattice-server: axum YAML API + static host + blitz/exams engines
+│   ├── engine/                  lattice-engine: shared blitz · exams · linalg · tex
+│   ├── core/                    lattice-core: model · data · schema · quiz · save · legacy · labs · expr · eval · rng · api
+│   ├── server/                  lattice-server: axum YAML API + static host + save sync + shared engine
 │   └── web/                     lattice-web: Dioxus/WASM UI (14 views/components, 14 SVG animations)
 ├── scripts/build.sh             cargo → wasm-bindgen → dist/ (CSS + fonts + index.html)
-├── scripts/convert.py + dump_js.mjs   reproducible asset → YAML conversion
+├── scripts/check_drift.py + dump_js.mjs   schema, canonical↔legacy drift and scope check
 ├── assets/fonts/                self-hosted Fraunces · Manrope · JetBrains Mono
-├── saves/                       runtime YAML saves (gitignored)
+├── saves/                       runtime per-profile YAML saves (gitignored)
 └── dist/                        built static frontend (gitignored)
 ```
 
@@ -51,16 +54,21 @@ cargo run -p lattice-server --offline    # http://127.0.0.1:4180
 Tests / checks:
 
 ```bash
-cargo test --offline -p lattice-core      # 28 tests: YAML assets, templates, curated, paths, saves, expr, TeX, linalg, labs
-cargo test --offline -p lattice-server    # 8 tests: blitz + exams
-cargo test --offline                      # whole workspace (36 tests)
-python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('data/**/*.yaml',recursive=True)]"
+cargo test --offline -p lattice-core      # 30 tests: YAML schemas/assets, templates, curated, paths, saves, legacy migration, expr, labs
+cargo test --offline -p lattice-engine    # 17 tests: shared blitz, exams, linalg, TeX
+cargo test --offline -p lattice-server    # 4 tests: save revisions/conflicts/profiles + legacy file upgrade
+cargo test --offline                      # whole workspace
+python3 scripts/check_drift.py            # schema headers + canonical↔legacy drift + scope coverage
+cargo test --offline --manifest-path ../server/Cargo.toml
+cargo test --offline --manifest-path ../tools/lattice-tui/Cargo.toml
 ```
 
-Convert existing main-project data to YAML again (optional; already committed under `data/`):
+Shared-engine consumers (all three use `lattice-engine` and canonical `data/exams.yaml`):
 
-```bash
-python3 scripts/convert.py
+```text
+lattice-rs/crates/engine  ◀── lattice-rs/crates/server   (YAML API)
+                          ◀── server/                    (legacy JSON API; static host)
+                          ◀── tools/lattice-tui/         (terminal + CLI; canonical YAML banks)
 ```
 
 ---
@@ -84,12 +92,13 @@ python3 scripts/convert.py
                     └───────────────┬───────────────────────────────┬─────────────────────────┘
                                     │ localStorage YAML save         │ YAML over HTTP (gloo-net)
                                     ▼                               ▼
-                    lattice.rs.save.v1 (YAML)      ┌──────────── lattice-server (axum) ────────────┐
-                                                   │ main.rs   /api/* YAML + static dist/          │
-                                                   │ engine:   linalg · blitz · exams (reused)     │
-                                                   │ saves:    saves/profile.yaml (atomic write)   │
-                                                   │ config:   data/*.yaml embedded or overridable │
-                                                   └───────────────────────────────────────────────┘
+      per-profile YAML key + outbox              ┌──────────── lattice-server (axum) ────────────┐
+      lattice.rs.save.v1.<profile>               │ main.rs   /api/* YAML + static dist/          │
+      lattice.rs.outbox.v1.<profile>             │ engine:   lattice-engine (shared Rust crate)  │
+                                                 │ saves:    saves/<profile>.yaml (revisioned,   │
+                                                 │           async atomic write, 409 conflicts)  │
+                                                 │ config:   data/*.yaml embedded + schema-check │
+                                                 └───────────────────────────────────────────────┘
 ```
 
 ```text
@@ -97,8 +106,11 @@ Task generation:  templates.yaml ─┐
                   curated.yaml   ─┼─▶ lattice_core::quiz ─▶ GenerateRequest ─▶ POST /api/quiz/generate (YAML)
                   trainer_sets   ─┘        │                                      │
                                            └──── local fallback ◀────────────────┘
-Grading:          TaskRunner ─▶ core::quiz::{grade_numeric,grade_choice} ─▶ AnswerEvent ─▶ SaveData YAML
-Exam / Blitz:     view ─▶ YAML POST ─▶ server engine ─▶ YAML response ─▶ view + SaveData YAML
+Grading:          TaskRunner ─▶ core::quiz::{grade_numeric,grade_choice} ─▶ AnswerEvent ─▶ SaveData
+Exam / Blitz:     view ─▶ YAML POST ─▶ server (lattice-engine) ─▶ YAML response ─▶ view + SaveData
+Save lifecycle:   commit ─▶ local YAML key (immediate) + outbox ─▶ debounce save.autosave_ms
+                  ─▶ POST /api/save?profile=… ─▶ 200 ack | 409 merge + retry | offline backoff
+                  ◀─ storage event (another tab) / GET reconcile on startup / legacy JS migration
 ```
 
 ---
@@ -107,9 +119,10 @@ Exam / Blitz:     view ─▶ YAML POST ─▶ server engine ─▶ YAML respons
 
 | Layer | Files | Format / use |
 | --- | --- | --- |
+| Schemas | `schemas/content.schema.yaml`, `schemas/README.md`, headers in every file | canonical files start with `schema: lattice.<kind>` + `version: 1`; loaders reject wrong/future versions; drift checker validates all 18 assets |
 | Config | `config/app.yaml`, `data/config/topics.yaml` | app name/tagline, server port/paths, theme palettes, routes, save key, topic registry |
-| Save | `data/saves/default.yaml`, `saves/profile.yaml`, browser `localStorage` | one YAML document: XP, streak, daily, modes, course units/tests/final/deep lessons, blitz/exam bests |
-| Tasks | `data/tasks/*.yaml` | curated fixed tasks · expression-evaluated procedural templates · trainer sets |
+| Save | `data/saves/default.yaml`, `saves/<profile>.yaml`, browser `localStorage` | `schema: lattice.save` v1 envelope (`revision`, `updated_at`, `save:`) + per-profile keys + outbox YAML: XP, streak, daily, modes, course units/tests/final/deep lessons, blitz/exam bests |
+| Tasks | `data/tasks/*.yaml` | curated fixed tasks · expression-evaluated procedural templates · trainer sets · explicit scope manifest |
 | Courses | `data/courses/*.yaml` | 7 unit sheets + 18 full lessons + inline-check mapping |
 | Labs | `data/labs.yaml`, `data/lab_lessons.yaml` | 7 labs · 161 drills · formulas · facts · mini-lessons |
 | Reference | `data/paths.yaml`, `presets.yaml`, `trainers.yaml`, `animations.yaml`, `marathons.yaml`, `playbooks.yaml`, `exams.yaml` | paths · Studio recipes · trainers · animation registry · blitz modes · playbook pages · exam bank |
@@ -139,6 +152,7 @@ Exam / Blitz:     view ─▶ YAML POST ─▶ server engine ─▶ YAML respons
 - Placeholders `{{ expr }}` use a pure-Rust expression parser (`+ - * / % ^`, functions `sqrt exp ln sin cos tan sec csc cot gcd lcm comb modpow totient divisors modinv`).
 - Each generated task keeps numeric tolerance, staged hints, worked solution, concept and mistake-specific diagnosis.
 - 57 templates cover all 7 calculus units + linear algebra, probability, number theory, trig, complex, quaternion, geometry, graphs, patterns, mental.
+- **Canonical scope:** YAML is authoritative for this edition. `data/tasks/scope.yaml` maps 52 legacy JS procedural families to YAML templates and explicitly scopes out the remaining 95 JS generator families + 4 interactive trainer stages (`forge`, `systems`, `matrix`, `numberline`; static YAML trainer sets remain). `scripts/check_drift.py` fails if a legacy family is neither mapped nor explicitly scoped out, and checks shared canonical↔legacy sets (curated, lessons, paths, presets, animations, trainers, labs, topic counts).
 
 ---
 
@@ -151,7 +165,8 @@ Exam / Blitz:     view ─▶ YAML POST ─▶ server engine ─▶ YAML respons
 | `GET /api/topics` | — → topics + counts |
 | `GET /api/openapi.yaml` | — → this API contract |
 | `POST /api/quiz/generate` | `{topic?, unit?, level?, count?, seed?}` → `{ok, version, topic, level, count, seed, source, tasks[]}` |
-| `GET /api/save` · `POST /api/save` | SaveFile YAML → atomic `saves/profile.yaml` write + `{ok, path, saved_at, version, bytes}` |
+| `GET /api/save?profile=…` | versioned SaveFile envelope for profile (legacy `profile.yaml` read for default) |
+| `POST /api/save?profile=…` | explicit `SaveFile` envelope (schema/version/revision/updated_at) → async atomic `saves/<profile>.yaml` write + `{ok, path, version, revision, updated_at, bytes}`; stale revision → **409** + current envelope; bare SaveData → 400 |
 | `GET /api/exams` · `GET /api/exams/{id}` | summaries / public paper |
 | `POST /api/exams/{id}/check` | `{question_id, answer}` → correctness + worked solution + suggestion |
 | `POST /api/exams/{id}/submit` | `{answers:{qid:string}, elapsed_secs?}` → diagnostic report (topics, suggestions, review) |
@@ -187,7 +202,9 @@ See `api/openapi.yaml` and `api/examples/`.
 
 **Animations (14):** limit-approach · secant-to-tangent / derivative-walk · riemann-sums · ftc-sweep · taylor-sine · chain-reaction · slope-field · related-rates-ripple · solid-revolution · phasor-euler · modular-clock · euler-characteristic · pythagoras-pieces. Every one is an interactive Dioxus signal + SVG string built in Rust.
 
-**Task UX:** `body.focus-mode` hides the topbar during Quiz / Daily / Course / Test / Final / Exam / Blitz sessions; one 720 px column; `Enter` checks/advances; hint ladder; one feedback block; second miss reveals worked answer with Continue; save YAML syncs on every answer.
+**Task UX:** `body.focus-mode` hides the topbar during Quiz / Daily / Course / Test / Final / Exam / Blitz sessions; one 720 px column; `Enter` checks/advances; hint ladder; one feedback block; second miss reveals worked answer with Continue.
+
+**Save sync UX:** commits write the per-profile YAML envelope locally + queue it in a persisted outbox; server sync is debounced by `save.autosave_ms` (config), uses optimistic revisions with monotonic merge on 409, retries with exponential backoff when offline, supports cross-tab `storage` events and initial GET reconcile, and auto-migrates legacy JS localStorage keys (`lattice.progress.v2`, `lattice.course.v1`, `lattice.blitz.v1`, `lattice.exams.v1`, theme, daily attempt) into `lattice.rs.save.v1.default`.
 
 ---
 
@@ -196,29 +213,31 @@ See `api/openapi.yaml` and `api/examples/`.
 | Crate / file | Responsibility |
 | --- | --- |
 | `core/src/model.rs` | serde models for every YAML asset |
-| `core/src/data.rs` | embedded YAML loading (`include_str!` + `OnceLock`), accessors, asset validation test |
+| `engine/src/linalg.rs`, `tex.rs`, `blitz.rs`, `exams.rs` | shared `lattice-engine` crate: exact math kernels, TeX subset renderer, 9-mode deterministic blitz engine, exam bank validation/grading (also consumed by root `server/` and `tools/lattice-tui/`) |
+| `core/src/model.rs` | serde models for every YAML asset |
+| `core/src/schema.rs` | canonical schema/version header registry + validation; `data::raw_assets()` covers all 18 assets |
+| `core/src/data.rs` | embedded YAML loading (`include_str!` + `OnceLock`) + strict schema header validation, accessors |
 | `core/src/quiz.rs` | template expansion, curated pool, seeded mixing, daily mix, POTD, unit/final/inline generation, grading + diagnosis, path progress |
-| `core/src/save.rs` | `SaveData`/`SaveFile` YAML model, XP/streak/daily/modes, course mastery, blitz/exam bests, path step inference |
+| `core/src/save.rs` | versioned `SaveFile` envelope (`schema`, `revision`, `updated_at`), per-profile slug/key helpers, monotonic `merge_progress`, `OutboxFile`, XP/streak/daily/modes, course mastery, blitz/exam bests, path inference |
+| `core/src/legacy.rs` | defensive legacy JS localStorage JSON → `SaveData` migration (progress, course, blitz, exams, theme, daily attempt) |
 | `core/src/eval.rs` | expression parser/evaluator + `{{ }}` template renderer |
 | `core/src/expr.rs` | Graph Studio engine: implicit multiplication normalizer, line parser, parametric/polar/functions/implicit marching-squares contours, polygons/circles/transforms, scene draws |
 | `core/src/labs.rs` | lab YAML bank, validation, drill checking |
-| `core/src/tex.rs` | TeX-subset → readable Unicode renderer (fractions, roots, matrices/cases, symbols) |
-| `core/src/linalg.rs` | exact rational arithmetic, Bareiss determinant, RREF solver, vectors, numeric parser |
 | `core/src/rng.rs` | deterministic SplitMix64 + FNV hash seed |
 | `core/src/api.rs` | YAML API request/response schemas + helpers |
-| `server/src/main.rs` | axum routes, YAML response/error envelope, atomic save writer, static host |
-| `server/src/blitz.rs` | reused 9-mode adaptive blitz engine (sessions, grading, hints, summaries) |
-| `server/src/exams.rs` | reused exam bank loader (now YAML), check/submit reports, topic suggestions |
-| `web/src/main.rs` | AppCtx, hash router, topbar, YAML save modal, toast, theme/focus effects |
+| `server/src/main.rs` | axum routes, YAML response/error envelope, static host, save endpoints |
+| `server/src/save.rs` | explicit SaveFile envelope parser, profile validation, revision conflict + monotonic merge protocol, async atomic writes |
+| `web/src/main.rs` | AppCtx, hash router, topbar, YAML save modal, toast, theme/focus effects, initial sync, storage listener, 50 ms debounced worker |
+| `web/src/state.rs` | per-profile/outbox keys, commit (local + outbox + debounce), `initial_sync`, `flush_sync` (200/409/offline), Apply/Load/reset helpers |
 | `web/src/ui.rs` | `Tex`/`RichText`, `TaskRunner`, `InlineCheck`, answer/feedback/summary flow |
 | `web/src/home.rs`, `quiz_view.rs`, `calculus.rs`, `labs.rs`, `exams.rs`, `marathons.rs`, `studio.rs`, `paths.rs`, `trainers.rs`, `animations.rs` | route views |
-| `web/src/api.rs` | localStorage YAML + `gloo-net` YAML fetch wrappers + date/focus/theme DOM helpers |
+| `web/src/api.rs` | raw YAML HTTP responses (status + body for 409), per-profile localStorage, storage events, date/focus/theme DOM helpers |
 
 ---
 
 ## Reuse & provenance
 
-- Data converted with `scripts/convert.py` from the main project's existing assets (JS/JSON data modules) into YAML; conversion script is reproducible and keeps source provenance comments.
-- Rust logic reused/adapted from existing Rust modules: `linalg.rs`, `tex.rs`, `labs.rs` (from `tools/lattice-tui`), `blitz.rs`, `exams.rs` (from `server/`).
+- Canonical YAML was converted from the main project's existing assets and is now the maintained source for this edition; `scripts/check_drift.py` enforces parity with the legacy JS app's shared content sets and explicit scope records what remains legacy-only. Legacy JSON exam/lab/playbook duplicates were removed from the root server and TUI, which now embed the canonical YAML.
+- Shared engines were extracted into `crates/engine` from the existing Rust modules (`linalg`, `tex`, `blitz`, `exams`) and are consumed by the root server, TUI and Dioxus server — no per-consumer copies remain.
 - Fonts copied from `assets/fonts/` (SIL OFL).
 - Curated problems, exam papers, lab drills retain their original provenance notes (see main `aux/` and `docs/COURSES.md`).

@@ -117,9 +117,9 @@ fn exams_list_show_check_and_grade() {
     assert!(list.status.success());
     let v = json(&list);
     let exams = v["exams"].as_array().unwrap();
-    assert_eq!(exams.len(), 5);
+    assert_eq!(exams.len(), 7);
     let total_q: u64 = exams.iter().map(|e| e["question_count"].as_u64().unwrap()).sum();
-    assert_eq!(total_q, 40);
+    assert_eq!(total_q, 56);
 
     let show = lattice(&["exams", "show", "linear-algebra-midterm", "--json"], None);
     assert!(show.status.success());
@@ -163,9 +163,9 @@ fn labs_check_play_and_progress() {
     assert!(list.status.success());
     let v = json(&list);
     let labs = v["labs"].as_array().unwrap();
-    assert_eq!(labs.len(), 5);
+    assert_eq!(labs.len(), 7);
     let drills: u64 = labs.iter().map(|l| l["drills"].as_u64().unwrap()).sum();
-    assert_eq!(drills, 118);
+    assert_eq!(drills, 161);
 
     let ok = lattice(&["labs", "check", "graphs", "graphs-euler-1", "6", "--json"], None);
     assert!(ok.status.success());
@@ -212,7 +212,7 @@ fn data_init_override_and_validation() {
     let dir_s = dir.to_str().unwrap();
     let init = lattice(&["data", "init", dir_s, "--json"], None);
     assert!(init.status.success(), "{}", stderr(&init));
-    for f in ["exams.json", "labs.json", "playbooks.json"] {
+    for f in ["exams.yaml", "labs.yaml", "playbooks.yaml"] {
         assert!(dir.join(f).is_file(), "missing {f}");
     }
     let val = lattice(&["--data", dir_s, "data", "validate"], None);
@@ -222,10 +222,10 @@ fn data_init_override_and_validation() {
     assert_eq!(stdout(&path).trim(), dir_s);
 
     // Edit a lab title: the custom data directory must override the embedded bank.
-    let labs_path = dir.join("labs.json");
-    let mut labs: Value = serde_json::from_str(&std::fs::read_to_string(&labs_path).unwrap()).unwrap();
-    labs["labs"][0]["title"] = Value::String("Custom Trig".into());
-    std::fs::write(&labs_path, serde_json::to_string_pretty(&labs).unwrap()).unwrap();
+    let labs_path = dir.join("labs.yaml");
+    let labs_raw = std::fs::read_to_string(&labs_path).unwrap();
+    assert!(labs_raw.contains("title: Trig Lab"));
+    std::fs::write(&labs_path, labs_raw.replace("title: Trig Lab", "title: Custom Trig")).unwrap();
     let list = lattice(&["--data", dir_s, "labs", "list", "--json"], None);
     assert!(list.status.success());
     assert_eq!(json(&list)["labs"][0]["title"], "Custom Trig");
@@ -234,12 +234,12 @@ fn data_init_override_and_validation() {
     assert_eq!(json(&shown)["title"], "Custom Trig");
 
     // Removing one file falls back to the embedded copy.
-    std::fs::remove_file(dir.join("playbooks.json")).unwrap();
+    std::fs::remove_file(dir.join("playbooks.yaml")).unwrap();
     let val2 = lattice(&["--data", dir_s, "data", "validate"], None);
     assert!(val2.status.success(), "partial override should fall back per file: {}", stderr(&val2));
 
     // Invalid data produces a readable failure, not a crash.
-    std::fs::write(dir.join("playbooks.json"), r#"{"playbooks": {}}"#).unwrap();
+    std::fs::write(dir.join("playbooks.yaml"), "schema: lattice.playbooks\nversion: 1\nplaybooks: {}\n").unwrap();
     let bad = lattice(&["--data", dir_s, "data", "validate"], None);
     assert_eq!(bad.status.code(), Some(1));
     assert!(stderr(&bad).contains("missing playbook for blitz mode"));
@@ -253,9 +253,9 @@ fn selftest_json_is_green() {
     let v = json(&out);
     assert_eq!(v["ok"], Value::Bool(true));
     assert_eq!(v["failures"].as_array().unwrap().len(), 0);
-    assert_eq!(v["exam_questions"], 40);
-    assert_eq!(v["labs"], 5);
-    assert_eq!(v["lab_drills"], 118);
+    assert_eq!(v["exam_questions"], 56);
+    assert_eq!(v["labs"], 7);
+    assert_eq!(v["lab_drills"], 161);
     assert_eq!(v["blitz_tasks"], 9 * 3 * 3);
 }
 

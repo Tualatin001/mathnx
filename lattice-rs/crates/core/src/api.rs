@@ -65,8 +65,9 @@ pub struct ConfigResponse {
 pub struct SaveResponse {
     pub ok: bool,
     pub path: String,
-    pub saved_at: String,
     pub version: u32,
+    pub revision: u64,
+    pub updated_at: u64,
     pub bytes: usize,
 }
 

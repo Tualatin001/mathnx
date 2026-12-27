@@ -1,4 +1,5 @@
 # Curated "interesting problems" task set (36 gems).
+schema: lattice.tasks.curated
 version: 1
 tasks:
 - id: curated-ladder-slide

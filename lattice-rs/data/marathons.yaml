@@ -1,4 +1,5 @@
 # Marathon Arena — 9 blitz mode metadata + durations.
+schema: lattice.marathons
 version: 1
 durations:
   - { secs: 180, label: "3:00", name: Sprint }

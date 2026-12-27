@@ -9,10 +9,10 @@ path = "src/main.rs"
 
 [dependencies]
 lattice-core = { path = "../core" }
+lattice-engine = { path = "../engine" }
 axum = "0.8"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "time", "sync"] }
 serde = { workspace = true }
 serde_yaml = { workspace = true }
 serde_json = { workspace = true }
-rand = "0.8"
 mime_guess = "2"

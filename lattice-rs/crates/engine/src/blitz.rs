@@ -2,12 +2,69 @@
 //! grading, XP/combo scoring and coaching summaries.
 
 use crate::linalg::*;
-use rand::seq::SliceRandom;
-use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::time::Instant;
+
+/// Tiny deterministic SplitMix64 RNG. Keeping it in-tree removes the `rand`
+/// dependency and makes every generated task reproducible from a seed.
+#[derive(Clone, Debug)]
+pub struct Rng {
+    state: u64,
+}
+
+impl Rng {
+    pub fn new(seed: u64) -> Self {
+        Rng { state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xA076_1D64_78BD_642F }
+    }
+
+    pub fn from_entropy() -> Self {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let t = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
+        let pid = std::process::id() as u64;
+        let addr = &t as *const u64 as u64;
+        Self::new(t ^ pid.rotate_left(32) ^ addr.rotate_left(11))
+    }
+
+    pub fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// Unbiased-enough multiply-high reduction in `[0, n)`.
+    pub fn below(&mut self, n: u64) -> u64 {
+        if n == 0 {
+            0
+        } else {
+            ((self.next_u64() as u128 * n as u128) >> 64) as u64
+        }
+    }
+
+    /// Uniform integer in `[lo, hi]` (inclusive).
+    pub fn range(&mut self, lo: i64, hi: i64) -> i64 {
+        if hi <= lo {
+            return lo;
+        }
+        lo + self.below((hi - lo + 1) as u64) as i64
+    }
+
+    pub fn gen_bool(&mut self, p: f64) -> bool {
+        let p = p.clamp(0.0, 1.0);
+        ((self.next_u64() >> 11) as f64 / (1u64 << 53) as f64) < p
+    }
+
+    pub fn pick<'a, T>(&mut self, slice: &'a [T]) -> Option<&'a T> {
+        if slice.is_empty() {
+            None
+        } else {
+            Some(&slice[self.below(slice.len() as u64) as usize])
+        }
+    }
+}
 
 pub const BLITZ_MODES: [&str; 9] = [
     "gauss",
@@ -20,6 +77,78 @@ pub const BLITZ_MODES: [&str; 9] = [
     "geometry",
     "graphs",
 ];
+
+#[derive(Clone, Copy, Debug)]
+pub struct BlitzModeInfo {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub short: &'static str,
+    pub tag: &'static str,
+    pub blurb: &'static str,
+    pub tip: &'static str,
+    pub points: &'static [&'static str],
+}
+
+pub const BLITZ_INFO: [BlitzModeInfo; 9] = [
+    BlitzModeInfo {
+        id: "gauss", name: "Gauss Blitz", short: "Gauss", tag: "Linear systems",
+        blurb: "Solve 2×2 and 3×3 linear systems with Gaussian elimination. A miss gives a vivid hint and keeps the task open.",
+        tip: "Look for a pivot of ±1 before eliminating. Swap rows to bring it into place, clear its column, then back-substitute.",
+        points: &["2×2 warm-up → 3×3 systems", "Hints without skipping", "Auto-raise tier on a 2-solve streak"],
+    },
+    BlitzModeInfo {
+        id: "det", name: "Determinant Rush", short: "Determinants", tag: "Determinants",
+        blurb: "Blaze through 2×2 and 3×3 determinants, then crack sparse 4×4 matrices by expanding along zeros.",
+        tip: "Create zeros with a row or column operation, then expand along the zero-rich line. Count every row swap as a sign flip.",
+        points: &["2×2 reps → 3×3 cofactor expansion", "Sparse 4×4 matrices at Tier 3", "Cofactor-sign hints"],
+    },
+    BlitzModeInfo {
+        id: "products", name: "Product Blitz", short: "Products", tag: "Matrices · vectors · scalars",
+        blurb: "Multiply everything: dot and cross products, scalar–vector, matrix–vector and matrix–matrix products.",
+        tip: "Matrices are row × column. Dot products pair matching entries. Cross products follow the cyclic i → j → k pattern.",
+        points: &["Fields bound to letters A, B, C…", "Matrix × vector and matrix × matrix", "2×3 × 3×2 products at Tier 3"],
+    },
+    BlitzModeInfo {
+        id: "gauntlet", name: "Operative Gauntlet", short: "Gauntlet", tag: "Mixed marathon",
+        blurb: "A moving mix of mental arithmetic, remainders, GCD, percentages, determinants, systems and products.",
+        tip: "Name the operation before you compute. If a task stalls you, apply the hint and keep the clock moving.",
+        points: &["Switch modes every task", "Arithmetic + number sense + linear algebra", "Pure operative thinking"],
+    },
+    BlitzModeInfo {
+        id: "trig", name: "Trig Blitz", short: "Trig", tag: "Identities · equations · applications",
+        blurb: "Unit-circle identities, trig equations and wave applications — hints and a playbook of formulas at your side.",
+        tip: "For identities, look for Pythagoras, double-angle forms or reciprocal pairs. For equations, find the reference angle, place it in each quadrant, then count inside the interval.",
+        points: &["Identities, equations, applications", "Unit-circle and wave reasoning", "Playbook: identities, equations, algorithm"],
+    },
+    BlitzModeInfo {
+        id: "complex", name: "Complex Blitz", short: "Complex", tag: "Multiply · divide · powers · modulus",
+        blurb: "Multiply and divide complex numbers with FOIL and conjugates, evaluate powers of i, and spot moduli from Pythagorean triples.",
+        tip: "Multiply with FOIL and i² = −1. Divide by multiplying top and bottom by the conjugate. For |a + bi|, look for a Pythagorean triple.",
+        points: &["Products and quotients (Re, Im fields)", "Powers of i and squares", "Modulus using triples"],
+    },
+    BlitzModeInfo {
+        id: "quaternion", name: "Quaternion Blitz", short: "Quaternions", tag: "Add · subtract · Hamilton product · rotations",
+        blurb: "Add and subtract four-dimensional quaternions, multiply them with Hamilton’s rules, and act on vectors by rotations q v q*.",
+        tip: "Use i² = j² = k² = ijk = −1 and collect 1, i, j, k. A unit quaternion cos(θ/2) + u sin(θ/2) rotates by θ around axis u via q v q*.",
+        points: &["Four fields bound to 1, i, j, k", "Hamilton products at Tier 2–3", "Rotation action with axis and half-angle"],
+    },
+    BlitzModeInfo {
+        id: "geometry", name: "Geometry Blitz", short: "Geometry", tag: "Triangles · sections · curves · planes",
+        blurb: "Divide segments by ratios, average centroids, crack right-triangle radii, complete the square for circles and ellipses, and measure distance to a plane.",
+        tip: "Write the formula first: cross-weight the section formula, average the centroid, use r = (a + b − c)/2 for right triangles, and complete the square for circles.",
+        points: &["Section formula and centroid", "Inradius, circumradius, distances", "Circles, ellipses and normal planes"],
+    },
+    BlitzModeInfo {
+        id: "graphs", name: "Euler Graph Blitz", short: "Graphs", tag: "V − E + F = 2 · planar graphs",
+        blurb: "Apply Euler’s formula to connected planar graphs, Platonic solids, trees and triangulations. Missing faces, edges and vertices fall in seconds.",
+        tip: "For a connected planar graph V − E + F = 2. A tree has E = V − 1; a triangulation has E = 3V − 6. Rearrange for the missing count.",
+        points: &["V − E + F = 2 with the outer face", "Platonic solids and trees", "Triangulations: E = 3V − 6"],
+    },
+];
+
+pub fn mode_info(id: &str) -> Option<&'static BlitzModeInfo> {
+    BLITZ_INFO.iter().find(|m| m.id == id)
+}
 
 #[derive(Clone, Debug, Serialize)]
 pub struct AnswerShape {
@@ -80,6 +209,7 @@ pub struct BlitzSession {
     last_task_at_ms: u64,
     attempts_on_current: u32,
     task_elapsed_ms: u64,
+    rng: Rng,
     finished: bool,
     summary: Option<BlitzSummary>,
 }
@@ -91,9 +221,14 @@ pub struct BlitzErr {
 }
 
 impl BlitzErr {
-    fn new(status: u16, message: impl Into<String>) -> Self {
+    pub fn new(status: u16, message: impl Into<String>) -> Self {
         BlitzErr { status, message: message.into() }
     }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct FinishRequest {
+    pub session_id: String,
 }
 
 #[derive(Default)]
@@ -115,6 +250,9 @@ pub struct StartRequest {
     pub mode: String,
     #[serde(default)]
     pub duration_secs: Option<u32>,
+    /// Optional deterministic seed for tests, CLI replays and modding.
+    #[serde(default)]
+    pub seed: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -156,11 +294,6 @@ pub struct AnswerResponse {
     pub time_left_ms: u64,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct FinishRequest {
-    pub session_id: String,
-}
-
 #[derive(Clone, Debug, Serialize)]
 pub struct KindSummary {
     pub kind: String,
@@ -199,8 +332,8 @@ pub struct BlitzSummary {
     pub coach: Vec<String>,
 }
 
-fn ri(rng: &mut impl Rng, lo: i64, hi: i64) -> i64 {
-    rng.gen_range(lo..=hi)
+fn ri(rng: &mut Rng, lo: i64, hi: i64) -> i64 {
+    rng.range(lo, hi)
 }
 
 fn shape_scalar() -> AnswerShape {
@@ -281,7 +414,7 @@ fn kind_label(kind: &str) -> &'static str {
 // Task generators
 // ---------------------------------------------------------------------------
 
-fn system2(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
+fn system2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let limit = if level >= 3 { 5 } else { 4 };
     loop {
         let (a, b, c, d) = (ri(rng, -limit, limit), ri(rng, -limit, limit), ri(rng, -limit, limit), ri(rng, -limit, limit));
@@ -300,7 +433,10 @@ fn system2(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
             continue;
         }
         let explanation = format!(
-            "x = {x}, y = {y}. Check: {a}({x}) + {b}({y}) = {r1} and {c}({x}) + {d}({y}) = {r2}. Eliminate one variable, then back-substitute."
+            "x = {}, y = {}. Check: {} + {} = {} and {} + {} = {}. Eliminate one variable, then back-substitute.",
+            um(x), um(y),
+            format!("{}·({})", um(a), um(x)), format!("{}·({})", um(b), um(y)), um(r1),
+            format!("{}·({})", um(c), um(x)), format!("{}·({})", um(d), um(y)), um(r2)
         );
         return InternalTask {
             task: Task {
@@ -319,14 +455,14 @@ fn system2(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn system3(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
+fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let coeff_lim = if level >= 3 { 5 } else { 3 };
     let zero_pct = if level >= 3 { 8 } else { 24 };
     loop {
         let mut m = vec![vec![0i64; 3]; 3];
         for row in m.iter_mut() {
             for cell in row.iter_mut() {
-                *cell = if rng.gen_range(0..100) < zero_pct { 0 } else { ri(rng, -coeff_lim, coeff_lim) };
+                *cell = if (rng.below(100) as i64) < zero_pct as i64 { 0 } else { ri(rng, -coeff_lim, coeff_lim) };
             }
         }
         let det = determinant_i128(&m);
@@ -343,8 +479,12 @@ fn system3(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
         }
         // Avoid a row of all zeros (already implied by det != 0).
         let explanation = format!(
-            "x = {}, y = {}, z = {}. Check row 1: {}({}) + {}({}) + {}({}) = {}. Use row operations to clear one variable at a time.",
-            sol[0], sol[1], sol[2], m[0][0], sol[0], m[0][1], sol[1], m[0][2], sol[2], rhs[0]
+            "x = {}, y = {}, z = {}. Check row 1: {} + {} + {} = {}. Use row operations to clear one variable at a time.",
+            um(sol[0]), um(sol[1]), um(sol[2]),
+            format!("{}·({})", um(m[0][0]), um(sol[0])),
+            format!("{}·({})", um(m[0][1]), um(sol[1])),
+            format!("{}·({})", um(m[0][2]), um(sol[2])),
+            um(rhs[0])
         );
         return InternalTask {
             task: Task {
@@ -363,7 +503,7 @@ fn system3(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn det2(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
+fn det2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     loop {
         let m = vec![vec![ri(rng, -7, 7), ri(rng, -7, 7)], vec![ri(rng, -7, 7), ri(rng, -7, 7)]];
         let det = determinant_i128(&m) as i64;
@@ -388,14 +528,14 @@ fn det2(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn det3(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
+fn det3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let lim = if level >= 3 { 6 } else { 4 };
     let zero_pct = if level >= 3 { 6 } else { 22 };
     loop {
         let mut m = vec![vec![0i64; 3]; 3];
         for row in m.iter_mut() {
             for cell in row.iter_mut() {
-                *cell = if rng.gen_range(0..100) < zero_pct { 0 } else { ri(rng, -lim, lim) };
+                *cell = if (rng.below(100) as i64) < zero_pct as i64 { 0 } else { ri(rng, -lim, lim) };
             }
         }
         let det128 = determinant_i128(&m);
@@ -430,13 +570,13 @@ fn det3(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn det4(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
+fn det4(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     for _ in 0..400 {
         let mut m = vec![vec![0i64; 4]; 4];
         let mut zeros = 0;
         for row in m.iter_mut() {
             for cell in row.iter_mut() {
-                if rng.gen_range(0..100) < 55 {
+                if (rng.below(100) as i64) < 55 {
                     *cell = 0;
                     zeros += 1;
                 } else {
@@ -496,7 +636,7 @@ fn det4(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn scalar_vec(rng: &mut impl Rng, id: &str, dim: usize, k_lim: i64, v_lim: i64, level: u8) -> InternalTask {
+fn scalar_vec(rng: &mut Rng, id: &str, dim: usize, k_lim: i64, v_lim: i64, level: u8) -> InternalTask {
     let k = loop {
         let v = ri(rng, -k_lim, k_lim);
         if v != 0 {
@@ -523,7 +663,7 @@ fn scalar_vec(rng: &mut impl Rng, id: &str, dim: usize, k_lim: i64, v_lim: i64, 
     }
 }
 
-fn dot(rng: &mut impl Rng, id: &str, dim: usize, lim: i64, level: u8) -> InternalTask {
+fn dot(rng: &mut Rng, id: &str, dim: usize, lim: i64, level: u8) -> InternalTask {
     let u: Vec<i64> = (0..dim).map(|_| ri(rng, -lim, lim)).collect();
     let v: Vec<i64> = (0..dim).map(|_| ri(rng, -lim, lim)).collect();
     let value = dot_i64(&u, &v);
@@ -545,7 +685,7 @@ fn dot(rng: &mut impl Rng, id: &str, dim: usize, lim: i64, level: u8) -> Interna
     }
 }
 
-fn cross(rng: &mut impl Rng, id: &str, lim: i64, level: u8) -> InternalTask {
+fn cross(rng: &mut Rng, id: &str, lim: i64, level: u8) -> InternalTask {
     let u = [ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim)];
     let v = [ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim)];
     let w = cross_i64(&u, &v);
@@ -569,7 +709,7 @@ fn cross(rng: &mut impl Rng, id: &str, lim: i64, level: u8) -> InternalTask {
     }
 }
 
-fn matvec(rng: &mut impl Rng, id: &str, dim: usize, a_lim: i64, v_lim: i64, level: u8) -> InternalTask {
+fn matvec(rng: &mut Rng, id: &str, dim: usize, a_lim: i64, v_lim: i64, level: u8) -> InternalTask {
     let mut a = vec![vec![0i64; dim]; dim];
     for row in a.iter_mut() {
         for cell in row.iter_mut() {
@@ -596,17 +736,17 @@ fn matvec(rng: &mut impl Rng, id: &str, dim: usize, a_lim: i64, v_lim: i64, leve
     }
 }
 
-fn matmul(rng: &mut impl Rng, id: &str, m: usize, k: usize, n: usize, lim: i64, zero_pct: u32, level: u8) -> InternalTask {
+fn matmul(rng: &mut Rng, id: &str, m: usize, k: usize, n: usize, lim: i64, zero_pct: u32, level: u8) -> InternalTask {
     let mut a = vec![vec![0i64; k]; m];
     let mut b = vec![vec![0i64; n]; k];
     for row in a.iter_mut() {
         for cell in row.iter_mut() {
-            *cell = if rng.gen_range(0..100) < zero_pct { 0 } else { ri(rng, -lim, lim) };
+            *cell = if (rng.below(100) as i64) < zero_pct as i64 { 0 } else { ri(rng, -lim, lim) };
         }
     }
     for row in b.iter_mut() {
         for cell in row.iter_mut() {
-            *cell = if rng.gen_range(0..100) < zero_pct { 0 } else { ri(rng, -lim, lim) };
+            *cell = if (rng.below(100) as i64) < zero_pct as i64 { 0 } else { ri(rng, -lim, lim) };
         }
     }
     let c = mat_mul_i64(&a, &b);
@@ -635,7 +775,7 @@ fn matmul(rng: &mut impl Rng, id: &str, m: usize, k: usize, n: usize, lim: i64, 
     }
 }
 
-fn arithmetic(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
+fn arithmetic(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let which = ri(rng, 0, 3);
     let (op, a, b, value, text): (&str, i64, i64, i64, String) = match which {
         0 => {
@@ -681,7 +821,7 @@ fn arithmetic(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn modulo(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
+fn modulo(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let m = ri(rng, 4, 9);
     let k = ri(rng, 3, 17);
     let r = ri(rng, 0, m - 1);
@@ -703,7 +843,7 @@ fn modulo(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn gcd_task(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
+fn gcd_task(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let base = ri(rng, 2, 5) * ri(rng, 2, 4);
     let a = base * ri(rng, 2, 9);
     let b = base * ri(rng, 2, 9);
@@ -725,13 +865,13 @@ fn gcd_task(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn percent_task(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
-    let p = *[10i64, 20, 25, 50].choose(rng).unwrap();
+fn percent_task(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
+    let p = *rng.pick(&[10i64, 20, 25, 50]).unwrap();
     let n = match p {
-        25 => *[40i64, 60, 80, 120, 160, 200].choose(rng).unwrap(),
-        20 => *[35i64, 45, 65, 80, 120, 150].choose(rng).unwrap(),
-        50 => *[36i64, 54, 72, 96, 128, 150].choose(rng).unwrap(),
-        _ => *[30i64, 50, 70, 90, 120, 150, 240].choose(rng).unwrap(),
+        25 => *rng.pick(&[40i64, 60, 80, 120, 160, 200]).unwrap(),
+        20 => *rng.pick(&[35i64, 45, 65, 80, 120, 150]).unwrap(),
+        50 => *rng.pick(&[36i64, 54, 72, 96, 128, 150]).unwrap(),
+        _ => *rng.pick(&[30i64, 50, 70, 90, 120, 150, 240]).unwrap(),
     };
     let value = p * n / 100;
     let explanation = format!("{p}% of {n} = ({p}/100)·{n} = {value}.");
@@ -751,7 +891,7 @@ fn percent_task(rng: &mut impl Rng, id: &str, level: u8) -> InternalTask {
     }
 }
 
-fn products_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn products_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     match level {
         1 => {
             let pick = ri(rng, 0, 2);
@@ -777,8 +917,8 @@ fn products_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn gauntlet_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
-    let roll = rng.gen_range(0..100);
+fn gauntlet_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
+    let roll = rng.below(100) as i64;
     if roll < 42 {
         return match ri(rng, 0, 3) {
             0 => arithmetic(rng, id, level),
@@ -824,6 +964,11 @@ fn gauntlet_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
 
 fn um(n: i64) -> String {
     if n < 0 { format!("−{}", -n) } else { n.to_string() }
+}
+
+/// `12²` or `(−9)²` for readable worked arithmetic.
+fn sq_term(v: i64) -> String {
+    if v < 0 { format!("({})²", um(v)) } else { format!("{v}²") }
 }
 
 /// Render a sum of signed terms like `2x − 3y + 6z` or `1 − 2i + k`.
@@ -945,10 +1090,10 @@ const TRIG_CASES: &[TrigCase] = &[
     TrigCase { tag: "app_ladder60_sq", tier: 3, kind: "trig_application", expr: "10 m ladder leaning at 60° to the ground", instruction: "If the wall height is h metres, find h².", expected: 75, label: "h²", explanation: "h = 10 sin 60° = 5√3, so h² = 100 · sin²60° = 100 · 3/4 = 75." },
 ];
 
-fn trig_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn trig_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let tier = level.clamp(1, 3);
     let pool: Vec<&TrigCase> = TRIG_CASES.iter().filter(|c| c.tier == tier).collect();
-    let c = *pool.choose(rng).unwrap();
+    let c = *rng.pick(&pool).unwrap();
     let title = match c.kind {
         "trig_identity" => "Trig identity",
         "trig_equation" => "Trig equation",
@@ -972,14 +1117,14 @@ fn trig_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
 
 // ---- Complex numbers ----
 
-fn cx_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let lvl = level.clamp(1, 3);
     let kinds: &[&str] = match lvl {
         1 => &["cx_mul", "cx_div", "cx_mod"],
         2 => &["cx_mul", "cx_div", "cx_mod", "cx_pow"],
         _ => &["cx_mul", "cx_div", "cx_pow", "cx_pow", "cx_mod"],
     };
-    let kind = *kinds.choose(rng).unwrap();
+    let kind = *rng.pick(kinds).unwrap();
     match kind {
         "cx_mul" => {
             let lim = match lvl { 1 => 3, 2 => 4, _ => 6 };
@@ -1061,7 +1206,7 @@ fn cx_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
                 2 => &[(3, 4, 5), (6, 8, 10), (5, 12, 13), (9, 12, 15)],
                 _ => &[(5, 12, 13), (8, 15, 17), (12, 16, 20), (7, 24, 25), (9, 12, 15)],
             };
-            let (mut x, mut y, r) = *triples.choose(rng).unwrap();
+            let (mut x, mut y, r) = *rng.pick(triples).unwrap();
             if rng.gen_bool(0.5) {
                 std::mem::swap(&mut x, &mut y);
             }
@@ -1168,7 +1313,7 @@ const QUAT_ROT_CASES: &[(&str, &str, [i64; 3])] = &[
     ("q = ½ + ½(i + j + k),  v = i", "This unit quaternion is a 120° rotation about (1, 1, 1). That rotation cycles the axes: i → j → k. (q and −q give the same rotation.)", [0, 1, 0]),
 ];
 
-fn rand_quat(rng: &mut impl Rng, lim: i64) -> [i64; 4] {
+fn rand_quat(rng: &mut Rng, lim: i64) -> [i64; 4] {
     loop {
         let q = [ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim)];
         if q != [0, 0, 0, 0] {
@@ -1177,7 +1322,7 @@ fn rand_quat(rng: &mut impl Rng, lim: i64) -> [i64; 4] {
     }
 }
 
-fn quat_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn quat_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let lvl = level.clamp(1, 3);
     let roll = ri(rng, 0, 99);
     if roll < 30 {
@@ -1258,14 +1403,14 @@ fn quat_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
 
 // ---- Geometry ----
 
-fn geo_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn geo_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let lvl = level.clamp(1, 3);
     let pool: &[&str] = match lvl {
         1 => &["section", "centroid", "distance", "right", "circle", "right"],
         2 => &["section", "centroid", "distance", "right", "circle", "ellipse", "plane"],
         _ => &["section", "distance", "right", "circle", "ellipse", "plane", "plane", "centroid"],
     };
-    match *pool.choose(rng).unwrap() {
+    match *rng.pick(pool).unwrap() {
         "section" => geo_section(rng, lvl, id),
         "centroid" => geo_centroid(rng, lvl, id),
         "distance" => geo_distance(rng, lvl, id),
@@ -1276,13 +1421,13 @@ fn geo_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn geo_section(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn geo_section(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let ratios: &[(i64, i64)] = match level {
         1 => &[(1, 1), (1, 2), (2, 1)],
         2 => &[(1, 1), (1, 2), (2, 1), (1, 3), (3, 1), (2, 3)],
         _ => &[(1, 2), (2, 1), (2, 3), (3, 2), (1, 4), (4, 1), (3, 4)],
     };
-    let (m, n) = *ratios.choose(rng).unwrap();
+    let (m, n) = *rng.pick(ratios).unwrap();
     let (px, py) = (ri(rng, -4, 4), ri(rng, -4, 4));
     let dlim = if m.max(n) >= 3 { 2 } else { 3 };
     let (dx, dy) = loop {
@@ -1317,7 +1462,7 @@ fn geo_section(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn geo_centroid(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn geo_centroid(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let (gx, gy) = (ri(rng, -4, 4), ri(rng, -4, 4));
     let (ax, ay, bx, by, cx, cy) = loop {
         let (px, py) = (ri(rng, -4, 4), ri(rng, -4, 4));
@@ -1360,13 +1505,13 @@ fn geo_centroid(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn geo_distance(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn geo_distance(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let triples: &[(i64, i64, i64)] = match level {
         1 => &[(3, 4, 5), (6, 8, 10)],
         2 => &[(3, 4, 5), (6, 8, 10), (5, 12, 13), (9, 12, 15)],
         _ => &[(6, 8, 10), (5, 12, 13), (8, 15, 17), (12, 16, 20), (7, 24, 25)],
     };
-    let (mut dx, mut dy, h) = *triples.choose(rng).unwrap();
+    let (mut dx, mut dy, h) = *rng.pick(triples).unwrap();
     if rng.gen_bool(0.5) {
         std::mem::swap(&mut dx, &mut dy);
     }
@@ -1380,8 +1525,8 @@ fn geo_distance(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     let (bx, by) = (ax + dx, ay + dy);
     let expr = format!("A = ({}, {}),  B = ({}, {})", um(ax), um(ay), um(bx), um(by));
     let explanation = format!(
-        "Δx = {}, Δy = {};  AB = √(Δx² + Δy²) = √({}² + {}²) = √{} = {h}.",
-        um(dx), um(dy), um(dx), um(dy), dx * dx + dy * dy
+        "Δx = {}, Δy = {};  AB = √(Δx² + Δy²) = √({} + {}) = √{} = {h}.",
+        um(dx), um(dy), sq_term(dx), sq_term(dy), dx * dx + dy * dy
     );
     InternalTask {
         task: Task {
@@ -1399,13 +1544,13 @@ fn geo_distance(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn geo_right(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn geo_right(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let triples: &[(i64, i64, i64)] = match level {
         1 => &[(6, 8, 10), (12, 16, 20), (10, 24, 26), (18, 24, 30)],
         2 => &[(6, 8, 10), (12, 16, 20), (10, 24, 26), (16, 30, 34), (18, 24, 30), (14, 48, 50)],
         _ => &[(12, 16, 20), (16, 30, 34), (20, 48, 52), (24, 32, 40), (32, 60, 68), (14, 48, 50), (40, 42, 58)],
     };
-    let (mut a, mut b, c) = *triples.choose(rng).unwrap();
+    let (mut a, mut b, c) = *rng.pick(triples).unwrap();
     if rng.gen_bool(0.5) {
         std::mem::swap(&mut a, &mut b);
     }
@@ -1485,7 +1630,7 @@ fn shift_sq(var: &str, c: i64) -> String {
     }
 }
 
-fn geo_circle(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn geo_circle(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let (h, k) = (ri(rng, -5, 5), ri(rng, -5, 5));
     let r = ri(rng, 1, if level >= 3 { 8 } else { 6 });
     let d = -2 * h;
@@ -1538,13 +1683,13 @@ fn geo_circle(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn geo_ellipse(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn geo_ellipse(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let options: &[(i64, i64, i64)] = match level {
         1 => &[(25, 16, 3), (25, 9, 4), (100, 64, 6), (100, 36, 8)],
         2 => &[(25, 16, 3), (100, 64, 6), (169, 144, 5), (169, 25, 12), (225, 144, 9), (225, 81, 12)],
         _ => &[(169, 144, 5), (169, 25, 12), (289, 225, 8), (289, 64, 15), (625, 576, 7), (625, 400, 15), (625, 225, 20)],
     };
-    let (a2, b2, c) = *options.choose(rng).unwrap();
+    let (a2, b2, c) = *rng.pick(options).unwrap();
     let expr = format!("x²/{a2} + y²/{b2} = 1");
     let explanation = format!(
         "For x²/A + y²/B = 1 with A > B, c² = A − B = {a2} − {b2} = {}. So c = {c} and the foci are (±{c}, 0).",
@@ -1566,13 +1711,13 @@ fn geo_ellipse(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn geo_plane(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn geo_plane(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let normals: &[(i64, i64, i64, i64)] = match level {
         1 => &[(2, -3, 6, 7), (1, 2, 2, 3), (2, -1, 2, 3)],
         2 => &[(2, -3, 6, 7), (1, 2, 2, 3), (2, -1, 2, 3), (3, 4, 0, 5), (1, 4, 8, 9)],
         _ => &[(2, -3, 6, 7), (3, 4, 0, 5), (1, 4, 8, 9), (2, 6, 9, 11), (4, 4, 7, 9)],
     };
-    let (a, b, c, norm) = *normals.choose(rng).unwrap();
+    let (a, b, c, norm) = *rng.pick(normals).unwrap();
     let k = loop {
         let v = ri(rng, -4, 4);
         if v != 0 {
@@ -1607,21 +1752,21 @@ fn geo_plane(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
 
 // ---- Planar graphs & Euler's formula ----
 
-fn graph_task(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn graph_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let lvl = level.clamp(1, 3);
     let pool: &[&str] = match lvl {
         1 => &["euler", "tree", "platonic", "euler"],
         2 => &["euler", "platonic", "tree", "euler", "platonic"],
         _ => &["euler", "platonic", "tree", "euler", "platonic", "tree"],
     };
-    match *pool.choose(rng).unwrap() {
+    match *rng.pick(pool).unwrap() {
         "euler" => graph_euler(rng, lvl, id),
         "platonic" => graph_platonic(rng, lvl, id),
         _ => graph_tree(rng, lvl, id),
     }
 }
 
-fn graph_euler(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn graph_euler(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let ask = ri(rng, 0, 2);
     let (v, e, f, expr, instruction, expected, field, explanation) = if ask == 0 {
         let v = ri(rng, 5, 8 + 2 * level as i64);
@@ -1677,7 +1822,7 @@ fn graph_euler(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn graph_platonic(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn graph_platonic(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     const SOLIDS: &[(&str, i64, i64, i64)] = &[
         ("tetrahedron", 4, 6, 4),
         ("cube", 8, 12, 6),
@@ -1725,7 +1870,7 @@ fn graph_platonic(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn graph_tree(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
+fn graph_tree(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let roll = if level >= 3 { ri(rng, 0, 2) } else { ri(rng, 0, 1) };
     if roll == 0 {
         let v = ri(rng, 5, 14 + 2 * level as i64);
@@ -1781,7 +1926,7 @@ fn graph_tree(rng: &mut impl Rng, level: u8, id: &str) -> InternalTask {
     }
 }
 
-fn generate_task(mode: &str, level: u8, id: &str, rng: &mut impl Rng) -> InternalTask {
+fn generate_task(mode: &str, level: u8, id: &str, rng: &mut Rng) -> InternalTask {
     let lvl = level.clamp(1, 3);
     match mode {
         "gauss" => {
@@ -1856,14 +2001,19 @@ pub fn quick_hint(task: &Task) -> String {
         "system2" => {
             let m = mat("matrix");
             if m.len() == 2 && m[0].len() == 2 && m[1].len() == 2 {
-                let (a, b, c, _dd) = (m[0][0], m[0][1], m[1][0], m[1][1]);
-                if a != 0 {
+                let (a, b, c, dd) = (m[0][0], m[0][1], m[1][0], m[1][1]);
+                if c == 0 && a != 0 {
+                    let r1 = d.get("rhs").and_then(|r| r.get(0)).and_then(|x| x.as_i64()).unwrap_or(0);
+                    let r2 = d.get("rhs").and_then(|r| r.get(1)).and_then(|x| x.as_i64()).unwrap_or(0);
+                    let _ = (b, r1);
+                    format!("R₂ already has no x-term: solve {dd}y = {r2} for y first, then plug y back into R₁ to get x.")
+                } else if a != 0 {
                     format!(
                         "Clear x first: R₂ ← R₂ − ({})R₁ removes x from the second equation, giving a single equation in y. Then back-substitute into R₁.",
                         ratio_text(c, a)
                     )
                 } else if c != 0 {
-                    "R₁ has no x-term: use R₂ to eliminate x from R₁ (or swap rows), then solve for y and back-substitute.".into()
+                    "R₁ has no x-term: swap the rows (or use R₂ to eliminate x from R₁), then solve for y and back-substitute.".into()
                 } else {
                     format!("x is already eliminated: solve {}y = {} for y, then plug y back into the first equation.", b, d.get("rhs").and_then(|r| r.get(0)).and_then(|x| x.as_i64()).unwrap_or(0))
                 }
@@ -1874,12 +2024,23 @@ pub fn quick_hint(task: &Task) -> String {
         "system3" => {
             let m = mat("matrix");
             if m.len() == 3 && m[0].len() == 3 && m[1].len() == 3 && m[2].len() == 3 {
-                if m[0][0] != 0 {
-                    format!(
-                        "Use R₁ to clear x: R₂ ← R₂ − ({})R₁ and R₃ ← R₃ − ({})R₁. That leaves a 2×2 system in y and z — solve it, then back-substitute for x.",
-                        ratio_text(m[1][0], m[0][0]),
-                        ratio_text(m[2][0], m[0][0])
-                    )
+                let a = m[0][0];
+                if a != 0 {
+                    let mut steps = Vec::new();
+                    if m[1][0] != 0 {
+                        steps.push(format!("R₂ ← R₂ − ({})R₁", ratio_text(m[1][0], a)));
+                    }
+                    if m[2][0] != 0 {
+                        steps.push(format!("R₃ ← R₃ − ({})R₁", ratio_text(m[2][0], a)));
+                    }
+                    if steps.is_empty() {
+                        "R₂ and R₃ already have no x-term — reduce the remaining 2×2 system in y and z, then back-substitute for x.".into()
+                    } else {
+                        format!(
+                            "Clear x with R₁: {}. That leaves a 2×2 system in y and z — solve it, then back-substitute for x.",
+                            steps.join(" and ")
+                        )
+                    }
                 } else {
                     "R₁ starts with 0x — swap it with a row that has an x-term (or eliminate y or z first), then reduce the remaining 2×2 system.".into()
                 }
@@ -1912,12 +2073,12 @@ pub fn quick_hint(task: &Task) -> String {
                 }
                 if best_zeros > 0 {
                     format!(
-                        "Expand along row {} — it has {} zero{}, so only {} cofactor(s) survive. Cofactor signs along row {} are + − + for row 1, − + − for row 2, + − + for row 3.",
+                        "Expand along row {}: it has {} zero{}, leaving {} cofactor{} to compute. Cofactor signs alternate + − + along a row (row 1 starts +, row 2 starts −, row 3 starts +).",
                         best_row + 1,
                         best_zeros,
                         if best_zeros == 1 { "" } else { "s" },
                         3 - best_zeros,
-                        best_row + 1
+                        if best_zeros == 2 { "" } else { "s" }
                     )
                 } else {
                     "Expand along the first row: a₁₁(ei − fh) − a₁₂(di − fg) + a₁₃(dh − eg). Keep the middle cofactor negative.".into()
@@ -1992,8 +2153,8 @@ pub fn quick_hint(task: &Task) -> String {
             let x = d.get("x").and_then(|v| v.as_i64()).unwrap_or(0);
             let y = d.get("y").and_then(|v| v.as_i64()).unwrap_or(0);
             format!(
-                "Modulus is the distance from the origin: |x + yi| = √(x² + y²). Here √({}² + {}²) = √{}. Look for a Pythagorean triple.",
-                um(x), um(y), x * x + y * y
+                "Modulus is the distance from the origin: |x + yi| = √(x² + y²). Here √({} + {}) = √{}. Look for a Pythagorean triple.",
+                sq_term(x), sq_term(y), x * x + y * y
             )
         }
         "cx_pow" => {
@@ -2029,8 +2190,8 @@ pub fn quick_hint(task: &Task) -> String {
             let dx = d.get("dx").and_then(|v| v.as_i64()).unwrap_or(0);
             let dy = d.get("dy").and_then(|v| v.as_i64()).unwrap_or(0);
             format!(
-                "Distance = √(Δx² + Δy²). Here Δx = {}, Δy = {}; compute {}² + {}² and look for a perfect square.",
-                um(dx), um(dy), um(dx), um(dy)
+                "Distance = √(Δx² + Δy²). Here Δx = {}, Δy = {}; compute {} + {} and look for a perfect square.",
+                um(dx), um(dy), sq_term(dx), sq_term(dy)
             )
         }
         "geo_inradius" => {
@@ -2205,13 +2366,16 @@ impl BlitzStore {
                 self.sessions.remove(&k);
             }
         }
-        let mut rng = rand::thread_rng();
+        let mut rng = match req.seed {
+            Some(seed) => Rng::new(seed),
+            None => Rng::from_entropy(),
+        };
         self.start_seq += 1;
         let now_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
-        let id = format!("b{:x}-{:x}-{:x}", now_ms, self.start_seq, rng.gen::<u32>());
+        let id = format!("b{:x}-{:x}-{:x}", now_ms, self.start_seq, rng.next_u64() as u32);
         let internal = generate_task(&mode, 1, &format!("{id}-t1"), &mut rng);
         let public = internal.task.clone();
         let session = BlitzSession {
@@ -2234,6 +2398,7 @@ impl BlitzStore {
             last_task_at_ms: 0,
             attempts_on_current: 0,
             task_elapsed_ms: 0,
+            rng,
             finished: false,
             summary: None,
         };
@@ -2364,10 +2529,12 @@ impl BlitzStore {
         session.xp += xp_gained;
         let solved_attempts = session.attempts_on_current;
 
-        let mut rng = rand::thread_rng();
         let next_internal = if remaining_ms > 250 {
             session.seq += 1;
-            Some(generate_task(&session.mode, session.level, &format!("{}-t{}", session.id, session.seq), &mut rng))
+            let mode = session.mode.clone();
+            let task_id = format!("{}-t{}", session.id, session.seq);
+            let level = session.level;
+            Some(generate_task(&mode, level, &task_id, &mut session.rng))
         } else {
             None
         };
@@ -2450,6 +2617,48 @@ impl BlitzStore {
         session.summary = Some(summary.clone());
         Ok(summary)
     }
+
+    /// Debug/modding helper: read the expected answers of the active task.
+    /// Used by `lattice blitz sim` and selftests; never sent to learners.
+    pub fn peek_expected(&self, session_id: &str) -> Option<Vec<i64>> {
+        self.sessions.get(session_id).and_then(|s| s.current.as_ref()).map(|t| t.expected.clone())
+    }
+}
+
+/// Deterministically generate one task for debugging, modding, headless
+/// checks and the selftest. Includes the worked answer and quick hint.
+#[derive(Clone, Debug, Serialize)]
+pub struct DebugTask {
+    #[serde(flatten)]
+    pub task: Task,
+    pub expected: Vec<i64>,
+    pub explanation: String,
+    pub hint: String,
+}
+
+pub fn task_preview(mode: &str, level: u8, seed: u64) -> Result<DebugTask, String> {
+    let mode = mode.trim().to_lowercase();
+    if !BLITZ_MODES.contains(&mode.as_str()) {
+        return Err(format!(
+            "Unknown blitz mode '{mode}'. Valid modes: {}",
+            BLITZ_MODES.join(", ")
+        ));
+    }
+    let lvl = level.clamp(1, 3);
+    let mut rng = Rng::new(seed);
+    let internal = generate_task(&mode, lvl, &format!("{mode}-L{lvl}-s{seed}"), &mut rng);
+    let hint = quick_hint(&internal.task);
+    Ok(DebugTask {
+        task: internal.task,
+        expected: internal.expected,
+        explanation: internal.explanation,
+        hint,
+    })
+}
+
+/// Format expected integer answers exactly like the engine grades them.
+pub fn expected_to_answers(expected: &[i64]) -> Vec<String> {
+    expected.iter().map(|v| v.to_string()).collect()
 }
 
 #[cfg(test)]
@@ -2460,7 +2669,7 @@ mod tests {
     fn tasks_grade_to_integers() {
         let mut store = BlitzStore::new();
         for mode in BLITZ_MODES {
-            let start = store.start(StartRequest { mode: mode.into(), duration_secs: Some(300) }).unwrap();
+            let start = store.start(StartRequest { mode: mode.into(), duration_secs: Some(300), seed: None }).unwrap();
             let sid = start.session_id.clone();
             let task = start.task.clone();
             // Reach into the session to echo the expected answer (unit test only).
@@ -2481,7 +2690,7 @@ mod tests {
     #[test]
     fn wrong_answer_keeps_task_shows_hint_and_allows_retry() {
         let mut store = BlitzStore::new();
-        let start = store.start(StartRequest { mode: "det".into(), duration_secs: Some(300) }).unwrap();
+        let start = store.start(StartRequest { mode: "det".into(), duration_secs: Some(300), seed: None }).unwrap();
         let sid = start.session_id.clone();
         let task_id = start.task.id.clone();
         let internal = store.sessions.get(&sid).unwrap().current.as_ref().unwrap().clone();
@@ -2515,7 +2724,7 @@ mod tests {
     #[test]
     fn second_miss_reveals_the_solution_without_skipping() {
         let mut store = BlitzStore::new();
-        let start = store.start(StartRequest { mode: "gauss".into(), duration_secs: Some(300) }).unwrap();
+        let start = store.start(StartRequest { mode: "gauss".into(), duration_secs: Some(300), seed: None }).unwrap();
         let sid = start.session_id.clone();
         let task_id = start.task.id.clone();
         let wrong = vec!["999".to_string(), "999".to_string(), "999".to_string()];
@@ -2586,7 +2795,7 @@ mod tests {
 
     #[test]
     fn all_generated_kinds_are_valid() {
-        let mut rng = rand::thread_rng();
+        let mut rng = Rng::from_entropy();
         for mode in BLITZ_MODES {
             for level in 1..=3u8 {
                 for i in 0..40 {

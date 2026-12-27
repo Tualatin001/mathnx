@@ -1,4 +1,5 @@
 # Animated explanation registry (14).
+schema: lattice.animations
 version: 1
 animations:
 - id: limit-approach
