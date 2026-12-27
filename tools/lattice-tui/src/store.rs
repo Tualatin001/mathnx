@@ -73,9 +73,19 @@ pub struct Progress {
 impl Default for Progress {
     fn default() -> Self {
         Progress {
-            xp: 0, solved: 0, attempts: 0, sessions: 0, day_streak: 0, last_day: None,
-            daily_date: today_key(), daily_xp: 0, daily_goal: default_goal(),
-            modes: BTreeMap::new(), blitz_runs: Vec::new(), exam_attempts: Vec::new(), best_exams: BTreeMap::new(),
+            xp: 0,
+            solved: 0,
+            attempts: 0,
+            sessions: 0,
+            day_streak: 0,
+            last_day: None,
+            daily_date: today_key(),
+            daily_xp: 0,
+            daily_goal: default_goal(),
+            modes: BTreeMap::new(),
+            blitz_runs: Vec::new(),
+            exam_attempts: Vec::new(),
+            best_exams: BTreeMap::new(),
         }
     }
 }
@@ -89,20 +99,20 @@ pub fn resolve_state_path(cli: Option<PathBuf>) -> PathBuf {
     if let Some(p) = cli {
         return p;
     }
-    if let Ok(p) = std::env::var("LATTICE_STATE") {
-        if !p.trim().is_empty() {
-            return PathBuf::from(p);
-        }
+    if let Ok(p) = std::env::var("LATTICE_STATE")
+        && !p.trim().is_empty()
+    {
+        return PathBuf::from(p);
     }
-    if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
-        if !xdg.trim().is_empty() {
-            return PathBuf::from(xdg).join("lattice/progress.json");
-        }
+    if let Ok(xdg) = std::env::var("XDG_DATA_HOME")
+        && !xdg.trim().is_empty()
+    {
+        return PathBuf::from(xdg).join("lattice/progress.json");
     }
-    if let Ok(home) = std::env::var("HOME") {
-        if !home.trim().is_empty() {
-            return PathBuf::from(home).join(".local/share/lattice/progress.json");
-        }
+    if let Ok(home) = std::env::var("HOME")
+        && !home.trim().is_empty()
+    {
+        return PathBuf::from(home).join(".local/share/lattice/progress.json");
     }
     PathBuf::from("lattice-progress.json")
 }
@@ -124,15 +134,24 @@ fn local_tm(offset_secs: i64) -> Option<libc::tm> {
 }
 
 fn tm_key(tm: &libc::tm) -> String {
-    format!("{:04}-{:02}-{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday)
+    format!(
+        "{:04}-{:02}-{:02}",
+        tm.tm_year + 1900,
+        tm.tm_mon + 1,
+        tm.tm_mday
+    )
 }
 
 pub fn today_key() -> String {
-    local_tm(0).map(|t| tm_key(&t)).unwrap_or_else(|| "1970-01-01".into())
+    local_tm(0)
+        .map(|t| tm_key(&t))
+        .unwrap_or_else(|| "1970-01-01".into())
 }
 
 pub fn yesterday_key() -> String {
-    local_tm(-86400).map(|t| tm_key(&t)).unwrap_or_else(|| "1970-01-01".into())
+    local_tm(-86400)
+        .map(|t| tm_key(&t))
+        .unwrap_or_else(|| "1970-01-01".into())
 }
 
 /// UTC timestamp `YYYY-MM-DDTHH:MM:SSZ` without external date crates.
@@ -144,7 +163,12 @@ pub fn now_iso() -> String {
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
     let (y, m, d) = civil_from_days(days);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, (rem % 3600) / 60, rem % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60
+    )
 }
 
 /// Howard Hinnant's civil-from-days algorithm.
@@ -175,20 +199,25 @@ impl Store {
 
     #[cfg(test)]
     pub fn in_memory() -> Self {
-        Store { path: PathBuf::new(), p: Progress::default() }
+        Store {
+            path: PathBuf::new(),
+            p: Progress::default(),
+        }
     }
 
     pub fn save(&self) -> Result<(), String> {
         if self.path.as_os_str().is_empty() {
             return Ok(());
         }
-        if let Some(parent) = self.path.parent() {
-            if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent).map_err(|e| format!("could not create '{}': {e}", parent.display()))?;
-            }
+        if let Some(parent) = self.path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("could not create '{}': {e}", parent.display()))?;
         }
         let text = serde_json::to_string_pretty(&self.p).map_err(|e| e.to_string())?;
-        std::fs::write(&self.path, text + "\n").map_err(|e| format!("could not write '{}': {e}", self.path.display()))
+        std::fs::write(&self.path, text + "\n")
+            .map_err(|e| format!("could not write '{}': {e}", self.path.display()))
     }
 
     pub fn ensure_today(&mut self) {
@@ -239,7 +268,17 @@ impl Store {
     }
 
     /// Add the outcome of a finished blitz run.
-    pub fn record_blitz(&mut self, mode: &str, solved: u32, attempts: u32, accuracy: f64, best_combo: u32, xp: u32, duration_secs: u32) {
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_blitz(
+        &mut self,
+        mode: &str,
+        solved: u32,
+        attempts: u32,
+        accuracy: f64,
+        best_combo: u32,
+        xp: u32,
+        duration_secs: u32,
+    ) {
         self.ensure_today();
         self.p.xp += xp as u64;
         self.p.daily_xp = self.p.daily_xp.saturating_add(xp);
@@ -255,9 +294,14 @@ impl Store {
         self.p.blitz_runs.insert(
             0,
             BlitzRecord {
-                mode: mode.to_string(), solved, attempts,
+                mode: mode.to_string(),
+                solved,
+                attempts,
                 accuracy: (accuracy * 10.0).round() / 10.0,
-                best_combo, xp, duration_secs, date: now_iso(),
+                best_combo,
+                xp,
+                duration_secs,
+                date: now_iso(),
             },
         );
         self.p.blitz_runs.truncate(24);
@@ -265,9 +309,22 @@ impl Store {
     }
 
     /// Record a graded exam paper; returns XP gained.
-    pub fn record_exam(&mut self, exam_id: &str, title: &str, correct: u32, total: usize, pct: f64, elapsed_secs: u64) -> u32 {
+    pub fn record_exam(
+        &mut self,
+        exam_id: &str,
+        title: &str,
+        correct: u32,
+        total: usize,
+        pct: f64,
+        elapsed_secs: u64,
+    ) -> u32 {
         self.ensure_today();
-        let xp = correct * 10 + if total > 0 && correct as usize == total { 20 } else { 0 };
+        let xp = correct * 10
+            + if total > 0 && correct as usize == total {
+                20
+            } else {
+                0
+            };
         self.p.xp += xp as u64;
         self.p.daily_xp = self.p.daily_xp.saturating_add(xp);
         self.p.sessions += 1;
@@ -283,8 +340,13 @@ impl Store {
         self.p.exam_attempts.insert(
             0,
             ExamRecord {
-                exam_id: exam_id.to_string(), title: title.to_string(), correct, total,
-                pct: (pct * 10.0).round() / 10.0, elapsed_secs, date: now_iso(),
+                exam_id: exam_id.to_string(),
+                title: title.to_string(),
+                correct,
+                total,
+                pct: (pct * 10.0).round() / 10.0,
+                elapsed_secs,
+                date: now_iso(),
             },
         );
         self.p.exam_attempts.truncate(24);
@@ -311,7 +373,8 @@ mod tests {
         let mut st = Store::in_memory();
         st.p.daily_date = today_key();
         // A mutated copy writes to a temp path so tests never touch the real profile.
-        let path = std::env::temp_dir().join(format!("lattice-store-test-{}.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("lattice-store-test-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&path);
         st.path = path.clone();
         st.record_answer("lab:trig", true, 10);

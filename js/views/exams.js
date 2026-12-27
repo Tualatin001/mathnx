@@ -10,6 +10,7 @@ import { esc, toast, openModal, closeModal, isModalOpen } from '../ui.js';
 import { getExamData, saveExamAttempt } from '../arena-store.js';
 import { renderMathText, renderInlineMathText } from '../math/tex.js';
 import { enterFocus, leaveFocus } from '../focus.js';
+import { loadSession, saveSession, clearSession } from '../quiz/session-store.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -191,13 +192,43 @@ export function mountExams(root, ctx) {
     }
   }
 
+  function examSessionKey(examId) { return `exam.${examId}`; }
+
+  function persistExam() {
+    if (!state || state.finished || state.destroyed) return;
+    saveSession(examSessionKey(state.exam.id), {
+      examId: state.exam.id,
+      idx: state.idx,
+      answers: state.answers,
+      startedAt: state.startedAt,
+      endAt: state.endAt,
+      durationSecs: state.durationSecs,
+      finished: false,
+    });
+  }
+
+  function clearExamSession(examId) {
+    if (examId) clearSession(examSessionKey(examId));
+  }
+
   function startExam(exam) {
     const now = Date.now();
+    const saved = loadSession(examSessionKey(exam.id));
+    const hasSaved = Boolean(
+      saved
+      && saved.examId === exam.id
+      && saved.answers && typeof saved.answers === 'object'
+      && Number.isFinite(saved.endAt)
+      && Number.isFinite(saved.startedAt)
+      && saved.finished !== true,
+    );
+    if (saved && !hasSaved) clearExamSession(exam.id);
+    const savedIdx = hasSaved && Number.isInteger(saved.idx) ? Math.max(0, Math.min(exam.questions.length - 1, saved.idx)) : 0;
     state = {
-      exam, idx: 0,
-      answers: {}, // qid -> { raw, checked, correct, feedback, hintOpen }
-      startedAt: now,
-      endAt: now + exam.duration_minutes * 60 * 1000,
+      exam, idx: savedIdx,
+      answers: hasSaved ? saved.answers : {}, // qid -> { raw, checked, correct, feedback, hintOpen }
+      startedAt: hasSaved ? saved.startedAt : now,
+      endAt: hasSaved ? saved.endAt : now + exam.duration_minutes * 60 * 1000,
       durationSecs: exam.duration_minutes * 60,
       timerInt: null,
       finished: false,
@@ -205,6 +236,7 @@ export function mountExams(root, ctx) {
       saveRes: null,
       destroyed: false,
       submitting: false,
+      resumed: hasSaved,
     };
     setOwnKeys(true);
     setFocus(true);
@@ -402,6 +434,7 @@ export function mountExams(root, ctx) {
     if (input && !a.checked) {
       input.addEventListener('input', () => {
         a.raw = input.value;
+        persistExam();
         const prim = main.querySelector('#exam-primary');
         if (prim) prim.disabled = !a.raw.trim();
         input.classList.remove('is-invalid');
@@ -415,6 +448,7 @@ export function mountExams(root, ctx) {
       btn.addEventListener('click', () => {
         if (a.checked) return;
         a.raw = btn.dataset.choice;
+        persistExam();
         main.querySelectorAll('.exam-choice').forEach((b) => b.classList.toggle('is-selected', b === btn));
         const prim = main.querySelector('#exam-primary');
         if (prim) { prim.disabled = false; prim.focus({ preventScroll: true }); }
@@ -438,6 +472,7 @@ export function mountExams(root, ctx) {
       if (prim && !prim.disabled) setTimeout(() => prim.focus({ preventScroll: true }), 30);
     }
     state.destroyed = false;
+    persistExam();
   }
 
   async function checkCurrent() {
@@ -512,12 +547,16 @@ export function mountExams(root, ctx) {
   function confirmLeaveExam() {
     if (!state) { ctx.navigate('exams'); return; }
     const attempted = Object.values(state.answers || {}).filter((a) => a?.raw?.trim()).length;
-    if (state.finished || attempted === 0) { ctx.navigate('exams'); return; }
+    if (state.finished || attempted === 0) {
+      clearExamSession(state.exam?.id);
+      ctx.navigate('exams');
+      return;
+    }
     openModal(`
       <div class="confirm-card">
         <div class="confirm-icon">${icon('trophy', 22)}</div>
         <h2 id="confirm-leave-title">Leave this paper?</h2>
-        <p>You have ${attempted} answer${attempted === 1 ? '' : 's'} in progress. Leaving discards this attempt without a report. The timer keeps running.</p>
+        <p>You have ${attempted} answer${attempted === 1 ? '' : 's'} in progress. Leaving discards this attempt without a report.</p>
         <div class="confirm-actions">
           <button class="btn btn-ghost" data-leave="stay">Keep working</button>
           <button class="btn btn-primary" data-leave="leave">Leave paper</button>
@@ -529,6 +568,7 @@ export function mountExams(root, ctx) {
         card.querySelector('[data-leave="stay"]').addEventListener('click', closeModal);
         card.querySelector('[data-leave="leave"]').addEventListener('click', () => {
           closeModal();
+          if (state) clearExamSession(state.exam.id);
           ctx.navigate('exams');
         });
       },
@@ -588,6 +628,7 @@ export function mountExams(root, ctx) {
       state.finished = true;
       state.submittingReport = false;
       state.report = report;
+      clearExamSession(exam.id);
       const saveRes = saveExamAttempt({
         examId: exam.id, title: exam.title, correct: report.correct_count, total: report.total, pct: report.score_pct, elapsedSecs: report.elapsed_secs,
       });

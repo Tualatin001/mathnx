@@ -9,6 +9,7 @@ const PRIME_COLORS = {
   2: '#3B63F6', 3: '#FF6B4A', 5: '#E29212', 7: '#855CF8', 11: '#0D9FBD', 13: '#E44C8C', 17: '#0E9E7B', 19: '#64748B',
 };
 const ROW_COLORS = ['#3B63F6', '#FF6B4A', '#0E9E7B', '#E29212', '#855CF8', '#E44C8C', '#0D9FBD', '#64748B'];
+let visualUid = 0;
 
 function wrap(inner, label) {
   return `<svg class="viz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" preserveAspectRatio="xMidYMid meet">${inner}</svg>`;
@@ -156,8 +157,9 @@ function percentSVG(v, revealed, q) {
   const filled = Math.round(p / 10);
   const x0 = 76, y0 = 206, w = 488, h = 58;
   let g = txt(W / 2, 62, `${p}% of ${n}`, 'mono top-expr', 'text-anchor="middle" font-size="28"');
-  g += `<defs><clipPath id="pctClip"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="16"/></clipPath></defs>`;
-  g += `<g clip-path="url(#pctClip)">`;
+  const clipId = `pctClip-${++visualUid}`;
+  g += `<defs><clipPath id="${clipId}"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="16"/></clipPath></defs>`;
+  g += `<g clip-path="url(#${clipId})">`;
   for (let i = 0; i < 10; i++) {
     const sx = x0 + (i * w) / 10;
     g += `<rect x="${sx}" y="${y0}" width="${w / 10 + 0.5}" height="${h}" fill="${i < filled ? '#E29212' : 'var(--paper-2)'}"/>`;

@@ -16,19 +16,40 @@ pub fn Home() -> Element {
     drop(save_ref);
     let day = ctx.day.read().clone();
     let potd = problem_of_the_day(&day);
-    let potd_slug = potd.meta.as_ref().and_then(|m| m.problem_id.clone()).unwrap_or_else(|| potd.id.trim_start_matches("curated-").to_string());
+    let potd_slug = potd
+        .meta
+        .as_ref()
+        .and_then(|m| m.problem_id.clone())
+        .unwrap_or_else(|| potd.id.trim_start_matches("curated-").to_string());
     let potd_min = potd.meta.as_ref().and_then(|m| m.minutes).unwrap_or(4);
     let potd_topic = data::topic_name(&potd.topic);
     let daily_pct = (save.daily_pct() * 100.0).round() as u32;
     let ring_c = 2.0 * std::f64::consts::PI * 18.0;
     let ring_off = ring_c * (1.0 - save.daily_pct() as f64);
-    let path_done: usize = data::paths().iter().map(|p| path_progress(p, &save).done_count).sum();
+    let path_done: usize = data::paths()
+        .iter()
+        .map(|p| path_progress(p, &save).done_count)
+        .sum();
     let path_total: usize = data::paths().iter().map(|p| p.steps.len()).sum();
-    let lab_solved: u64 = data::trainers().iter().map(|t| save.mode_solved(&format!("lab:{}", t.mode))).sum::<u64>()
-        + save.mode_solved("lab:linearalgebra") + save.mode_solved("lab:numbertheory");
-    let unit_passed = data::calculus_units().iter().filter(|u| save.unit_test_passed(&u.id)).count();
-    let start_label = if save.daily.xp > 0 && save.daily_pct() < 1.0 { "Continue daily mix" } else { "Start daily mix" };
-    let paths_meta = format!("{} short paths linking lessons, labs, proofs and exams.", data::paths().len());
+    let lab_solved: u64 = data::trainers()
+        .iter()
+        .map(|t| save.mode_solved(&format!("lab:{}", t.mode)))
+        .sum::<u64>()
+        + save.mode_solved("lab:linearalgebra")
+        + save.mode_solved("lab:numbertheory");
+    let unit_passed = data::calculus_units()
+        .iter()
+        .filter(|u| save.unit_test_passed(&u.id))
+        .count();
+    let start_label = if save.daily.xp > 0 && save.daily_pct() < 1.0 {
+        "Continue daily mix"
+    } else {
+        "Start daily mix"
+    };
+    let paths_meta = format!(
+        "{} short paths linking lessons, labs, proofs and exams.",
+        data::paths().len()
+    );
     let lab_meta = format!("7 live laboratories · 161 drills{}", lab_note(lab_solved));
 
     let potd_for_click = potd.clone();
@@ -77,11 +98,11 @@ pub fn Home() -> Element {
                         div { class: "hero-graph-body",
                             svg { view_box: "0 0 360 220", class: "hero-svg",
                                 defs {
-                                    pattern { id: "grid", width: "28", height: "28", pattern_units: "userSpaceOnUse",
+                                    pattern { id: "hero-grid-pattern", width: "28", height: "28", pattern_units: "userSpaceOnUse",
                                         path { d: "M 28 0 L 0 0 0 28", fill: "none", stroke: "var(--line)", stroke_width: "1" }
                                     }
                                 }
-                                rect { x: "0", y: "0", width: "360", height: "220", fill: "url(#grid)" }
+                                rect { x: "0", y: "0", width: "360", height: "220", fill: "url(#hero-grid-pattern)" }
                                 line { x1: "16", y1: "132", x2: "344", y2: "132", stroke: "var(--line-strong)", stroke_width: "1.2" }
                                 line { x1: "180", y1: "16", x2: "180", y2: "204", stroke: "var(--line-strong)", stroke_width: "1.2" }
                                 ellipse { cx: "180", cy: "132", rx: "118", ry: "58", fill: "none", stroke: "#3B63F6", stroke_width: "2.4" }
@@ -214,5 +235,9 @@ pub fn Home() -> Element {
 }
 
 fn lab_note(solved: u64) -> String {
-    if solved > 0 { format!(" · {solved} solved") } else { String::new() }
+    if solved > 0 {
+        format!(" · {solved} solved")
+    } else {
+        String::new()
+    }
 }

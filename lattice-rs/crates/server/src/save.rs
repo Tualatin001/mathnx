@@ -2,13 +2,17 @@
 //! revision conflict detection, per-profile files and async atomic writes.
 
 use lattice_core::save::{slugify_profile, SaveData, SaveFile, SAVE_SCHEMA, SAVE_VERSION};
-use serde_yaml::Value;
+use serde_yaml_ng::Value;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Result of a save write attempt.
 pub enum SaveWrite {
-    Written { envelope: SaveFile, path: PathBuf, bytes: usize },
+    Written {
+        envelope: SaveFile,
+        path: PathBuf,
+        bytes: usize,
+    },
     Conflict(SaveFile),
 }
 
@@ -18,16 +22,29 @@ pub fn parse_save_envelope(raw: &str) -> Result<SaveFile, String> {
     if raw.trim().is_empty() {
         return Err("empty YAML body for save".into());
     }
-    let value: Value = serde_yaml::from_str(raw).map_err(|e| format!("invalid save YAML: {e}"))?;
-    let map = value.as_mapping().ok_or_else(|| "save body must be a YAML mapping".to_string())?;
-    for key in ["schema", "version", "revision", "updated_at", "save"] {
-        if !map.contains_key(&Value::String(key.to_string())) {
+    let value: Value =
+        serde_yaml_ng::from_str(raw).map_err(|e| format!("invalid save YAML: {e}"))?;
+    let map = value
+        .as_mapping()
+        .ok_or_else(|| "save body must be a YAML mapping".to_string())?;
+    const REQUIRED: [&str; 5] = ["schema", "version", "revision", "updated_at", "save"];
+    for key in REQUIRED {
+        if !map.contains_key(Value::String(key.to_string())) {
             return Err(format!(
                 "expected explicit SaveFile envelope with top-level '{key}' (bare SaveData is not accepted)"
             ));
         }
     }
-    let file: SaveFile = serde_yaml::from_str(raw).map_err(|e| format!("invalid save envelope: {e}"))?;
+    for key in map.keys() {
+        let Some(name) = key.as_str() else {
+            return Err("save envelope keys must be strings".into());
+        };
+        if !REQUIRED.contains(&name) {
+            return Err(format!("unknown top-level save envelope field '{name}'"));
+        }
+    }
+    let file: SaveFile =
+        serde_yaml_ng::from_str(raw).map_err(|e| format!("invalid save envelope: {e}"))?;
     file.validate()?;
     if file.schema != SAVE_SCHEMA {
         return Err(format!("save schema must be '{SAVE_SCHEMA}'"));
@@ -89,12 +106,18 @@ pub async fn read_or_default(dir: &Path, profile: &str) -> Result<SaveFile, Stri
     Ok(SaveFile::new(save))
 }
 
-pub async fn write_envelope(dir: &Path, profile: &str, incoming: SaveFile) -> Result<SaveWrite, String> {
-    let _ = incoming.validate()?;
+pub async fn write_envelope(
+    dir: &Path,
+    profile: &str,
+    incoming: SaveFile,
+) -> Result<SaveWrite, String> {
+    incoming.validate()?;
     let current = read_envelope(dir, profile).await?;
     let current_rev = current.as_ref().map(|f| f.revision).unwrap_or(0);
     if incoming.revision < current_rev {
-        let mut file = current.expect("current_rev > 0 implies file");
+        let Some(mut file) = current else {
+            return Err("save revision conflict, but the stored save could not be read".into());
+        };
         // Normalize legacy file metadata on the way out of a conflict.
         file.schema = SAVE_SCHEMA.into();
         file.version = SAVE_VERSION;
@@ -113,7 +136,8 @@ pub async fn write_envelope(dir: &Path, profile: &str, incoming: SaveFile) -> Re
         save: incoming.save,
     };
     envelope.validate()?;
-    let yaml = serde_yaml::to_string(&envelope).map_err(|e| format!("save serialization failed: {e}"))?;
+    let yaml = serde_yaml_ng::to_string(&envelope)
+        .map_err(|e| format!("save serialization failed: {e}"))?;
     tokio::fs::create_dir_all(dir)
         .await
         .map_err(|e| format!("cannot create saves dir: {e}"))?;
@@ -136,7 +160,11 @@ pub async fn write_envelope(dir: &Path, profile: &str, incoming: SaveFile) -> Re
             let _ = tokio::fs::remove_file(&legacy).await;
         }
     }
-    Ok(SaveWrite::Written { envelope, path, bytes: yaml.len() })
+    Ok(SaveWrite::Written {
+        envelope,
+        path,
+        bytes: yaml.len(),
+    })
 }
 
 /// Helper for tests: canonical profile filename.
@@ -187,10 +215,16 @@ mod tests {
     #[tokio::test]
     async fn revision_conflict_and_profile_isolation() {
         let dir = temp_dir("rev");
-        let mut s = SaveData::default();
-        s.xp = 10;
+        let s = SaveData {
+            xp: 10,
+            ..Default::default()
+        };
         let incoming = SaveFile::new(s).with_meta(0, 100);
-        let SaveWrite::Written { envelope, path, .. } = write_envelope(&dir, "default", incoming.clone()).await.unwrap() else {
+        let SaveWrite::Written { envelope, path, .. } =
+            write_envelope(&dir, "default", incoming.clone())
+                .await
+                .unwrap()
+        else {
             panic!("expected write");
         };
         assert_eq!(path, dir.join("default.yaml"));
@@ -198,7 +232,8 @@ mod tests {
         assert!(envelope.updated_at > 0);
 
         // Stale base revision conflicts and returns the current server envelope.
-        let SaveWrite::Conflict(current) = write_envelope(&dir, "default", incoming).await.unwrap() else {
+        let SaveWrite::Conflict(current) = write_envelope(&dir, "default", incoming).await.unwrap()
+        else {
             panic!("expected conflict");
         };
         assert_eq!(current.revision, 1);
@@ -206,9 +241,16 @@ mod tests {
         assert_eq!(parse_save_envelope(&current.to_yaml()).unwrap().revision, 1);
 
         // Advancing past the server revision succeeds.
-        let mut next = SaveData::default();
-        next.xp = 25;
-        let SaveWrite::Written { envelope: second, .. } = write_envelope(&dir, "default", SaveFile::new(next).with_meta(2, 200)).await.unwrap() else {
+        let next = SaveData {
+            xp: 25,
+            ..Default::default()
+        };
+        let SaveWrite::Written {
+            envelope: second, ..
+        } = write_envelope(&dir, "default", SaveFile::new(next).with_meta(2, 200))
+            .await
+            .unwrap()
+        else {
             panic!("expected second write");
         };
         assert_eq!(second.revision, 3);
@@ -219,7 +261,12 @@ mod tests {
         let mut other = SaveData::default();
         other.profile.id = "alice".into();
         other.xp = 7;
-        let SaveWrite::Written { envelope: third, .. } = write_envelope(&dir, "alice", SaveFile::new(other)).await.unwrap() else {
+        let SaveWrite::Written {
+            envelope: third, ..
+        } = write_envelope(&dir, "alice", SaveFile::new(other))
+            .await
+            .unwrap()
+        else {
             panic!("expected alice write");
         };
         assert_eq!(third.revision, 1);
@@ -232,20 +279,37 @@ mod tests {
     async fn legacy_profile_file_is_read_and_superseded() {
         let dir = temp_dir("legacy");
         tokio::fs::create_dir_all(&dir).await.unwrap();
-        let mut old = SaveData::default();
-        old.xp = 42;
+        let old = SaveData {
+            xp: 42,
+            ..Default::default()
+        };
         let legacy_yaml = format!(
             "version: 1\nsaved_at:\n  unix: 1\nsave:\n{}",
-            serde_yaml::to_string(&old).unwrap().lines().map(|l| format!("  {l}")).collect::<Vec<_>>().join("\n")
+            serde_yaml_ng::to_string(&old)
+                .unwrap()
+                .lines()
+                .map(|l| format!("  {l}"))
+                .collect::<Vec<_>>()
+                .join("\n")
         );
-        tokio::fs::write(dir.join("profile.yaml"), legacy_yaml).await.unwrap();
+        tokio::fs::write(dir.join("profile.yaml"), legacy_yaml)
+            .await
+            .unwrap();
         let loaded = read_or_default(&dir, "default").await.unwrap();
         assert_eq!(loaded.save.xp, 42);
-        let mut incoming = SaveData::default();
-        incoming.xp = 43;
-        let _ = write_envelope(&dir, "default", SaveFile::new(incoming)).await.unwrap();
-        assert!(!tokio::fs::try_exists(dir.join("profile.yaml")).await.unwrap());
-        assert!(tokio::fs::try_exists(dir.join("default.yaml")).await.unwrap());
+        let incoming = SaveData {
+            xp: 43,
+            ..Default::default()
+        };
+        let _ = write_envelope(&dir, "default", SaveFile::new(incoming))
+            .await
+            .unwrap();
+        assert!(!tokio::fs::try_exists(dir.join("profile.yaml"))
+            .await
+            .unwrap());
+        assert!(tokio::fs::try_exists(dir.join("default.yaml"))
+            .await
+            .unwrap());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

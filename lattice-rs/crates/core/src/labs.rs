@@ -77,12 +77,17 @@ pub struct LabBank {
 
 impl LabBank {
     pub fn load() -> Self {
-        Self::from_yaml(include_str!("../../../data/labs.yaml")).expect("embedded data/labs.yaml is valid")
+        Self::from_yaml(include_str!("../../../data/labs.yaml"))
+            .expect("embedded data/labs.yaml is valid")
     }
 
     pub fn from_yaml(raw: &str) -> Result<Self, String> {
-        crate::schema::validate_envelope(raw, "lattice.labs", crate::schema::CURRENT_SCHEMA_VERSION)?;
-        let file: LabsFile = serde_yaml::from_str(raw).map_err(|e| format!("labs.yaml: {e}"))?;
+        crate::schema::validate_envelope(
+            raw,
+            "lattice.labs",
+            crate::schema::CURRENT_SCHEMA_VERSION,
+        )?;
+        let file: LabsFile = serde_yaml_ng::from_str(raw).map_err(|e| format!("labs.yaml: {e}"))?;
         let errors = validate_labs(&file.labs);
         if errors.is_empty() {
             Ok(LabBank { labs: file.labs })
@@ -100,7 +105,11 @@ impl LabBank {
     }
 
     pub fn task_count(&self) -> usize {
-        self.labs.iter().flat_map(|l| l.categories.iter()).map(|c| c.tasks.len()).sum()
+        self.labs
+            .iter()
+            .flat_map(|l| l.categories.iter())
+            .map(|c| c.tasks.len())
+            .sum()
     }
 
     pub fn find_task(&self, lab_id: &str, task_id: &str) -> Option<(&Lab, &LabCategory, &LabTask)> {
@@ -134,7 +143,10 @@ pub fn validate_labs(labs: &[Lab]) -> Vec<String> {
         let mut cat_ids = HashSet::new();
         for cat in &lab.categories {
             if !cat_ids.insert(cat.id.clone()) {
-                errors.push(format!("lab '{}': duplicate category id '{}'", lab.id, cat.id));
+                errors.push(format!(
+                    "lab '{}': duplicate category id '{}'",
+                    lab.id, cat.id
+                ));
             }
             if cat.tasks.is_empty() {
                 errors.push(format!("lab '{}' category '{}': no tasks", lab.id, cat.id));
@@ -233,7 +245,7 @@ pub fn parse_choice(task: &LabTask, raw: &str) -> Option<usize> {
     }
     let up = t.to_uppercase();
     if up.chars().count() == 1 {
-        let c = up.chars().next().unwrap();
+        let c = up.chars().next()?;
         if c.is_ascii_alphabetic() {
             let idx = (c as u8 - b'A') as usize;
             if idx < task.options.len() {
@@ -246,7 +258,9 @@ pub fn parse_choice(task: &LabTask, raw: &str) -> Option<usize> {
             return Some(n - 1);
         }
     }
-    task.options.iter().position(|o| o.trim().eq_ignore_ascii_case(t))
+    task.options
+        .iter()
+        .position(|o| o.trim().eq_ignore_ascii_case(t))
 }
 
 pub fn parse_numeric_answer(task: &LabTask, raw: &str) -> Option<Vec<f64>> {
@@ -297,21 +311,42 @@ pub fn check_lab_task(task: &LabTask, raw: &str) -> LabCheck {
                 }
             }
         };
-        LabCheck { correct: picked == Some(expected_idx), expected_display, your_display }
+        LabCheck {
+            correct: picked == Some(expected_idx),
+            expected_display,
+            your_display,
+        }
     } else {
         let expected_display = if task.display.trim().is_empty() {
-            task.answer.iter().map(|v| format_number(*v)).collect::<Vec<_>>().join(", ")
+            task.answer
+                .iter()
+                .map(|v| format_number(*v))
+                .collect::<Vec<_>>()
+                .join(", ")
         } else {
             task.display.clone()
         };
         let parsed = parse_numeric_answer(task, raw);
         let correct = match &parsed {
-            Some(vals) => vals.len() == task.answer.len()
-                && vals.iter().zip(task.answer.iter()).all(|(a, b)| (a - b).abs() <= 1e-6),
+            Some(vals) => {
+                vals.len() == task.answer.len()
+                    && vals
+                        .iter()
+                        .zip(task.answer.iter())
+                        .all(|(a, b)| (a - b).abs() <= 1e-6)
+            }
             None => false,
         };
-        let your_display = if raw.trim().is_empty() { "(blank)".into() } else { raw.trim().to_string() };
-        LabCheck { correct, expected_display, your_display }
+        let your_display = if raw.trim().is_empty() {
+            "(blank)".into()
+        } else {
+            raw.trim().to_string()
+        };
+        LabCheck {
+            correct,
+            expected_display,
+            your_display,
+        }
     }
 }
 
@@ -329,14 +364,27 @@ mod tests {
     #[test]
     fn numeric_tokens_and_fractions() {
         let task = LabTask {
-            id: "t".into(), qtype: "numeric".into(), prompt: "p".into(), hint: "h".into(),
-            solution: "s".into(), explain: "e".into(), options: vec![], correct: None,
-            fields: vec!["x".into(), "y".into()], answer: vec![-10.0, 11.0], display: "".into(),
+            id: "t".into(),
+            qtype: "numeric".into(),
+            prompt: "p".into(),
+            hint: "h".into(),
+            solution: "s".into(),
+            explain: "e".into(),
+            options: vec![],
+            correct: None,
+            fields: vec!["x".into(), "y".into()],
+            answer: vec![-10.0, 11.0],
+            display: "".into(),
         };
         assert!(check_lab_task(&task, "-10 11").correct);
         assert!(check_lab_task(&task, "(−10, 11)").correct);
         assert!(!check_lab_task(&task, "10, 11").correct);
-        let one = LabTask { fields: vec!["r".into()], answer: vec![0.5], display: "1/2".into(), ..task.clone() };
+        let one = LabTask {
+            fields: vec!["r".into()],
+            answer: vec![0.5],
+            display: "1/2".into(),
+            ..task.clone()
+        };
         assert!(check_lab_task(&one, "1/2").correct);
         assert!(check_lab_task(&one, "0.5").correct);
         assert!(!check_lab_task(&one, "2").correct);
@@ -345,10 +393,22 @@ mod tests {
     #[test]
     fn choice_accepts_letter_number_or_text() {
         let task = LabTask {
-            id: "c".into(), qtype: "choice".into(), prompt: "p".into(), hint: "h".into(),
-            solution: "s".into(), explain: "e".into(),
-            options: vec!["Hyperbola".into(), "Ellipse".into(), "Circle".into(), "Parabola".into()],
-            correct: Some(0), fields: vec![], answer: vec![], display: "".into(),
+            id: "c".into(),
+            qtype: "choice".into(),
+            prompt: "p".into(),
+            hint: "h".into(),
+            solution: "s".into(),
+            explain: "e".into(),
+            options: vec![
+                "Hyperbola".into(),
+                "Ellipse".into(),
+                "Circle".into(),
+                "Parabola".into(),
+            ],
+            correct: Some(0),
+            fields: vec![],
+            answer: vec![],
+            display: "".into(),
         };
         assert!(check_lab_task(&task, "a").correct);
         assert!(check_lab_task(&task, "1").correct);

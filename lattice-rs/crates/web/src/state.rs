@@ -8,8 +8,11 @@ use lattice_core::api::SaveResponse;
 use lattice_core::data;
 use lattice_core::legacy::*;
 use lattice_core::model::Task;
-use lattice_core::save::{slugify_profile, OutboxFile, SaveData, SaveFile, SAVE_SCHEMA, SAVE_VERSION};
+use lattice_core::save::{
+    slugify_profile, OutboxFile, SaveData, SaveFile, SAVE_SCHEMA, SAVE_VERSION,
+};
 use lattice_core::tex;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Route {
@@ -22,20 +25,32 @@ pub enum Route {
     Trainer(String),
     Calculus,
     CalculusUnit(String),
-    CourseRunner { unit: String, test: bool },
+    CourseRunner {
+        unit: String,
+        test: bool,
+    },
     FinalOverview,
     FinalRunner,
     DeepLibrary,
     DeepLesson(String),
-    Studio { preset: Option<String> },
+    Studio {
+        preset: Option<String>,
+    },
     Transform,
     Library,
     Marathons,
-    MarathonsRun { mode: String, duration: u32, run: String },
+    MarathonsRun {
+        mode: String,
+        duration: u32,
+        run: String,
+    },
     Labs,
     LabDetail(String),
     Exams,
-    ExamDetail { id: String, run: String },
+    ExamDetail {
+        id: String,
+        run: String,
+    },
 }
 
 impl Route {
@@ -46,7 +61,11 @@ impl Route {
         let q = |key: &str| -> Option<String> {
             query.split('&').find_map(|kv| {
                 let (k, v) = kv.split_once('=')?;
-                if k == key { Some(v.to_string()) } else { None }
+                if k == key {
+                    Some(v.to_string())
+                } else {
+                    None
+                }
             })
         };
         match parts.as_slice() {
@@ -64,36 +83,70 @@ impl Route {
             ["calculus", "final"] => Route::FinalOverview,
             ["calculus", "final", "test"] => Route::FinalRunner,
             ["calculus", unit] => Route::CalculusUnit((*unit).to_string()),
-            ["calculus", unit, "practice"] => Route::CourseRunner { unit: (*unit).to_string(), test: false },
-            ["calculus", unit, "test"] => Route::CourseRunner { unit: (*unit).to_string(), test: true },
-            ["studio"] => Route::Studio { preset: q("preset") },
-            ["studio", id] => Route::Studio { preset: Some((*id).to_string()) },
+            ["calculus", unit, "practice"] => Route::CourseRunner {
+                unit: (*unit).to_string(),
+                test: false,
+            },
+            ["calculus", unit, "test"] => Route::CourseRunner {
+                unit: (*unit).to_string(),
+                test: true,
+            },
+            ["studio"] => Route::Studio {
+                preset: q("preset"),
+            },
+            ["studio", id] => Route::Studio {
+                preset: Some((*id).to_string()),
+            },
             ["transform"] => Route::Transform,
             ["library"] => Route::Library,
             ["marathons"] => Route::Marathons,
             ["marathons", "run", mode] => {
                 let dur = q("duration").and_then(|v| v.parse().ok()).unwrap_or(300);
-                Route::MarathonsRun { mode: (*mode).to_string(), duration: dur, run: q("run").unwrap_or_default() }
+                Route::MarathonsRun {
+                    mode: (*mode).to_string(),
+                    duration: dur,
+                    run: q("run").unwrap_or_default(),
+                }
             }
             ["labs"] => Route::Labs,
             ["labs", id] => Route::LabDetail((*id).to_string()),
             ["exams"] => Route::Exams,
-            ["exams", id] => Route::ExamDetail { id: (*id).to_string(), run: q("run").unwrap_or_default() },
+            ["exams", id] => Route::ExamDetail {
+                id: (*id).to_string(),
+                run: q("run").unwrap_or_default(),
+            },
             _ => Route::Home,
         }
     }
 
     pub fn is_focus(&self) -> bool {
-        matches!(self,
-            Route::QuizPlay | Route::Daily | Route::CourseRunner { .. } | Route::FinalRunner
-            | Route::MarathonsRun { .. } | Route::ExamDetail { .. }
+        matches!(
+            self,
+            Route::QuizPlay
+                | Route::Daily
+                | Route::CourseRunner { .. }
+                | Route::FinalRunner
+                | Route::MarathonsRun { .. }
+                | Route::ExamDetail { .. }
         )
     }
 
     pub fn root(&self) -> &'static str {
         match self {
-            Route::Home | Route::QuizBuilder | Route::QuizPlay | Route::Daily | Route::Paths | Route::PathDetail(_) | Route::Trainer(_) => "practice",
-            Route::Calculus | Route::CalculusUnit(_) | Route::CourseRunner { .. } | Route::FinalOverview | Route::FinalRunner | Route::DeepLibrary | Route::DeepLesson(_) => "calculus",
+            Route::Home
+            | Route::QuizBuilder
+            | Route::QuizPlay
+            | Route::Daily
+            | Route::Paths
+            | Route::PathDetail(_)
+            | Route::Trainer(_) => "practice",
+            Route::Calculus
+            | Route::CalculusUnit(_)
+            | Route::CourseRunner { .. }
+            | Route::FinalOverview
+            | Route::FinalRunner
+            | Route::DeepLibrary
+            | Route::DeepLesson(_) => "calculus",
             Route::Studio { .. } => "studio",
             Route::Transform => "transform",
             Route::Library => "library",
@@ -104,7 +157,8 @@ impl Route {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct QuizSession {
     pub title: String,
     pub mode: String,
@@ -223,11 +277,13 @@ pub struct AppCtx {
 impl AppCtx {
     pub fn navigate(&self, hash: &str) {
         let route = self.route;
-        let target = if hash.starts_with('#') { hash.to_string() } else { format!("#{hash}") };
+        let target = if hash.starts_with('#') {
+            hash.to_string()
+        } else {
+            format!("#{hash}")
+        };
         if let Some(win) = web_sys::window() {
-            if let Ok(loc) = win.location().set_hash(&target) {
-                let _ = loc;
-            }
+            let _ = win.location().set_hash(&target);
         }
         let mut r = route;
         r.set(Route::parse(&target));
@@ -291,7 +347,10 @@ impl AppCtx {
         rev.set(file.revision);
         let mut upd = self.updated_at;
         upd.set(file.updated_at);
-        write_local_envelope(&save.profile_id(), &envelope_from_parts(save.clone(), file.revision, file.updated_at));
+        write_local_envelope(
+            &save.profile_id(),
+            &envelope_from_parts(save.clone(), file.revision, file.updated_at),
+        );
         let mut st = self.api_status;
         st.set(status);
         save
@@ -322,7 +381,11 @@ impl AppCtx {
         write_local_envelope(&new_profile, &env);
         let _ = enqueue_outbox(&new_profile, env.clone());
         let mut due = self.sync_due;
-        due.set(if data::app_config().save.server_sync { api::now_ms() } else { 0.0 });
+        due.set(if data::app_config().save.server_sync {
+            api::now_ms()
+        } else {
+            0.0
+        });
         let mut backoff = self.retry_backoff;
         backoff.set(1000);
         let mut status = self.api_status;
@@ -358,7 +421,11 @@ impl AppCtx {
     pub fn toggle_theme(&self) {
         let next = {
             let cur = self.save.read().profile.theme.clone();
-            if cur == "midnight" { "paper" } else { "midnight" }
+            if cur == "midnight" {
+                "paper"
+            } else {
+                "midnight"
+            }
         };
         api::set_document_theme(next);
         self.commit(|s| s.profile.theme = next.to_string());
@@ -383,7 +450,11 @@ impl AppCtx {
         write_local_envelope(&profile_id, &env);
         let _ = enqueue_outbox(&profile_id, env);
         let mut due = self.sync_due;
-        due.set(if data::app_config().save.server_sync { api::now_ms() } else { 0.0 });
+        due.set(if data::app_config().save.server_sync {
+            api::now_ms()
+        } else {
+            0.0
+        });
         let mut status = self.api_status;
         status.set("Progress reset · sync pending");
     }
@@ -406,10 +477,7 @@ pub fn load_initial_state() -> InitialState {
     let base = cfg.save.key.clone();
 
     // 1) Per-profile canonical YAML key, then the pre-profile Rust key.
-    let candidates = [
-        (local_save_key("default"), false),
-        (base.clone(), true),
-    ];
+    let candidates = [(local_save_key("default"), false), (base.clone(), true)];
     for (key, migrated) in candidates {
         if let Some(raw) = api::load_local_yaml(&key) {
             if let Ok(file) = SaveFile::from_yaml(&raw) {
@@ -432,7 +500,12 @@ pub fn load_initial_state() -> InitialState {
                 let profile = save.profile_id();
                 let env = SaveFile::new(save.clone());
                 write_local_envelope(&profile, &env);
-                return InitialState { save, revision: 0, updated_at: env.updated_at, migrated: Some("old-rs") };
+                return InitialState {
+                    save,
+                    revision: 0,
+                    updated_at: env.updated_at,
+                    migrated: Some("old-rs"),
+                };
             }
         }
     }
@@ -459,7 +532,12 @@ pub fn load_initial_state() -> InitialState {
         let env = envelope_from_parts(save.clone(), 0, now);
         write_local_envelope("default", &env);
         let _ = enqueue_outbox("default", env);
-        return InitialState { save, revision: 0, updated_at: now, migrated: Some("legacy-js") };
+        return InitialState {
+            save,
+            revision: 0,
+            updated_at: now,
+            migrated: Some("legacy-js"),
+        };
     }
 
     // 3) Fresh profile.
@@ -469,7 +547,12 @@ pub fn load_initial_state() -> InitialState {
     save.daily.goal = save.profile.daily_goal;
     save.profile.theme = cfg.theme.default.clone();
     save.ensure_day(&today);
-    InitialState { save, revision: 0, updated_at: 0, migrated: None }
+    InitialState {
+        save,
+        revision: 0,
+        updated_at: 0,
+        migrated: None,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -568,7 +651,10 @@ pub async fn initial_sync(ctx: AppCtx) {
         if local.to_yaml() == server_save.to_yaml() {
             let mut upd = ctx.updated_at;
             upd.set(server.updated_at);
-            write_local_envelope(&profile, &envelope_from_parts(local.clone(), local_rev, server.updated_at));
+            write_local_envelope(
+                &profile,
+                &envelope_from_parts(local.clone(), local_rev, server.updated_at),
+            );
             let mut status = ctx.api_status;
             status.set("Synced · YAML");
             return;
@@ -612,7 +698,9 @@ pub async fn initial_sync(ctx: AppCtx) {
 /// Flush one pending snapshot from the outbox to the YAML API. Handles
 /// success, 409 conflict merge, HTTP errors and offline requeue.
 pub async fn flush_sync(ctx: AppCtx) {
-    if *ctx.syncing.read() { return; }
+    if *ctx.syncing.read() {
+        return;
+    }
     if !data::app_config().save.server_sync {
         let mut due = ctx.sync_due;
         due.set(0.0);
@@ -632,7 +720,12 @@ pub async fn flush_sync(ctx: AppCtx) {
         let mut syncing = ctx.syncing;
         syncing.set(true);
     }
-    let result = api::api_request_yaml("POST", &format!("/api/save?profile={profile}"), Some(&sent.to_yaml())).await;
+    let result = api::api_request_yaml(
+        "POST",
+        &format!("/api/save?profile={profile}"),
+        Some(&sent.to_yaml()),
+    )
+    .await;
     {
         let mut syncing = ctx.syncing;
         syncing.set(false);
@@ -640,7 +733,7 @@ pub async fn flush_sync(ctx: AppCtx) {
 
     match result {
         Ok(resp) if resp.status == 200 => {
-            let parsed = serde_yaml::from_str::<SaveResponse>(&resp.body).ok();
+            let parsed = serde_yaml_ng::from_str::<SaveResponse>(&resp.body).ok();
             let cur_rev = *ctx.revision.read();
             if let Some(ack) = parsed {
                 if cur_rev == sent.revision || ack.revision > cur_rev {
@@ -649,7 +742,10 @@ pub async fn flush_sync(ctx: AppCtx) {
                     let mut upd = ctx.updated_at;
                     upd.set(ack.updated_at);
                     let save = normalize_save_for_compare(ctx, &ctx.save.read().clone());
-                    write_local_envelope(&profile, &envelope_from_parts(save, ack.revision, ack.updated_at));
+                    write_local_envelope(
+                        &profile,
+                        &envelope_from_parts(save, ack.revision, ack.updated_at),
+                    );
                 }
             }
             let mut backoff = ctx.retry_backoff;
@@ -667,44 +763,42 @@ pub async fn flush_sync(ctx: AppCtx) {
                 status.set("Saved locally · sync pending");
             }
         }
-        Ok(resp) if resp.status == 409 => {
-            match SaveFile::from_yaml(&resp.body) {
-                Ok(server) => {
-                    let mut merged = normalize_save_for_compare(ctx, &ctx.save.read().clone());
-                    merged.merge_progress(&server.save);
-                    let new_rev = server.revision.max(*ctx.revision.read()).saturating_add(1);
-                    let now = now_ms_u64();
-                    let env = envelope_from_parts(merged.clone(), new_rev, now);
-                    {
-                        let mut sig = ctx.save;
-                        sig.set(merged);
-                        let mut rev = ctx.revision;
-                        rev.set(new_rev);
-                        let mut upd = ctx.updated_at;
-                        upd.set(now);
-                        let mut backoff = ctx.retry_backoff;
-                        backoff.set(1000);
-                        let mut status = ctx.api_status;
-                        status.set("Merged conflict · retrying sync");
-                    }
-                    write_local_envelope(&profile, &env);
-                    let _ = enqueue_outbox(&profile, env);
-                    let mut due = ctx.sync_due;
-                    due.set(api::now_ms() + 20.0);
-                    ctx.notify("Save conflict merged — retrying sync");
+        Ok(resp) if resp.status == 409 => match SaveFile::from_yaml(&resp.body) {
+            Ok(server) => {
+                let mut merged = normalize_save_for_compare(ctx, &ctx.save.read().clone());
+                merged.merge_progress(&server.save);
+                let new_rev = server.revision.max(*ctx.revision.read()).saturating_add(1);
+                let now = now_ms_u64();
+                let env = envelope_from_parts(merged.clone(), new_rev, now);
+                {
+                    let mut sig = ctx.save;
+                    sig.set(merged);
+                    let mut rev = ctx.revision;
+                    rev.set(new_rev);
+                    let mut upd = ctx.updated_at;
+                    upd.set(now);
+                    let mut backoff = ctx.retry_backoff;
+                    backoff.set(1000);
+                    let mut status = ctx.api_status;
+                    status.set("Merged conflict · retrying sync");
                 }
-                Err(_) => {
-                    let mut outbox = load_outbox(&profile);
-                    if outbox.is_empty() {
-                        outbox.enqueue(sent);
-                        store_outbox(&profile, &outbox);
-                    }
-                    schedule_after_failure(ctx, "Save conflict · queued");
-                }
+                write_local_envelope(&profile, &env);
+                let _ = enqueue_outbox(&profile, env);
+                let mut due = ctx.sync_due;
+                due.set(api::now_ms() + 20.0);
+                ctx.notify("Save conflict merged — retrying sync");
             }
-        }
+            Err(_) => {
+                let mut outbox = load_outbox(&profile);
+                if outbox.is_empty() {
+                    outbox.enqueue(sent);
+                    store_outbox(&profile, &outbox);
+                }
+                schedule_after_failure(ctx, "Save conflict · queued");
+            }
+        },
         Ok(resp) => {
-            let msg = serde_yaml::from_str::<crate::api::YamlError>(&resp.body)
+            let msg = serde_yaml_ng::from_str::<crate::api::YamlError>(&resp.body)
                 .map(|e| e.error)
                 .unwrap_or_else(|_| format!("HTTP {}", resp.status));
             let mut outbox = load_outbox(&profile);
@@ -728,7 +822,9 @@ pub async fn flush_sync(ctx: AppCtx) {
 }
 
 pub fn clean_markdown(text: &str) -> String {
-    text.replace("**", "").replace("__", "").replace('`', "").replace('*', "")
+    text.replace("**", "")
+        .replace("__", "")
+        .replace(['`', '*'], "")
 }
 
 pub fn tex_plain(src: &str) -> String {

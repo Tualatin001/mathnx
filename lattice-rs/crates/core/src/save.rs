@@ -10,12 +10,24 @@ pub const SAVE_VERSION: u32 = 1;
 pub const OUTBOX_SCHEMA: &str = "lattice.outbox";
 pub const OUTBOX_VERSION: u32 = 1;
 
-fn default_goal() -> u32 { 60 }
-fn default_theme() -> String { "paper".into() }
-fn default_profile_name() -> String { "Learner".into() }
-fn default_profile_id() -> String { "default".into() }
-fn default_save_schema() -> String { SAVE_SCHEMA.into() }
-fn default_outbox_schema() -> String { OUTBOX_SCHEMA.into() }
+fn default_goal() -> u32 {
+    60
+}
+fn default_theme() -> String {
+    "paper".into()
+}
+fn default_profile_name() -> String {
+    "Learner".into()
+}
+fn default_profile_id() -> String {
+    "default".into()
+}
+fn default_save_schema() -> String {
+    SAVE_SCHEMA.into()
+}
+fn default_outbox_schema() -> String {
+    OUTBOX_SCHEMA.into()
+}
 
 /// Normalise a profile id into a safe storage key / filename slug.
 pub fn slugify_profile(raw: &str) -> String {
@@ -31,7 +43,11 @@ pub fn slugify_profile(raw: &str) -> String {
         }
     }
     let out = out.trim_matches('-').to_string();
-    let out = if out.is_empty() { "default".to_string() } else { out };
+    let out = if out.is_empty() {
+        "default".to_string()
+    } else {
+        out
+    };
     out.chars().take(40).collect()
 }
 
@@ -50,12 +66,20 @@ pub struct SaveFile {
 }
 
 impl Default for SaveFile {
-    fn default() -> Self { Self::new(SaveData::default()) }
+    fn default() -> Self {
+        Self::new(SaveData::default())
+    }
 }
 
 impl SaveFile {
     pub fn new(save: SaveData) -> Self {
-        Self { schema: SAVE_SCHEMA.into(), version: SAVE_VERSION, revision: 0, updated_at: 0, save }
+        Self {
+            schema: SAVE_SCHEMA.into(),
+            version: SAVE_VERSION,
+            revision: 0,
+            updated_at: 0,
+            save,
+        }
     }
     pub fn with_meta(mut self, revision: u64, updated_at: u64) -> Self {
         self.revision = revision;
@@ -64,35 +88,58 @@ impl SaveFile {
     }
     pub fn validate(&self) -> Result<(), String> {
         if self.schema != SAVE_SCHEMA {
-            return Err(format!("save schema is '{}' (expected '{SAVE_SCHEMA}')", self.schema));
+            return Err(format!(
+                "save schema is '{}' (expected '{SAVE_SCHEMA}')",
+                self.schema
+            ));
         }
         if self.version != SAVE_VERSION {
-            return Err(format!("save version {} is unsupported (supported: {SAVE_VERSION})", self.version));
+            return Err(format!(
+                "save version {} is unsupported (supported: {SAVE_VERSION})",
+                self.version
+            ));
         }
         if self.save.version != SAVE_VERSION {
-            return Err(format!("save payload version {} is unsupported", self.save.version));
+            return Err(format!(
+                "save payload version {} is unsupported",
+                self.save.version
+            ));
         }
         Ok(())
     }
-    pub fn to_yaml(&self) -> String { serde_yaml::to_string(self).unwrap_or_default() }
+    pub fn to_yaml(&self) -> String {
+        serde_yaml_ng::to_string(self).unwrap_or_default()
+    }
     /// Compatibility loader for legacy local saves (missing schema defaults to
     /// `lattice.save`, missing revision/updated_at default to 0).
     pub fn from_yaml(raw: &str) -> Result<Self, String> {
-        let file: Self = serde_yaml::from_str(raw).map_err(|e| e.to_string())?;
+        let file: Self = serde_yaml_ng::from_str(raw).map_err(|e| e.to_string())?;
         file.validate()?;
         Ok(file)
     }
     /// Strict loader for explicit API/UI documents: requires the envelope keys
     /// `schema`, `version`, `revision`, `updated_at` and `save` to be present.
     pub fn from_yaml_strict(raw: &str) -> Result<Self, String> {
-        let value: serde_yaml::Value = serde_yaml::from_str(raw).map_err(|e| e.to_string())?;
-        let map = value.as_mapping().ok_or_else(|| "save document must be a YAML mapping".to_string())?;
-        for key in ["schema", "version", "revision", "updated_at", "save"] {
-            if !map.contains_key(&serde_yaml::Value::String(key.to_string())) {
+        let value: serde_yaml_ng::Value =
+            serde_yaml_ng::from_str(raw).map_err(|e| e.to_string())?;
+        let map = value
+            .as_mapping()
+            .ok_or_else(|| "save document must be a YAML mapping".to_string())?;
+        const REQUIRED: [&str; 5] = ["schema", "version", "revision", "updated_at", "save"];
+        for key in REQUIRED {
+            if !map.contains_key(serde_yaml_ng::Value::String(key.to_string())) {
                 return Err(format!("save envelope is missing top-level '{key}'"));
             }
         }
-        let file: Self = serde_yaml::from_str(raw).map_err(|e| e.to_string())?;
+        for key in map.keys() {
+            let Some(name) = key.as_str() else {
+                return Err("save envelope keys must be strings".into());
+            };
+            if !REQUIRED.contains(&name) {
+                return Err(format!("unknown top-level save envelope field '{name}'"));
+            }
+        }
+        let file: Self = serde_yaml_ng::from_str(raw).map_err(|e| e.to_string())?;
         file.validate()?;
         Ok(file)
     }
@@ -113,28 +160,43 @@ pub struct OutboxFile {
 
 impl Default for OutboxFile {
     fn default() -> Self {
-        Self { schema: default_outbox_schema(), version: OUTBOX_VERSION, profile_id: "default".into(), pending: Vec::new() }
+        Self {
+            schema: default_outbox_schema(),
+            version: OUTBOX_VERSION,
+            profile_id: "default".into(),
+            pending: Vec::new(),
+        }
     }
 }
 
 impl OutboxFile {
     pub fn new(profile_id: &str) -> Self {
-        Self { profile_id: slugify_profile(profile_id), ..Self::default() }
+        Self {
+            profile_id: slugify_profile(profile_id),
+            ..Self::default()
+        }
     }
     pub fn validate(&self) -> Result<(), String> {
-        if self.schema != OUTBOX_SCHEMA { return Err(format!("outbox schema '{}' is unsupported", self.schema)); }
-        if self.version != OUTBOX_VERSION { return Err(format!("outbox version {} is unsupported", self.version)); }
+        if self.schema != OUTBOX_SCHEMA {
+            return Err(format!("outbox schema '{}' is unsupported", self.schema));
+        }
+        if self.version != OUTBOX_VERSION {
+            return Err(format!("outbox version {} is unsupported", self.version));
+        }
         Ok(())
     }
-    pub fn to_yaml(&self) -> String { serde_yaml::to_string(self).unwrap_or_default() }
+    pub fn to_yaml(&self) -> String {
+        serde_yaml_ng::to_string(self).unwrap_or_default()
+    }
     pub fn from_yaml(raw: &str) -> Result<Self, String> {
-        let out: Self = serde_yaml::from_str(raw).map_err(|e| e.to_string())?;
+        let out: Self = serde_yaml_ng::from_str(raw).map_err(|e| e.to_string())?;
         out.validate()?;
         Ok(out)
     }
     pub fn enqueue(&mut self, file: SaveFile) {
         let profile = file.save.profile_id();
-        self.pending.retain(|pending| pending.save.profile_id() != profile);
+        self.pending
+            .retain(|pending| pending.save.profile_id() != profile);
         self.pending.push(file);
         if self.pending.len() > 8 {
             let drop = self.pending.len() - 8;
@@ -142,13 +204,25 @@ impl OutboxFile {
         }
         self.profile_id = profile;
     }
-    pub fn next(&self) -> Option<&SaveFile> { self.pending.first() }
-    pub fn pop(&mut self) -> Option<SaveFile> {
-        if self.pending.is_empty() { None } else { Some(self.pending.remove(0)) }
+    pub fn next(&self) -> Option<&SaveFile> {
+        self.pending.first()
     }
-    pub fn prepend(&mut self, file: SaveFile) { self.pending.insert(0, file); }
-    pub fn len(&self) -> usize { self.pending.len() }
-    pub fn is_empty(&self) -> bool { self.pending.is_empty() }
+    pub fn pop(&mut self) -> Option<SaveFile> {
+        if self.pending.is_empty() {
+            None
+        } else {
+            Some(self.pending.remove(0))
+        }
+    }
+    pub fn prepend(&mut self, file: SaveFile) {
+        self.pending.insert(0, file);
+    }
+    pub fn len(&self) -> usize {
+        self.pending.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.pending.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -175,8 +249,17 @@ impl Default for SaveData {
         Self {
             version: SAVE_VERSION,
             profile: Profile::default(),
-            xp: 0, solved: 0, attempts: 0, sessions: 0, day_streak: 0, last_day: None,
-            daily: DailySave { date: String::new(), xp: 0, goal: default_goal() },
+            xp: 0,
+            solved: 0,
+            attempts: 0,
+            sessions: 0,
+            day_streak: 0,
+            last_day: None,
+            daily: DailySave {
+                date: String::new(),
+                xp: 0,
+                goal: default_goal(),
+            },
             modes: BTreeMap::new(),
             course: CourseSave::default(),
             blitz: BlitzSave::default(),
@@ -196,17 +279,30 @@ pub struct Profile {
 }
 impl Default for Profile {
     fn default() -> Self {
-        Self { id: default_profile_id(), name: default_profile_name(), theme: default_theme(), daily_goal: default_goal() }
+        Self {
+            id: default_profile_id(),
+            name: default_profile_name(),
+            theme: default_theme(),
+            daily_goal: default_goal(),
+        }
     }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
-pub struct DailySave { pub date: String, pub xp: u32, pub goal: u32 }
+pub struct DailySave {
+    pub date: String,
+    pub xp: u32,
+    pub goal: u32,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
-pub struct ModeStat { pub solved: u64, pub attempts: u64, pub best: u64 }
+pub struct ModeStat {
+    pub solved: u64,
+    pub attempts: u64,
+    pub best: u64,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -233,7 +329,11 @@ pub struct UnitSave {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
-pub struct SubtopicSave { pub seen: u32, pub first_try: u32, pub misses: u32 }
+pub struct SubtopicSave {
+    pub seen: u32,
+    pub first_try: u32,
+    pub misses: u32,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -261,12 +361,26 @@ pub struct BlitzSave {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
-pub struct BlitzBest { pub solved: u32, pub first_try: u32, pub accuracy: f64, pub best_combo: u32, pub xp: u32, pub day: String }
+pub struct BlitzBest {
+    pub solved: u32,
+    pub first_try: u32,
+    pub accuracy: f64,
+    pub best_combo: u32,
+    pub xp: u32,
+    pub day: String,
+}
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct BlitzRunSave {
-    pub mode: String, pub solved: u32, pub first_try: u32, pub attempts: u32,
-    pub accuracy: f64, pub best_combo: u32, pub xp: u32, pub duration_secs: u32, pub day: String,
+    pub mode: String,
+    pub solved: u32,
+    pub first_try: u32,
+    pub attempts: u32,
+    pub accuracy: f64,
+    pub best_combo: u32,
+    pub xp: u32,
+    pub duration_secs: u32,
+    pub day: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -277,27 +391,47 @@ pub struct ExamSave {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
-pub struct ExamBest { pub pct: f64, pub correct: u32, pub total: u32, pub day: String }
+pub struct ExamBest {
+    pub pct: f64,
+    pub correct: u32,
+    pub total: u32,
+    pub day: String,
+}
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ExamAttemptSave {
-    pub exam_id: String, pub title: String, pub correct: u32, pub total: u32,
-    pub pct: f64, pub elapsed_secs: u64, pub day: String,
+    pub exam_id: String,
+    pub title: String,
+    pub correct: u32,
+    pub total: u32,
+    pub pct: f64,
+    pub elapsed_secs: u64,
+    pub day: String,
 }
 
 impl SaveData {
     /// True when any durable progress exists (used for initial sync/merge).
     pub fn has_progress(&self) -> bool {
-        self.xp > 0 || self.solved > 0 || self.attempts > 0 || self.sessions > 0
-            || !self.modes.is_empty() || !self.course.units.is_empty()
+        self.xp > 0
+            || self.solved > 0
+            || self.attempts > 0
+            || self.sessions > 0
+            || !self.modes.is_empty()
+            || !self.course.units.is_empty()
             || self.course.deep_lessons.values().any(|v| *v)
-            || !self.blitz.bests.is_empty() || !self.blitz.runs.is_empty()
-            || !self.exams.bests.is_empty() || !self.exams.attempts.is_empty()
+            || !self.blitz.bests.is_empty()
+            || !self.blitz.runs.is_empty()
+            || !self.exams.bests.is_empty()
+            || !self.exams.attempts.is_empty()
     }
 
     /// Stable profile slug used for local keys and server save filenames.
     pub fn profile_id(&self) -> String {
-        let raw = if self.profile.id.trim().is_empty() { &self.profile.name } else { &self.profile.id };
+        let raw = if self.profile.id.trim().is_empty() {
+            &self.profile.name
+        } else {
+            &self.profile.id
+        };
         slugify_profile(raw)
     }
 
@@ -313,11 +447,17 @@ impl SaveData {
             (Some(a), Some(b)) => Some(if a >= b { a.clone() } else { b.clone() }),
             (a, b) => a.clone().or_else(|| b.clone()),
         };
-        if self.profile.id.trim().is_empty() || (self.profile.id == "default" && other.profile.id != "default") {
+        if self.profile.id.trim().is_empty()
+            || (self.profile.id == "default" && other.profile.id != "default")
+        {
             self.profile.id = other.profile.id.clone();
         }
-        if self.profile.name == "Learner" && !other.profile.name.is_empty() { self.profile.name = other.profile.name.clone(); }
-        if self.profile.theme != other.profile.theme && self.profile.theme == "paper" { self.profile.theme = other.profile.theme.clone(); }
+        if self.profile.name == "Learner" && !other.profile.name.is_empty() {
+            self.profile.name = other.profile.name.clone();
+        }
+        if self.profile.theme != other.profile.theme && self.profile.theme == "paper" {
+            self.profile.theme = other.profile.theme.clone();
+        }
         self.profile.daily_goal = self.profile.daily_goal.max(other.profile.daily_goal);
         if other.daily.date > self.daily.date {
             self.daily = other.daily.clone();
@@ -366,15 +506,26 @@ impl SaveData {
             (a, b) => a.or(b),
         };
         for (lesson, done) in &other.course.deep_lessons {
-            let entry = self.course.deep_lessons.entry(lesson.clone()).or_insert(false);
+            let entry = self
+                .course
+                .deep_lessons
+                .entry(lesson.clone())
+                .or_insert(false);
             *entry = *entry || *done;
         }
         {
             let mut seen = HashSet::new();
             let mut merged = Vec::new();
-            for h in self.course.history.iter().chain(other.course.history.iter()) {
+            for h in self
+                .course
+                .history
+                .iter()
+                .chain(other.course.history.iter())
+            {
                 let key = format!("{}|{}|{}|{}|{}", h.kind, h.id, h.pct, h.passed, h.day);
-                if seen.insert(key) { merged.push(h.clone()); }
+                if seen.insert(key) {
+                    merged.push(h.clone());
+                }
             }
             merged.sort_by(|a, b| b.day.cmp(&a.day));
             merged.truncate(80);
@@ -390,15 +541,22 @@ impl SaveData {
                 b.accuracy = b.accuracy.max(ob.accuracy);
                 b.best_combo = b.best_combo.max(ob.best_combo);
                 b.xp = b.xp.max(ob.xp);
-                if ob.day > b.day { b.day = ob.day.clone(); }
+                if ob.day > b.day {
+                    b.day = ob.day.clone();
+                }
             }
         }
         {
             let mut seen = HashSet::new();
             let mut runs = Vec::new();
             for r in self.blitz.runs.iter().chain(other.blitz.runs.iter()) {
-                let key = format!("{}|{}|{}|{}|{}|{}", r.mode, r.day, r.solved, r.attempts, r.xp, r.duration_secs);
-                if seen.insert(key) { runs.push(r.clone()); }
+                let key = format!(
+                    "{}|{}|{}|{}|{}|{}",
+                    r.mode, r.day, r.solved, r.attempts, r.xp, r.duration_secs
+                );
+                if seen.insert(key) {
+                    runs.push(r.clone());
+                }
             }
             runs.sort_by(|a, b| b.day.cmp(&a.day));
             runs.truncate(40);
@@ -410,15 +568,27 @@ impl SaveData {
                 b.pct = b.pct.max(ob.pct);
                 b.correct = b.correct.max(ob.correct);
                 b.total = b.total.max(ob.total);
-                if ob.day > b.day { b.day = ob.day.clone(); }
+                if ob.day > b.day {
+                    b.day = ob.day.clone();
+                }
             }
         }
         {
             let mut seen = HashSet::new();
             let mut attempts = Vec::new();
-            for a in self.exams.attempts.iter().chain(other.exams.attempts.iter()) {
-                let key = format!("{}|{}|{}|{}|{}", a.exam_id, a.day, a.correct, a.total, a.elapsed_secs);
-                if seen.insert(key) { attempts.push(a.clone()); }
+            for a in self
+                .exams
+                .attempts
+                .iter()
+                .chain(other.exams.attempts.iter())
+            {
+                let key = format!(
+                    "{}|{}|{}|{}|{}",
+                    a.exam_id, a.day, a.correct, a.total, a.elapsed_secs
+                );
+                if seen.insert(key) {
+                    attempts.push(a.clone());
+                }
             }
             attempts.sort_by(|a, b| b.day.cmp(&a.day));
             attempts.truncate(40);
@@ -428,24 +598,34 @@ impl SaveData {
     }
 
     pub fn to_yaml(&self) -> String {
-        serde_yaml::to_string(self).unwrap_or_default()
+        serde_yaml_ng::to_string(self).unwrap_or_default()
     }
     pub fn from_yaml(raw: &str) -> Result<Self, String> {
-        serde_yaml::from_str(raw).map_err(|e| e.to_string())
+        serde_yaml_ng::from_str(raw).map_err(|e| e.to_string())
     }
     pub fn ensure_day(&mut self, day: &str) {
         if self.daily.date != day {
             self.daily.date = day.to_string();
             self.daily.xp = 0;
-            if self.daily.goal == 0 { self.daily.goal = self.profile.daily_goal.max(1); }
+            if self.daily.goal == 0 {
+                self.daily.goal = self.profile.daily_goal.max(1);
+            }
         }
-        if self.daily.goal == 0 { self.daily.goal = self.profile.daily_goal.max(1); }
+        if self.daily.goal == 0 {
+            self.daily.goal = self.profile.daily_goal.max(1);
+        }
     }
     pub fn daily_pct(&self) -> f32 {
-        if self.daily.goal == 0 { 0.0 } else { (self.daily.xp as f32 / self.daily.goal as f32).clamp(0.0, 1.0) }
+        if self.daily.goal == 0 {
+            0.0
+        } else {
+            (self.daily.xp as f32 / self.daily.goal as f32).clamp(0.0, 1.0)
+        }
     }
     fn touch_day(&mut self, day: &str) {
-        if self.last_day.as_deref() == Some(day) { return; }
+        if self.last_day.as_deref() == Some(day) {
+            return;
+        }
         // streak increments on consecutive calendar days; otherwise reset to 1.
         self.day_streak = match &self.last_day {
             Some(prev) if is_next_day(prev, day) => self.day_streak + 1,
@@ -466,27 +646,58 @@ impl SaveData {
             self.touch_day(day);
         }
     }
-    pub fn record_session(&mut self) { self.sessions += 1; }
-    pub fn record_practice(&mut self, unit: &str, subtopic: &str, first_try: bool, attempts: u32, day: &str) {
+    pub fn record_session(&mut self) {
+        self.sessions += 1;
+    }
+    pub fn record_practice(
+        &mut self,
+        unit: &str,
+        subtopic: &str,
+        first_try: bool,
+        attempts: u32,
+        day: &str,
+    ) {
         let u = self.course.units.entry(unit.to_string()).or_default();
         u.solved += 1;
-        if first_try { u.first_try += 1; }
+        if first_try {
+            u.first_try += 1;
+        }
         u.attempts += attempts as u64;
         u.last_practice_day = Some(day.to_string());
         let sub = u.subtopics.entry(subtopic.to_string()).or_default();
         sub.seen += 1;
-        if first_try { sub.first_try += 1; }
+        if first_try {
+            sub.first_try += 1;
+        }
         sub.misses += attempts;
     }
-    pub fn record_unit_test(&mut self, unit: &str, pct: u32, first_try: u32, total: u32, day: &str) {
+    pub fn record_unit_test(
+        &mut self,
+        unit: &str,
+        pct: u32,
+        first_try: u32,
+        total: u32,
+        day: &str,
+    ) {
         let passed = pct >= 70;
         let u = self.course.units.entry(unit.to_string()).or_default();
         u.test_attempts += 1;
         u.last_test_pct = Some(pct);
         u.best_test_pct = u.best_test_pct.max(pct);
-        if passed { u.test_passed = true; }
+        if passed {
+            u.test_passed = true;
+        }
         let _ = (first_try, total);
-        self.course.history.insert(0, HistoryItem { kind: "unit-test".into(), id: unit.into(), pct, passed, day: day.into() });
+        self.course.history.insert(
+            0,
+            HistoryItem {
+                kind: "unit-test".into(),
+                id: unit.into(),
+                pct,
+                passed,
+                day: day.into(),
+            },
+        );
         self.course.history.truncate(80);
     }
     pub fn record_final(&mut self, pct: u32, _first_try: u32, _total: u32, day: &str) {
@@ -495,31 +706,70 @@ impl SaveData {
         f.attempts += 1;
         f.last_pct = Some(pct);
         f.best_pct = f.best_pct.max(pct);
-        if passed { f.passed = true; }
-        self.course.history.insert(0, HistoryItem { kind: "final".into(), id: "final".into(), pct, passed, day: day.into() });
+        if passed {
+            f.passed = true;
+        }
+        self.course.history.insert(
+            0,
+            HistoryItem {
+                kind: "final".into(),
+                id: "final".into(),
+                pct,
+                passed,
+                day: day.into(),
+            },
+        );
         self.course.history.truncate(80);
     }
     pub fn record_deep_lesson(&mut self, lesson_id: &str, completed: bool) {
-        self.course.deep_lessons.insert(lesson_id.to_string(), completed);
+        self.course
+            .deep_lessons
+            .insert(lesson_id.to_string(), completed);
     }
     pub fn deep_done(&self, lesson_id: &str) -> bool {
-        self.course.deep_lessons.get(lesson_id).copied().unwrap_or(false)
+        self.course
+            .deep_lessons
+            .get(lesson_id)
+            .copied()
+            .unwrap_or(false)
     }
     pub fn unit_save(&self, unit: &str) -> UnitSave {
         self.course.units.get(unit).cloned().unwrap_or_default()
     }
     pub fn unit_mastery(&self, unit: &str) -> f32 {
         let u = self.unit_save(unit);
-        if u.test_passed { 1.0 } else { ((u.solved as f32) * 0.08).min(0.85) }
+        if u.test_passed {
+            1.0
+        } else {
+            ((u.solved as f32) * 0.08).min(0.85)
+        }
     }
     pub fn deep_progress(&self, ids: &[String]) -> (usize, usize) {
         let done = ids.iter().filter(|id| self.deep_done(id)).count();
         (done, ids.len())
     }
-    pub fn unit_test_passed(&self, unit: &str) -> bool { self.unit_save(unit).test_passed }
-    pub fn final_passed(&self) -> bool { self.course.final_exam.passed }
-    pub fn mode_solved(&self, mode: &str) -> u64 { self.modes.get(mode).map(|m| m.solved).unwrap_or(0) }
-    pub fn save_blitz(&mut self, mode: &str, solved: u32, first_try: u32, attempts: u32, accuracy: f64, best_combo: u32, xp: u32, duration_secs: u32, day: &str) {
+    pub fn unit_test_passed(&self, unit: &str) -> bool {
+        self.unit_save(unit).test_passed
+    }
+    pub fn final_passed(&self) -> bool {
+        self.course.final_exam.passed
+    }
+    pub fn mode_solved(&self, mode: &str) -> u64 {
+        self.modes.get(mode).map(|m| m.solved).unwrap_or(0)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn save_blitz(
+        &mut self,
+        mode: &str,
+        solved: u32,
+        first_try: u32,
+        attempts: u32,
+        accuracy: f64,
+        best_combo: u32,
+        xp: u32,
+        duration_secs: u32,
+        day: &str,
+    ) {
         let best = self.blitz.bests.entry(mode.to_string()).or_default();
         if solved > best.solved || best.day.is_empty() {
             best.solved = solved.max(best.solved);
@@ -529,12 +779,33 @@ impl SaveData {
             best.xp = best.xp.max(xp);
             best.day = day.to_string();
         }
-        self.blitz.runs.insert(0, BlitzRunSave {
-            mode: mode.into(), solved, first_try, attempts, accuracy, best_combo, xp, duration_secs, day: day.into(),
-        });
+        self.blitz.runs.insert(
+            0,
+            BlitzRunSave {
+                mode: mode.into(),
+                solved,
+                first_try,
+                attempts,
+                accuracy,
+                best_combo,
+                xp,
+                duration_secs,
+                day: day.into(),
+            },
+        );
         self.blitz.runs.truncate(40);
     }
-    pub fn save_exam(&mut self, exam_id: &str, title: &str, correct: u32, total: u32, pct: f64, elapsed_secs: u64, day: &str) {
+    #[allow(clippy::too_many_arguments)]
+    pub fn save_exam(
+        &mut self,
+        exam_id: &str,
+        title: &str,
+        correct: u32,
+        total: u32,
+        pct: f64,
+        elapsed_secs: u64,
+        day: &str,
+    ) {
         let best = self.exams.bests.entry(exam_id.to_string()).or_default();
         if pct >= best.pct || best.day.is_empty() {
             best.pct = best.pct.max(pct);
@@ -542,9 +813,18 @@ impl SaveData {
             best.total = total;
             best.day = day.to_string();
         }
-        self.exams.attempts.insert(0, ExamAttemptSave {
-            exam_id: exam_id.into(), title: title.into(), correct, total, pct, elapsed_secs, day: day.into(),
-        });
+        self.exams.attempts.insert(
+            0,
+            ExamAttemptSave {
+                exam_id: exam_id.into(),
+                title: title.into(),
+                correct,
+                total,
+                pct,
+                elapsed_secs,
+                day: day.into(),
+            },
+        );
         self.exams.attempts.truncate(40);
     }
     /// Progress inference for guided path steps.
@@ -573,7 +853,9 @@ fn is_next_day(prev: &str, day: &str) -> bool {
         let d = it.next()?.parse().ok()?;
         Some((y, m, d))
     };
-    let (Some((y1, m1, d1)), Some((y2, m2, d2))) = (parse(prev), parse(day)) else { return false };
+    let (Some((y1, m1, d1)), Some((y2, m2, d2))) = (parse(prev), parse(day)) else {
+        return false;
+    };
     // Civil date to days (Howard Hinnant algorithm).
     fn days(y: i32, m: u32, d: u32) -> i64 {
         let y = y as i64 - if m <= 2 { 1 } else { 0 };
@@ -645,8 +927,22 @@ mod tests {
         assert!(SaveFile::from_yaml_strict(&bare).is_err());
         let ok = SaveFile::new(SaveData::default()).to_yaml();
         assert!(SaveFile::from_yaml_strict(&ok).is_ok());
+        let extra = format!("{ok}unexpected_field: 1\n");
+        let err = SaveFile::from_yaml_strict(&extra).unwrap_err();
+        assert!(
+            err.contains("unknown top-level save envelope field"),
+            "{err}"
+        );
         // Compatibility loader still accepts pre-schema local saves.
-        let legacy = format!("version: 1\nsaved_at: null\nsave:\n{}", SaveData::default().to_yaml().lines().map(|l| format!("  {l}")).collect::<Vec<_>>().join("\n"));
+        let legacy = format!(
+            "version: 1\nsaved_at: null\nsave:\n{}",
+            SaveData::default()
+                .to_yaml()
+                .lines()
+                .map(|l| format!("  {l}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
         assert_eq!(SaveFile::from_yaml(&legacy).unwrap().revision, 0);
     }
 
@@ -697,10 +993,14 @@ mod tests {
     fn outbox_coalesces_pending_snapshots() {
         let mut out = OutboxFile::new("default");
         assert!(out.is_empty());
-        let mut s1 = SaveData::default();
-        s1.xp = 10;
-        let mut s2 = SaveData::default();
-        s2.xp = 20;
+        let s1 = SaveData {
+            xp: 10,
+            ..Default::default()
+        };
+        let s2 = SaveData {
+            xp: 20,
+            ..Default::default()
+        };
         out.enqueue(SaveFile::new(s1).with_meta(1, 100));
         out.enqueue(SaveFile::new(s2).with_meta(2, 200));
         assert_eq!(out.len(), 1);

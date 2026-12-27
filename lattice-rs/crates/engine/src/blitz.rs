@@ -16,12 +16,17 @@ pub struct Rng {
 
 impl Rng {
     pub fn new(seed: u64) -> Self {
-        Rng { state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xA076_1D64_78BD_642F }
+        Rng {
+            state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xA076_1D64_78BD_642F,
+        }
     }
 
     pub fn from_entropy() -> Self {
         use std::time::{SystemTime, UNIX_EPOCH};
-        let t = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
+        let t = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
         let pid = std::process::id() as u64;
         let addr = &t as *const u64 as u64;
         Self::new(t ^ pid.rotate_left(32) ^ addr.rotate_left(11))
@@ -222,11 +227,15 @@ pub struct BlitzErr {
 
 impl BlitzErr {
     pub fn new(status: u16, message: impl Into<String>) -> Self {
-        BlitzErr { status, message: message.into() }
+        BlitzErr {
+            status,
+            message: message.into(),
+        }
     }
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FinishRequest {
     pub session_id: String,
 }
@@ -246,6 +255,7 @@ pub struct StartResponse {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StartRequest {
     pub mode: String,
     #[serde(default)]
@@ -256,6 +266,7 @@ pub struct StartRequest {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AnswerRequest {
     pub session_id: String,
     pub task_id: String,
@@ -337,7 +348,12 @@ fn ri(rng: &mut Rng, lo: i64, hi: i64) -> i64 {
 }
 
 fn shape_scalar() -> AnswerShape {
-    AnswerShape { kind: "scalar".into(), labels: None, rows: None, cols: None }
+    AnswerShape {
+        kind: "scalar".into(),
+        labels: None,
+        rows: None,
+        cols: None,
+    }
 }
 
 fn shape_vector(labels: &[&str]) -> AnswerShape {
@@ -350,7 +366,12 @@ fn shape_vector(labels: &[&str]) -> AnswerShape {
 }
 
 fn shape_grid(rows: usize, cols: usize) -> AnswerShape {
-    AnswerShape { kind: "grid".into(), labels: Some(grid_labels(rows, cols)), rows: Some(rows), cols: Some(cols) }
+    AnswerShape {
+        kind: "grid".into(),
+        labels: Some(grid_labels(rows, cols)),
+        rows: Some(rows),
+        cols: Some(cols),
+    }
 }
 
 fn grid_labels(rows: usize, cols: usize) -> Vec<String> {
@@ -417,7 +438,12 @@ fn kind_label(kind: &str) -> &'static str {
 fn system2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let limit = if level >= 3 { 5 } else { 4 };
     loop {
-        let (a, b, c, d) = (ri(rng, -limit, limit), ri(rng, -limit, limit), ri(rng, -limit, limit), ri(rng, -limit, limit));
+        let (a, b, c, d) = (
+            ri(rng, -limit, limit),
+            ri(rng, -limit, limit),
+            ri(rng, -limit, limit),
+            ri(rng, -limit, limit),
+        );
         let det = a * d - b * c;
         if det == 0 || det.abs() < 2 {
             continue;
@@ -432,11 +458,13 @@ fn system2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
         if r1.abs() > 40 || r2.abs() > 40 {
             continue;
         }
+        let ax = format!("{}·({})", um(a), um(x));
+        let by = format!("{}·({})", um(b), um(y));
+        let cx = format!("{}·({})", um(c), um(x));
+        let dy = format!("{}·({})", um(d), um(y));
         let explanation = format!(
-            "x = {}, y = {}. Check: {} + {} = {} and {} + {} = {}. Eliminate one variable, then back-substitute.",
-            um(x), um(y),
-            format!("{}·({})", um(a), um(x)), format!("{}·({})", um(b), um(y)), um(r1),
-            format!("{}·({})", um(c), um(x)), format!("{}·({})", um(d), um(y)), um(r2)
+            "x = {}, y = {}. Check: {ax} + {by} = {} and {cx} + {dy} = {}. Eliminate one variable, then back-substitute.",
+            um(x), um(y), um(r1), um(r2)
         );
         return InternalTask {
             task: Task {
@@ -462,7 +490,11 @@ fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
         let mut m = vec![vec![0i64; 3]; 3];
         for row in m.iter_mut() {
             for cell in row.iter_mut() {
-                *cell = if (rng.below(100) as i64) < zero_pct as i64 { 0 } else { ri(rng, -coeff_lim, coeff_lim) };
+                *cell = if (rng.below(100) as i64) < zero_pct as i64 {
+                    0
+                } else {
+                    ri(rng, -coeff_lim, coeff_lim)
+                };
             }
         }
         let det = determinant_i128(&m);
@@ -478,12 +510,12 @@ fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
             continue;
         }
         // Avoid a row of all zeros (already implied by det != 0).
+        let m0 = format!("{}·({})", um(m[0][0]), um(sol[0]));
+        let m1 = format!("{}·({})", um(m[0][1]), um(sol[1]));
+        let m2 = format!("{}·({})", um(m[0][2]), um(sol[2]));
         let explanation = format!(
-            "x = {}, y = {}, z = {}. Check row 1: {} + {} + {} = {}. Use row operations to clear one variable at a time.",
+            "x = {}, y = {}, z = {}. Check row 1: {m0} + {m1} + {m2} = {}. Use row operations to clear one variable at a time.",
             um(sol[0]), um(sol[1]), um(sol[2]),
-            format!("{}·({})", um(m[0][0]), um(sol[0])),
-            format!("{}·({})", um(m[0][1]), um(sol[1])),
-            format!("{}·({})", um(m[0][2]), um(sol[2])),
             um(rhs[0])
         );
         return InternalTask {
@@ -505,12 +537,18 @@ fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
 
 fn det2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     loop {
-        let m = vec![vec![ri(rng, -7, 7), ri(rng, -7, 7)], vec![ri(rng, -7, 7), ri(rng, -7, 7)]];
+        let m = vec![
+            vec![ri(rng, -7, 7), ri(rng, -7, 7)],
+            vec![ri(rng, -7, 7), ri(rng, -7, 7)],
+        ];
         let det = determinant_i128(&m) as i64;
         if det == 0 && rng.gen_bool(0.7) {
             continue;
         }
-        let explanation = format!("det = ({})·({}) − ({})·({}) = {}.", m[0][0], m[1][1], m[0][1], m[1][0], det);
+        let explanation = format!(
+            "det = ({})·({}) − ({})·({}) = {}.",
+            m[0][0], m[1][1], m[0][1], m[1][0], det
+        );
         return InternalTask {
             task: Task {
                 id: id.to_string(),
@@ -535,7 +573,11 @@ fn det3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
         let mut m = vec![vec![0i64; 3]; 3];
         for row in m.iter_mut() {
             for cell in row.iter_mut() {
-                *cell = if (rng.below(100) as i64) < zero_pct as i64 { 0 } else { ri(rng, -lim, lim) };
+                *cell = if (rng.below(100) as i64) < zero_pct as i64 {
+                    0
+                } else {
+                    ri(rng, -lim, lim)
+                };
             }
         }
         let det128 = determinant_i128(&m);
@@ -603,7 +645,8 @@ fn det4(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
                 kind: "det4".into(),
                 level,
                 title: "Sparse 4 × 4 determinant".into(),
-                instruction: "Evaluate the determinant. Pick the row or column with the most zeros.".into(),
+                instruction:
+                    "Evaluate the determinant. Pick the row or column with the most zeros.".into(),
                 data: json!({ "matrix": m }),
                 answer_shape: shape_scalar(),
                 fields: vec!["det".into()],
@@ -632,11 +675,20 @@ fn det4(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
             fields: vec!["det".into()],
         },
         expected: vec![det],
-        explanation: format!("det = {det}. The matrix is triangular — multiply the diagonal entries."),
+        explanation: format!(
+            "det = {det}. The matrix is triangular — multiply the diagonal entries."
+        ),
     }
 }
 
-fn scalar_vec(rng: &mut Rng, id: &str, dim: usize, k_lim: i64, v_lim: i64, level: u8) -> InternalTask {
+fn scalar_vec(
+    rng: &mut Rng,
+    id: &str,
+    dim: usize,
+    k_lim: i64,
+    v_lim: i64,
+    level: u8,
+) -> InternalTask {
     let k = loop {
         let v = ri(rng, -k_lim, k_lim);
         if v != 0 {
@@ -645,8 +697,22 @@ fn scalar_vec(rng: &mut Rng, id: &str, dim: usize, k_lim: i64, v_lim: i64, level
     };
     let v: Vec<i64> = (0..dim).map(|_| ri(rng, -v_lim, v_lim)).collect();
     let out: Vec<i64> = v.iter().map(|x| x * k).collect();
-    let labels: Vec<&str> = if dim == 2 { vec!["x", "y"] } else { vec!["x", "y", "z"] };
-    let explanation = format!("{k}·({}) = ({}).", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "), out.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "));
+    let labels: Vec<&str> = if dim == 2 {
+        vec!["x", "y"]
+    } else {
+        vec!["x", "y", "z"]
+    };
+    let explanation = format!(
+        "{k}·({}) = ({}).",
+        v.iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<_>>()
+            .join(", "),
+        out.iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     InternalTask {
         task: Task {
             id: id.to_string(),
@@ -667,7 +733,11 @@ fn dot(rng: &mut Rng, id: &str, dim: usize, lim: i64, level: u8) -> InternalTask
     let u: Vec<i64> = (0..dim).map(|_| ri(rng, -lim, lim)).collect();
     let v: Vec<i64> = (0..dim).map(|_| ri(rng, -lim, lim)).collect();
     let value = dot_i64(&u, &v);
-    let terms: Vec<String> = u.iter().zip(v.iter()).map(|(a, b)| format!("({a})·({b})")).collect();
+    let terms: Vec<String> = u
+        .iter()
+        .zip(v.iter())
+        .map(|(a, b)| format!("({a})·({b})"))
+        .collect();
     let explanation = format!("u · v = {} = {value}.", terms.join(" + "));
     InternalTask {
         task: Task {
@@ -718,8 +788,18 @@ fn matvec(rng: &mut Rng, id: &str, dim: usize, a_lim: i64, v_lim: i64, level: u8
     }
     let v: Vec<i64> = (0..dim).map(|_| ri(rng, -v_lim, v_lim)).collect();
     let out = mat_vec_i64(&a, &v);
-    let labels: Vec<&str> = if dim == 2 { vec!["y₁", "y₂"] } else { vec!["y₁", "y₂", "y₃"] };
-    let explanation = format!("A v = ({}).", out.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "));
+    let labels: Vec<&str> = if dim == 2 {
+        vec!["y₁", "y₂"]
+    } else {
+        vec!["y₁", "y₂", "y₃"]
+    };
+    let explanation = format!(
+        "A v = ({}).",
+        out.iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     InternalTask {
         task: Task {
             id: id.to_string(),
@@ -736,26 +816,55 @@ fn matvec(rng: &mut Rng, id: &str, dim: usize, a_lim: i64, v_lim: i64, level: u8
     }
 }
 
-fn matmul(rng: &mut Rng, id: &str, m: usize, k: usize, n: usize, lim: i64, zero_pct: u32, level: u8) -> InternalTask {
+#[allow(clippy::too_many_arguments)]
+fn matmul(
+    rng: &mut Rng,
+    id: &str,
+    m: usize,
+    k: usize,
+    n: usize,
+    lim: i64,
+    zero_pct: u32,
+    level: u8,
+) -> InternalTask {
     let mut a = vec![vec![0i64; k]; m];
     let mut b = vec![vec![0i64; n]; k];
     for row in a.iter_mut() {
         for cell in row.iter_mut() {
-            *cell = if (rng.below(100) as i64) < zero_pct as i64 { 0 } else { ri(rng, -lim, lim) };
+            *cell = if (rng.below(100) as i64) < zero_pct as i64 {
+                0
+            } else {
+                ri(rng, -lim, lim)
+            };
         }
     }
     for row in b.iter_mut() {
         for cell in row.iter_mut() {
-            *cell = if (rng.below(100) as i64) < zero_pct as i64 { 0 } else { ri(rng, -lim, lim) };
+            *cell = if (rng.below(100) as i64) < zero_pct as i64 {
+                0
+            } else {
+                ri(rng, -lim, lim)
+            };
         }
     }
     let c = mat_mul_i64(&a, &b);
     let expected: Vec<i64> = c.iter().flatten().copied().collect();
     let rows_txt: Vec<String> = c
         .iter()
-        .map(|row| format!("[{}]", row.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")))
+        .map(|row| {
+            format!(
+                "[{}]",
+                row.iter()
+                    .map(|x| x.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })
         .collect();
-    let explanation = format!("AB = [{}]. Multiply row by column, then add.", rows_txt.join(", "));
+    let explanation = format!(
+        "AB = [{}]. Multiply row by column, then add.",
+        rows_txt.join(", ")
+    );
     InternalTask {
         task: Task {
             id: id.to_string(),
@@ -848,7 +957,8 @@ fn gcd_task(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let a = base * ri(rng, 2, 9);
     let b = base * ri(rng, 2, 9);
     let g = gcd_i64(a, b);
-    let explanation = format!("gcd({a}, {b}) = {g}. Factor both numbers or use Euclid's algorithm.");
+    let explanation =
+        format!("gcd({a}, {b}) = {g}. Factor both numbers or use Euclid's algorithm.");
     InternalTask {
         task: Task {
             id: id.to_string(),
@@ -963,12 +1073,20 @@ fn gauntlet_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
 // ---------------------------------------------------------------------------
 
 fn um(n: i64) -> String {
-    if n < 0 { format!("−{}", -n) } else { n.to_string() }
+    if n < 0 {
+        format!("−{}", -n)
+    } else {
+        n.to_string()
+    }
 }
 
 /// `12²` or `(−9)²` for readable worked arithmetic.
 fn sq_term(v: i64) -> String {
-    if v < 0 { format!("({})²", um(v)) } else { format!("{v}²") }
+    if v < 0 {
+        format!("({})²", um(v))
+    } else {
+        format!("{v}²")
+    }
 }
 
 /// Render a sum of signed terms like `2x − 3y + 6z` or `1 − 2i + k`.
@@ -996,7 +1114,11 @@ fn linear_expr(terms: &[(i64, &str)]) -> String {
             out.push_str(&body);
         }
     }
-    if out.is_empty() { "0".into() } else { out }
+    if out.is_empty() {
+        "0".into()
+    } else {
+        out
+    }
 }
 
 fn cx_text(re: i64, im: i64) -> String {
@@ -1117,6 +1239,7 @@ fn trig_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
 
 // ---- Complex numbers ----
 
+#[allow(clippy::needless_return)]
 fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let lvl = level.clamp(1, 3);
     let kinds: &[&str] = match lvl {
@@ -1127,9 +1250,18 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let kind = *rng.pick(kinds).unwrap();
     match kind {
         "cx_mul" => {
-            let lim = match lvl { 1 => 3, 2 => 4, _ => 6 };
+            let lim = match lvl {
+                1 => 3,
+                2 => 4,
+                _ => 6,
+            };
             loop {
-                let (a, b, c, d) = (ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim));
+                let (a, b, c, d) = (
+                    ri(rng, -lim, lim),
+                    ri(rng, -lim, lim),
+                    ri(rng, -lim, lim),
+                    ri(rng, -lim, lim),
+                );
                 if (a == 0 && b == 0) || (c == 0 && d == 0) {
                     continue;
                 }
@@ -1141,7 +1273,15 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
                 let expr = format!("({})·({})", cx_text(a, b), cx_text(c, d));
                 let explanation = format!(
                     "{expr} = ({}·{} − {}·{}) + ({}·{} + {}·{})i = {}.",
-                    um(a), um(c), um(b), um(d), um(a), um(d), um(b), um(c), cx_text(re, im)
+                    um(a),
+                    um(c),
+                    um(b),
+                    um(d),
+                    um(a),
+                    um(d),
+                    um(b),
+                    um(c),
+                    cx_text(re, im)
                 );
                 return InternalTask {
                     task: Task {
@@ -1160,8 +1300,16 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
             }
         }
         "cx_div" => {
-            let dlim = match lvl { 1 => 2, 2 => 3, _ => 5 };
-            let qlim = match lvl { 1 => 3, 2 => 4, _ => 6 };
+            let dlim = match lvl {
+                1 => 2,
+                2 => 3,
+                _ => 5,
+            };
+            let qlim = match lvl {
+                1 => 3,
+                2 => 4,
+                _ => 6,
+            };
             loop {
                 let c = ri(rng, -dlim, dlim);
                 let d = ri(rng, -dlim, dlim);
@@ -1204,7 +1352,13 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
             let triples: &[(i64, i64, i64)] = match lvl {
                 1 => &[(3, 4, 5), (6, 8, 10)],
                 2 => &[(3, 4, 5), (6, 8, 10), (5, 12, 13), (9, 12, 15)],
-                _ => &[(5, 12, 13), (8, 15, 17), (12, 16, 20), (7, 24, 25), (9, 12, 15)],
+                _ => &[
+                    (5, 12, 13),
+                    (8, 15, 17),
+                    (12, 16, 20),
+                    (7, 24, 25),
+                    (9, 12, 15),
+                ],
             };
             let (mut x, mut y, r) = *rng.pick(triples).unwrap();
             if rng.gen_bool(0.5) {
@@ -1217,7 +1371,13 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
                 y = -y;
             }
             let expr = format!("|{}|", cx_text(x, y));
-            let explanation = format!("|{}| = √({}² + {}²) = √{} = {r}.", cx_text(x, y), um(x), um(y), x * x + y * y);
+            let explanation = format!(
+                "|{}| = √({}² + {}²) = √{} = {r}.",
+                cx_text(x, y),
+                um(x),
+                um(y),
+                x * x + y * y
+            );
             return InternalTask {
                 task: Task {
                     id: id.to_string(),
@@ -1278,7 +1438,11 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
                     let expr = format!("({})²", cx_text(a, b));
                     let explanation = format!(
                         "{expr} = ({}² − {}²) + 2·{}·{}·i = {}.",
-                        um(a), um(b), um(a), um(b), cx_text(re, im)
+                        um(a),
+                        um(b),
+                        um(a),
+                        um(b),
+                        cx_text(re, im)
                     );
                     return InternalTask {
                         task: Task {
@@ -1315,7 +1479,12 @@ const QUAT_ROT_CASES: &[(&str, &str, [i64; 3])] = &[
 
 fn rand_quat(rng: &mut Rng, lim: i64) -> [i64; 4] {
     loop {
-        let q = [ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim)];
+        let q = [
+            ri(rng, -lim, lim),
+            ri(rng, -lim, lim),
+            ri(rng, -lim, lim),
+            ri(rng, -lim, lim),
+        ];
         if q != [0, 0, 0, 0] {
             return q;
         }
@@ -1331,9 +1500,17 @@ fn quat_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
         let q = rand_quat(rng, lim);
         let r = rand_quat(rng, lim);
         let sub = rng.gen_bool(0.5);
-        let expected: Vec<i64> = q.iter().zip(r.iter()).map(|(a, b)| if sub { a - b } else { a + b }).collect();
+        let expected: Vec<i64> = q
+            .iter()
+            .zip(r.iter())
+            .map(|(a, b)| if sub { a - b } else { a + b })
+            .collect();
         let expr = format!("q = {},   r = {}", quat_text(q), quat_text(r));
-        let instruction = if sub { "Compute q − r." } else { "Compute q + r." };
+        let instruction = if sub {
+            "Compute q − r."
+        } else {
+            "Compute q + r."
+        };
         let explanation = format!(
             "{} matching basis components: q {} r = {}.",
             if sub { "Subtract" } else { "Add" },
@@ -1356,14 +1533,20 @@ fn quat_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
         }
     } else if roll < 82 {
         // Hamilton product.
-        let lim = match lvl { 1 => 2, 2 => 3, _ => 4 };
+        let lim = match lvl {
+            1 => 2,
+            2 => 3,
+            _ => 4,
+        };
         let q = rand_quat(rng, lim);
         let r = rand_quat(rng, lim);
         let p = quat_mul(q, r);
         let expr = format!("q = {},   r = {}", quat_text(q), quat_text(r));
         let explanation = format!(
             "Use i² = j² = k² = ijk = −1 and collect like basis terms: ({})·({}) = {}.",
-            quat_text(q), quat_text(r), quat_text(p)
+            quat_text(q),
+            quat_text(r),
+            quat_text(p)
         );
         InternalTask {
             task: Task {
@@ -1396,7 +1579,12 @@ fn quat_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
                 fields: vec_fields(&["x", "y", "z"]),
             },
             expected: ans.to_vec(),
-            explanation: format!("{hint} So q v q* = ({}, {}, {}).", um(ans[0]), um(ans[1]), um(ans[2])),
+            explanation: format!(
+                "{hint} So q v q* = ({}, {}, {}).",
+                um(ans[0]),
+                um(ans[1]),
+                um(ans[2])
+            ),
         }
     }
 }
@@ -1406,9 +1594,15 @@ fn quat_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
 fn geo_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let lvl = level.clamp(1, 3);
     let pool: &[&str] = match lvl {
-        1 => &["section", "centroid", "distance", "right", "circle", "right"],
-        2 => &["section", "centroid", "distance", "right", "circle", "ellipse", "plane"],
-        _ => &["section", "distance", "right", "circle", "ellipse", "plane", "plane", "centroid"],
+        1 => &[
+            "section", "centroid", "distance", "right", "circle", "right",
+        ],
+        2 => &[
+            "section", "centroid", "distance", "right", "circle", "ellipse", "plane",
+        ],
+        _ => &[
+            "section", "distance", "right", "circle", "ellipse", "plane", "plane", "centroid",
+        ],
     };
     match *rng.pick(pool).unwrap() {
         "section" => geo_section(rng, lvl, id),
@@ -1440,7 +1634,12 @@ fn geo_section(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let (bx, by) = (px + n * dx, py + n * dy);
     let expr = format!(
         "A = ({}, {}),  B = ({}, {}),  AP : PB = {} : {}",
-        um(ax), um(ay), um(bx), um(by), m, n
+        um(ax),
+        um(ay),
+        um(bx),
+        um(by),
+        m,
+        n
     );
     let explanation = format!(
         "Section formula: P = (n·A + m·B)/(m+n). With n = {n}, m = {m}: P = ({n}·({}, {}) + {m}·({}, {})) / {} = ({}, {}).",
@@ -1452,7 +1651,8 @@ fn geo_section(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
             kind: "geo_section".into(),
             level,
             title: "Divide a segment".into(),
-            instruction: "Find the coordinates of P that divides AB internally in the given ratio.".into(),
+            instruction: "Find the coordinates of P that divides AB internally in the given ratio."
+                .into(),
             data: json!({ "expr": expr, "ax": ax, "ay": ay, "bx": bx, "by": by, "m": m, "n": n }),
             answer_shape: shape_vector(&["x", "y"]),
             fields: vec_fields(&["x", "y"]),
@@ -1483,11 +1683,19 @@ fn geo_centroid(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     };
     let expr = format!(
         "A = ({}, {}),  B = ({}, {}),  C = ({}, {})",
-        um(ax), um(ay), um(bx), um(by), um(cx), um(cy)
+        um(ax),
+        um(ay),
+        um(bx),
+        um(by),
+        um(cx),
+        um(cy)
     );
     let explanation = format!(
         "G = ((x_A + x_B + x_C)/3, (y_A + y_B + y_C)/3) = (({})/3, ({})/3) = ({}, {}).",
-        sum_text(&[ax, bx, cx]), sum_text(&[ay, by, cy]), um(gx), um(gy)
+        sum_text(&[ax, bx, cx]),
+        sum_text(&[ay, by, cy]),
+        um(gx),
+        um(gy)
     );
     InternalTask {
         task: Task {
@@ -1509,7 +1717,13 @@ fn geo_distance(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let triples: &[(i64, i64, i64)] = match level {
         1 => &[(3, 4, 5), (6, 8, 10)],
         2 => &[(3, 4, 5), (6, 8, 10), (5, 12, 13), (9, 12, 15)],
-        _ => &[(6, 8, 10), (5, 12, 13), (8, 15, 17), (12, 16, 20), (7, 24, 25)],
+        _ => &[
+            (6, 8, 10),
+            (5, 12, 13),
+            (8, 15, 17),
+            (12, 16, 20),
+            (7, 24, 25),
+        ],
     };
     let (mut dx, mut dy, h) = *rng.pick(triples).unwrap();
     if rng.gen_bool(0.5) {
@@ -1523,10 +1737,20 @@ fn geo_distance(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     }
     let (ax, ay) = (ri(rng, -5, 5), ri(rng, -5, 5));
     let (bx, by) = (ax + dx, ay + dy);
-    let expr = format!("A = ({}, {}),  B = ({}, {})", um(ax), um(ay), um(bx), um(by));
+    let expr = format!(
+        "A = ({}, {}),  B = ({}, {})",
+        um(ax),
+        um(ay),
+        um(bx),
+        um(by)
+    );
     let explanation = format!(
         "Δx = {}, Δy = {};  AB = √(Δx² + Δy²) = √({} + {}) = √{} = {h}.",
-        um(dx), um(dy), sq_term(dx), sq_term(dy), dx * dx + dy * dy
+        um(dx),
+        um(dy),
+        sq_term(dx),
+        sq_term(dy),
+        dx * dx + dy * dy
     );
     InternalTask {
         task: Task {
@@ -1547,8 +1771,23 @@ fn geo_distance(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
 fn geo_right(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let triples: &[(i64, i64, i64)] = match level {
         1 => &[(6, 8, 10), (12, 16, 20), (10, 24, 26), (18, 24, 30)],
-        2 => &[(6, 8, 10), (12, 16, 20), (10, 24, 26), (16, 30, 34), (18, 24, 30), (14, 48, 50)],
-        _ => &[(12, 16, 20), (16, 30, 34), (20, 48, 52), (24, 32, 40), (32, 60, 68), (14, 48, 50), (40, 42, 58)],
+        2 => &[
+            (6, 8, 10),
+            (12, 16, 20),
+            (10, 24, 26),
+            (16, 30, 34),
+            (18, 24, 30),
+            (14, 48, 50),
+        ],
+        _ => &[
+            (12, 16, 20),
+            (16, 30, 34),
+            (20, 48, 52),
+            (24, 32, 40),
+            (32, 60, 68),
+            (14, 48, 50),
+            (40, 42, 58),
+        ],
     };
     let (mut a, mut b, c) = *rng.pick(triples).unwrap();
     if rng.gen_bool(0.5) {
@@ -1645,7 +1884,8 @@ fn geo_circle(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     if ask_center {
         let explanation = format!(
             "Complete the square: {completed}. The centre is ({}, {}).",
-            um(h), um(k)
+            um(h),
+            um(k)
         );
         InternalTask {
             task: Task {
@@ -1662,10 +1902,7 @@ fn geo_circle(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
             explanation,
         }
     } else {
-        let explanation = format!(
-            "Complete the square: {completed}. The radius is {}.",
-            um(r)
-        );
+        let explanation = format!("Complete the square: {completed}. The radius is {}.", um(r));
         InternalTask {
             task: Task {
                 id: id.to_string(),
@@ -1686,8 +1923,23 @@ fn geo_circle(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
 fn geo_ellipse(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let options: &[(i64, i64, i64)] = match level {
         1 => &[(25, 16, 3), (25, 9, 4), (100, 64, 6), (100, 36, 8)],
-        2 => &[(25, 16, 3), (100, 64, 6), (169, 144, 5), (169, 25, 12), (225, 144, 9), (225, 81, 12)],
-        _ => &[(169, 144, 5), (169, 25, 12), (289, 225, 8), (289, 64, 15), (625, 576, 7), (625, 400, 15), (625, 225, 20)],
+        2 => &[
+            (25, 16, 3),
+            (100, 64, 6),
+            (169, 144, 5),
+            (169, 25, 12),
+            (225, 144, 9),
+            (225, 81, 12),
+        ],
+        _ => &[
+            (169, 144, 5),
+            (169, 25, 12),
+            (289, 225, 8),
+            (289, 64, 15),
+            (625, 576, 7),
+            (625, 400, 15),
+            (625, 225, 20),
+        ],
     };
     let (a2, b2, c) = *rng.pick(options).unwrap();
     let expr = format!("x²/{a2} + y²/{b2} = 1");
@@ -1714,8 +1966,20 @@ fn geo_ellipse(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
 fn geo_plane(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let normals: &[(i64, i64, i64, i64)] = match level {
         1 => &[(2, -3, 6, 7), (1, 2, 2, 3), (2, -1, 2, 3)],
-        2 => &[(2, -3, 6, 7), (1, 2, 2, 3), (2, -1, 2, 3), (3, 4, 0, 5), (1, 4, 8, 9)],
-        _ => &[(2, -3, 6, 7), (3, 4, 0, 5), (1, 4, 8, 9), (2, 6, 9, 11), (4, 4, 7, 9)],
+        2 => &[
+            (2, -3, 6, 7),
+            (1, 2, 2, 3),
+            (2, -1, 2, 3),
+            (3, 4, 0, 5),
+            (1, 4, 8, 9),
+        ],
+        _ => &[
+            (2, -3, 6, 7),
+            (3, 4, 0, 5),
+            (1, 4, 8, 9),
+            (2, 6, 9, 11),
+            (4, 4, 7, 9),
+        ],
     };
     let (a, b, c, norm) = *rng.pick(normals).unwrap();
     let k = loop {
@@ -1732,7 +1996,12 @@ fn geo_plane(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     );
     let explanation = format!(
         "√({}² + {}² + {}²) = {norm}; distance = |d|/norm = {}/{} = {}.",
-        um(a), um(b), um(c), um(d.abs()), norm, k.abs()
+        um(a),
+        um(b),
+        um(c),
+        um(d.abs()),
+        norm,
+        k.abs()
     );
     InternalTask {
         task: Task {
@@ -1773,7 +2042,9 @@ fn graph_euler(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
         let e = ri(rng, v, 3 * v - 6);
         let f = e - v + 2;
         (
-            v, e, f,
+            v,
+            e,
+            f,
             format!("Connected planar graph: V = {v}, E = {e}"),
             "How many faces F (including the outer face) are there?".to_string(),
             f,
@@ -1785,7 +2056,9 @@ fn graph_euler(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
         let f = ri(rng, 2, (2 * v - 4).max(2));
         let e = v + f - 2;
         (
-            v, e, f,
+            v,
+            e,
+            f,
             format!("Connected planar graph: V = {v}, F = {f}"),
             "How many edges E are there?".to_string(),
             e,
@@ -1797,7 +2070,9 @@ fn graph_euler(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
         let e = ri(rng, f + 2, f + 12);
         let v = e - f + 2;
         (
-            v, e, f,
+            v,
+            e,
+            f,
             format!("Connected planar graph: E = {e}, F = {f}"),
             "How many vertices V are there?".to_string(),
             v,
@@ -1830,24 +2105,31 @@ fn graph_platonic(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
         ("dodecahedron", 20, 30, 12),
         ("icosahedron", 12, 30, 20),
     ];
-    let count = match level { 1 => 3, 2 => 4, _ => 5 };
+    let count = match level {
+        1 => 3,
+        2 => 4,
+        _ => 5,
+    };
     let (name, v, e, f) = SOLIDS[ri(rng, 0, count - 1) as usize];
     let ask = ri(rng, 0, 2);
     let (expr, instruction, expected, field) = match ask {
         0 => (
             format!("A {name} has V = {v} vertices and E = {e} edges."),
             "How many faces F does it have?".to_string(),
-            f, "F",
+            f,
+            "F",
         ),
         1 => (
             format!("A {name} has V = {v} vertices and F = {f} faces."),
             "How many edges E does it have?".to_string(),
-            e, "E",
+            e,
+            "E",
         ),
         _ => (
             format!("A {name} has E = {e} edges and F = {f} faces."),
             "How many vertices V does it have?".to_string(),
-            v, "V",
+            v,
+            "V",
         ),
     };
     let explanation = format!(
@@ -1871,7 +2153,11 @@ fn graph_platonic(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
 }
 
 fn graph_tree(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
-    let roll = if level >= 3 { ri(rng, 0, 2) } else { ri(rng, 0, 1) };
+    let roll = if level >= 3 {
+        ri(rng, 0, 2)
+    } else {
+        ri(rng, 0, 1)
+    };
     if roll == 0 {
         let v = ri(rng, 5, 14 + 2 * level as i64);
         let e = v - 1;
@@ -1960,10 +2246,13 @@ pub fn grade_expected(expected: &[i64], answers: &[String]) -> bool {
     if expected.len() != answers.len() {
         return false;
     }
-    expected.iter().zip(answers.iter()).all(|(e, a)| match parse_number(a) {
-        Some(v) => (v - *e as f64).abs() <= 1e-6,
-        None => false,
-    })
+    expected
+        .iter()
+        .zip(answers.iter())
+        .all(|(e, a)| match parse_number(a) {
+            Some(v) => (v - *e as f64).abs() <= 1e-6,
+            None => false,
+        })
 }
 
 fn ratio_text(num: i64, den: i64) -> String {
@@ -1992,7 +2281,11 @@ pub fn quick_hint(task: &Task) -> String {
             .and_then(|v| v.as_array())
             .map(|rows| {
                 rows.iter()
-                    .map(|row| row.as_array().map(|r| r.iter().filter_map(|x| x.as_i64()).collect()).unwrap_or_default())
+                    .map(|row| {
+                        row.as_array()
+                            .map(|r| r.iter().filter_map(|x| x.as_i64()).collect())
+                            .unwrap_or_default()
+                    })
                     .collect()
             })
             .unwrap_or_default()
@@ -2296,7 +2589,11 @@ fn mode_targets(mode: &str) -> (u32, u32, u32) {
 
 fn rank_for(mode: &str, solved: u32, accuracy: f64) -> (&'static str, &'static str, BlitzTargets) {
     let (gold, silver, bronze) = mode_targets(mode);
-    let targets = BlitzTargets { gold, silver, bronze };
+    let targets = BlitzTargets {
+        gold,
+        silver,
+        bronze,
+    };
     if solved >= gold && accuracy >= 80.0 {
         ("Gold pace — Blitz machine", "gold", targets)
     } else if solved >= gold {
@@ -2310,10 +2607,19 @@ fn rank_for(mode: &str, solved: u32, accuracy: f64) -> (&'static str, &'static s
     }
 }
 
-fn coach_lines(mode: &str, solved: u32, attempts: u32, accuracy: f64, targets: &BlitzTargets) -> Vec<String> {
+fn coach_lines(
+    mode: &str,
+    solved: u32,
+    attempts: u32,
+    accuracy: f64,
+    targets: &BlitzTargets,
+) -> Vec<String> {
     let mut out = Vec::new();
     if attempts == 0 {
-        out.push("No answers yet — start with the first task and build a rhythm, one step at a time.".into());
+        out.push(
+            "No answers yet — start with the first task and build a rhythm, one step at a time."
+                .into(),
+        );
         return out;
     }
     if accuracy < 70.0 {
@@ -2354,13 +2660,21 @@ impl BlitzStore {
     pub fn start(&mut self, req: StartRequest) -> Result<StartResponse, BlitzErr> {
         let mode = req.mode.trim().to_lowercase();
         if !BLITZ_MODES.contains(&mode.as_str()) {
-            return Err(BlitzErr::new(400, format!("Unknown marathon mode '{mode}'.")));
+            return Err(BlitzErr::new(
+                400,
+                format!("Unknown marathon mode '{mode}'."),
+            ));
         }
         let duration = req.duration_secs.unwrap_or(300).clamp(10, 1800);
         // Keep the in-memory store tidy: drop sessions older than two hours.
-        self.sessions.retain(|_, s| s.started_at.elapsed().as_secs() < 7200);
+        self.sessions
+            .retain(|_, s| s.started_at.elapsed().as_secs() < 7200);
         if self.sessions.len() > 400 {
-            let mut keys: Vec<(String, Instant)> = self.sessions.iter().map(|(k, v)| (k.clone(), v.started_at)).collect();
+            let mut keys: Vec<(String, Instant)> = self
+                .sessions
+                .iter()
+                .map(|(k, v)| (k.clone(), v.started_at))
+                .collect();
             keys.sort_by_key(|(_, t)| *t);
             for (k, _) in keys.into_iter().take(self.sessions.len() - 300) {
                 self.sessions.remove(&k);
@@ -2375,7 +2689,12 @@ impl BlitzStore {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
-        let id = format!("b{:x}-{:x}-{:x}", now_ms, self.start_seq, rng.next_u64() as u32);
+        let id = format!(
+            "b{:x}-{:x}-{:x}",
+            now_ms,
+            self.start_seq,
+            rng.next_u64() as u32
+        );
         let internal = generate_task(&mode, 1, &format!("{id}-t1"), &mut rng);
         let public = internal.task.clone();
         let session = BlitzSession {
@@ -2403,17 +2722,25 @@ impl BlitzStore {
             summary: None,
         };
         self.sessions.insert(id.clone(), session);
-        Ok(StartResponse { session_id: id, mode, duration_secs: duration, task: public })
+        Ok(StartResponse {
+            session_id: id,
+            mode,
+            duration_secs: duration,
+            task: public,
+        })
     }
 
     pub fn answer(&mut self, req: AnswerRequest) -> Result<AnswerResponse, BlitzErr> {
-        let session = self
-            .sessions
-            .get_mut(&req.session_id)
-            .ok_or_else(|| BlitzErr::new(404, "This marathon session has expired. Start a new run."))?;
+        let session = self.sessions.get_mut(&req.session_id).ok_or_else(|| {
+            BlitzErr::new(404, "This marathon session has expired. Start a new run.")
+        })?;
         let now_ms = session.started_at.elapsed().as_millis() as u64;
         let limit_ms = session.duration_secs as u64 * 1000;
-        let accuracy = if session.attempts == 0 { 0.0 } else { session.solved as f64 / session.attempts as f64 * 100.0 };
+        let accuracy = if session.attempts == 0 {
+            0.0
+        } else {
+            session.solved as f64 / session.attempts as f64 * 100.0
+        };
 
         if session.finished || now_ms > limit_ms + 1500 {
             return Ok(AnswerResponse {
@@ -2440,11 +2767,14 @@ impl BlitzStore {
             });
         }
 
-        let matches_current = session.current.as_ref().map(|t| t.task.id == req.task_id).unwrap_or(false);
-        if !matches_current {
+        let Some(internal) = session
+            .current
+            .as_ref()
+            .filter(|t| t.task.id == req.task_id)
+            .cloned()
+        else {
             return Err(BlitzErr::new(409, "That task is no longer active."));
-        }
-        let internal = session.current.as_ref().unwrap().clone();
+        };
         let correct = grade_expected(&internal.expected, &req.answer);
         let task_ms = req
             .elapsed_ms
@@ -2457,7 +2787,14 @@ impl BlitzStore {
         let prior_misses = session.attempts_on_current;
         session.attempts_on_current += 1;
 
-        let entry = session.by_kind.entry(internal.task.kind.clone()).or_insert(KindStat { attempts: 0, correct: 0, total_ms: 0 });
+        let entry = session
+            .by_kind
+            .entry(internal.task.kind.clone())
+            .or_insert(KindStat {
+                attempts: 0,
+                correct: 0,
+                total_ms: 0,
+            });
         entry.attempts += 1;
         entry.total_ms += task_ms;
         let remaining_ms = limit_ms.saturating_sub(now_ms);
@@ -2475,8 +2812,16 @@ impl BlitzStore {
             let hint = quick_hint(&internal.task);
             return Ok(AnswerResponse {
                 correct: false,
-                expected: if show_solution { internal.expected.clone() } else { Vec::new() },
-                explanation: if show_solution { internal.explanation.clone() } else { String::new() },
+                expected: if show_solution {
+                    internal.expected.clone()
+                } else {
+                    Vec::new()
+                },
+                explanation: if show_solution {
+                    internal.explanation.clone()
+                } else {
+                    String::new()
+                },
                 hint,
                 show_solution,
                 attempts_on_task: session.attempts_on_current,
@@ -2501,8 +2846,7 @@ impl BlitzStore {
         session.solved += 1;
         entry.correct += 1;
         let first_try = prior_misses == 0;
-        let xp_gained;
-        if first_try {
+        let xp_gained = if first_try {
             session.first_try_solved += 1;
             session.combo += 1;
             session.best_combo = session.best_combo.max(session.combo);
@@ -2519,13 +2863,13 @@ impl BlitzStore {
                 4..=6 => 2,
                 _ => 3,
             };
-            xp_gained = 10 + speed_bonus + combo_bonus;
+            10 + speed_bonus + combo_bonus
         } else {
             // Solved after a hint/retry: reward the persistence, no tier up.
             session.combo = 1;
             session.level_streak = 0;
-            xp_gained = 5;
-        }
+            5
+        };
         session.xp += xp_gained;
         let solved_attempts = session.attempts_on_current;
 
@@ -2576,8 +2920,17 @@ impl BlitzStore {
             return Ok(existing.clone());
         }
         let elapsed_cap = session.duration_secs as f64;
-        let elapsed_secs = session.started_at.elapsed().as_secs_f64().min(elapsed_cap).max(0.0);
-        let accuracy = if session.attempts == 0 { 0.0 } else { session.solved as f64 / session.attempts as f64 * 100.0 };
+        let elapsed_secs = session
+            .started_at
+            .elapsed()
+            .as_secs_f64()
+            .min(elapsed_cap)
+            .max(0.0);
+        let accuracy = if session.attempts == 0 {
+            0.0
+        } else {
+            session.solved as f64 / session.attempts as f64 * 100.0
+        };
         let (rank, rank_tier, targets) = rank_for(&session.mode, session.solved, accuracy);
         let mut by_kind: Vec<KindSummary> = session
             .by_kind
@@ -2587,12 +2940,26 @@ impl BlitzStore {
                 label: kind_label(kind).to_string(),
                 attempts: st.attempts,
                 correct: st.correct,
-                accuracy: if st.attempts == 0 { 0.0 } else { st.correct as f64 / st.attempts as f64 * 100.0 },
-                avg_time_ms: if st.attempts == 0 { 0 } else { st.total_ms / st.attempts as u64 },
+                accuracy: if st.attempts == 0 {
+                    0.0
+                } else {
+                    st.correct as f64 / st.attempts as f64 * 100.0
+                },
+                avg_time_ms: if st.attempts == 0 {
+                    0
+                } else {
+                    st.total_ms / st.attempts as u64
+                },
             })
             .collect();
         by_kind.sort_by(|a, b| b.attempts.cmp(&a.attempts).then(a.label.cmp(&b.label)));
-        let coach = coach_lines(&session.mode, session.solved, session.attempts, accuracy, &targets);
+        let coach = coach_lines(
+            &session.mode,
+            session.solved,
+            session.attempts,
+            accuracy,
+            &targets,
+        );
         let summary = BlitzSummary {
             session_id: session.id.clone(),
             mode: session.mode.clone(),
@@ -2604,7 +2971,11 @@ impl BlitzStore {
             accuracy: (accuracy * 10.0).round() / 10.0,
             best_combo: session.best_combo,
             xp: session.xp,
-            avg_time_ms: if session.solved == 0 { 0 } else { session.total_time_ms / session.solved as u64 },
+            avg_time_ms: if session.solved == 0 {
+                0
+            } else {
+                session.total_time_ms / session.solved as u64
+            },
             level: session.level,
             rank: rank.to_string(),
             rank_tier: rank_tier.to_string(),
@@ -2621,7 +2992,10 @@ impl BlitzStore {
     /// Debug/modding helper: read the expected answers of the active task.
     /// Used by `lattice blitz sim` and selftests; never sent to learners.
     pub fn peek_expected(&self, session_id: &str) -> Option<Vec<i64>> {
-        self.sessions.get(session_id).and_then(|s| s.current.as_ref()).map(|t| t.expected.clone())
+        self.sessions
+            .get(session_id)
+            .and_then(|s| s.current.as_ref())
+            .map(|t| t.expected.clone())
     }
 }
 
@@ -2669,14 +3043,37 @@ mod tests {
     fn tasks_grade_to_integers() {
         let mut store = BlitzStore::new();
         for mode in BLITZ_MODES {
-            let start = store.start(StartRequest { mode: mode.into(), duration_secs: Some(300), seed: None }).unwrap();
+            let start = store
+                .start(StartRequest {
+                    mode: mode.into(),
+                    duration_secs: Some(300),
+                    seed: None,
+                })
+                .unwrap();
             let sid = start.session_id.clone();
             let task = start.task.clone();
             // Reach into the session to echo the expected answer (unit test only).
-            let internal = store.sessions.get(&sid).unwrap().current.as_ref().unwrap().clone();
+            let internal = store
+                .sessions
+                .get(&sid)
+                .unwrap()
+                .current
+                .as_ref()
+                .unwrap()
+                .clone();
             let answers: Vec<String> = internal.expected.iter().map(|v| v.to_string()).collect();
-            let resp = store.answer(AnswerRequest { session_id: sid.clone(), task_id: task.id, answer: answers, elapsed_ms: Some(1500) }).unwrap();
-            assert!(resp.correct, "mode {mode} should grade its own answer correctly");
+            let resp = store
+                .answer(AnswerRequest {
+                    session_id: sid.clone(),
+                    task_id: task.id,
+                    answer: answers,
+                    elapsed_ms: Some(1500),
+                })
+                .unwrap();
+            assert!(
+                resp.correct,
+                "mode {mode} should grade its own answer correctly"
+            );
             assert!(resp.next_task.is_some());
             assert_eq!(resp.solved, 1);
             assert!(resp.xp_gained >= 10);
@@ -2690,23 +3087,57 @@ mod tests {
     #[test]
     fn wrong_answer_keeps_task_shows_hint_and_allows_retry() {
         let mut store = BlitzStore::new();
-        let start = store.start(StartRequest { mode: "det".into(), duration_secs: Some(300), seed: None }).unwrap();
+        let start = store
+            .start(StartRequest {
+                mode: "det".into(),
+                duration_secs: Some(300),
+                seed: None,
+            })
+            .unwrap();
         let sid = start.session_id.clone();
         let task_id = start.task.id.clone();
-        let internal = store.sessions.get(&sid).unwrap().current.as_ref().unwrap().clone();
-        let wrong: Vec<String> = internal.expected.iter().map(|v| (v + 1).to_string()).collect();
-        let miss = store.answer(AnswerRequest { session_id: sid.clone(), task_id: task_id.clone(), answer: wrong, elapsed_ms: Some(900) }).unwrap();
+        let internal = store
+            .sessions
+            .get(&sid)
+            .unwrap()
+            .current
+            .as_ref()
+            .unwrap()
+            .clone();
+        let wrong: Vec<String> = internal
+            .expected
+            .iter()
+            .map(|v| (v + 1).to_string())
+            .collect();
+        let miss = store
+            .answer(AnswerRequest {
+                session_id: sid.clone(),
+                task_id: task_id.clone(),
+                answer: wrong,
+                elapsed_ms: Some(900),
+            })
+            .unwrap();
         assert!(!miss.correct);
         assert_eq!(miss.combo, 0);
         assert_eq!(miss.solved, 0);
         assert!(miss.next_task.is_none(), "a miss must not skip the task");
-        assert!(!miss.show_solution, "first miss gives a hint, not the answer");
+        assert!(
+            !miss.show_solution,
+            "first miss gives a hint, not the answer"
+        );
         assert!(miss.expected.is_empty());
         assert!(!miss.hint.is_empty(), "first miss must return a vivid hint");
         assert_eq!(miss.attempts_on_task, 1);
         // The same task is still active and accepts a corrected answer.
         let right: Vec<String> = internal.expected.iter().map(|v| v.to_string()).collect();
-        let solved = store.answer(AnswerRequest { session_id: sid.clone(), task_id, answer: right, elapsed_ms: Some(700) }).unwrap();
+        let solved = store
+            .answer(AnswerRequest {
+                session_id: sid.clone(),
+                task_id,
+                answer: right,
+                elapsed_ms: Some(700),
+            })
+            .unwrap();
         assert!(solved.correct);
         assert_eq!(solved.solved, 1);
         assert_eq!(solved.attempts, 2);
@@ -2724,23 +3155,68 @@ mod tests {
     #[test]
     fn second_miss_reveals_the_solution_without_skipping() {
         let mut store = BlitzStore::new();
-        let start = store.start(StartRequest { mode: "gauss".into(), duration_secs: Some(300), seed: None }).unwrap();
+        let start = store
+            .start(StartRequest {
+                mode: "gauss".into(),
+                duration_secs: Some(300),
+                seed: None,
+            })
+            .unwrap();
         let sid = start.session_id.clone();
         let task_id = start.task.id.clone();
         let wrong = vec!["999".to_string(), "999".to_string(), "999".to_string()];
-        let first = store.answer(AnswerRequest { session_id: sid.clone(), task_id: task_id.clone(), answer: wrong.clone(), elapsed_ms: Some(1000) }).unwrap();
+        let first = store
+            .answer(AnswerRequest {
+                session_id: sid.clone(),
+                task_id: task_id.clone(),
+                answer: wrong.clone(),
+                elapsed_ms: Some(1000),
+            })
+            .unwrap();
         assert!(!first.show_solution);
-        let second = store.answer(AnswerRequest { session_id: sid.clone(), task_id: task_id.clone(), answer: wrong, elapsed_ms: Some(1000) }).unwrap();
+        let second = store
+            .answer(AnswerRequest {
+                session_id: sid.clone(),
+                task_id: task_id.clone(),
+                answer: wrong,
+                elapsed_ms: Some(1000),
+            })
+            .unwrap();
         assert!(!second.correct);
         assert!(second.show_solution);
         assert!(!second.expected.is_empty());
         assert!(!second.explanation.is_empty());
         assert!(second.next_task.is_none());
         assert_eq!(second.attempts_on_task, 2);
-        assert_eq!(store.sessions.get(&sid).unwrap().current.as_ref().unwrap().task.id, task_id);
+        assert_eq!(
+            store
+                .sessions
+                .get(&sid)
+                .unwrap()
+                .current
+                .as_ref()
+                .unwrap()
+                .task
+                .id,
+            task_id
+        );
         // Second wrong attempt drops the tier once, not repeatedly.
-        let internal = store.sessions.get(&sid).unwrap().current.as_ref().unwrap().clone();
-        let third = store.answer(AnswerRequest { session_id: sid.clone(), task_id, answer: internal.expected.iter().map(|v| v.to_string()).collect(), elapsed_ms: Some(500) }).unwrap();
+        let internal = store
+            .sessions
+            .get(&sid)
+            .unwrap()
+            .current
+            .as_ref()
+            .unwrap()
+            .clone();
+        let third = store
+            .answer(AnswerRequest {
+                session_id: sid.clone(),
+                task_id,
+                answer: internal.expected.iter().map(|v| v.to_string()).collect(),
+                elapsed_ms: Some(500),
+            })
+            .unwrap();
         assert!(third.correct);
         assert_eq!(third.level, 1);
         assert_eq!(third.xp_gained, 5);
@@ -2787,7 +3263,8 @@ mod tests {
                 assert!(
                     (r[c + 1] - expected[c] as f64).abs() < 1e-6,
                     "case {idx} component {c}: got {} expected {}",
-                    r[c + 1], expected[c]
+                    r[c + 1],
+                    expected[c]
                 );
             }
         }
@@ -2800,7 +3277,12 @@ mod tests {
             for level in 1..=3u8 {
                 for i in 0..40 {
                     let t = generate_task(mode, level, &format!("{mode}-{level}-{i}"), &mut rng);
-                    assert_eq!(t.task.fields.len(), t.expected.len(), "fields vs expected mismatch for {:?}", t.task.kind);
+                    assert_eq!(
+                        t.task.fields.len(),
+                        t.expected.len(),
+                        "fields vs expected mismatch for {:?}",
+                        t.task.kind
+                    );
                     if let Some(rows) = t.task.answer_shape.rows {
                         assert_eq!(rows * t.task.answer_shape.cols.unwrap(), t.expected.len());
                     }

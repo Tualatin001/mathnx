@@ -33,7 +33,7 @@ macro_rules! cached {
 fn parse_or_panic<T: serde::de::DeserializeOwned>(name: &str, raw: &str, schema: &str) -> T {
     crate::schema::validate_envelope(raw, schema, crate::schema::CURRENT_SCHEMA_VERSION)
         .unwrap_or_else(|e| panic!("{name} schema check failed: {e}"));
-    serde_yaml::from_str(raw).unwrap_or_else(|e| panic!("{name} failed to parse: {e}"))
+    serde_yaml_ng::from_str(raw).unwrap_or_else(|e| panic!("{name} failed to parse: {e}"))
 }
 
 /// Raw canonical YAML files keyed by their `lattice-rs/`-relative path, used by
@@ -45,7 +45,10 @@ pub fn raw_assets() -> [(&'static str, &'static str); 18] {
         ("data/tasks/curated.yaml", CURATED_YAML),
         ("data/tasks/templates.yaml", TEMPLATES_YAML),
         ("data/tasks/trainer_sets.yaml", TRAINER_SETS_YAML),
-        ("data/tasks/scope.yaml", include_str!("../../../data/tasks/scope.yaml")),
+        (
+            "data/tasks/scope.yaml",
+            include_str!("../../../data/tasks/scope.yaml"),
+        ),
         ("data/courses/calculus_units.yaml", CALC_UNITS_YAML),
         ("data/courses/deep_lessons.yaml", DEEP_LESSONS_YAML),
         ("data/exams.yaml", EXAMS_YAML),
@@ -57,61 +60,235 @@ pub fn raw_assets() -> [(&'static str, &'static str); 18] {
         ("data/presets.yaml", PRESETS_YAML),
         ("data/trainers.yaml", TRAINERS_YAML),
         ("data/animations.yaml", ANIMATIONS_YAML),
-        ("data/saves/default.yaml", include_str!("../../../data/saves/default.yaml")),
+        (
+            "data/saves/default.yaml",
+            include_str!("../../../data/saves/default.yaml"),
+        ),
     ]
 }
 
 cached!(app_config, AppConfig, APP_YAML, "lattice.config.app");
 cached!(topics_file, TopicsFile, TOPICS_YAML, "lattice.topics");
-cached!(curated_file, CuratedFile, CURATED_YAML, "lattice.tasks.curated");
-cached!(templates_file, TemplatesFile, TEMPLATES_YAML, "lattice.tasks.templates");
-cached!(calculus_file, CalculusFile, CALC_UNITS_YAML, "lattice.courses.calculus");
-cached!(deep_file, DeepFile, DEEP_LESSONS_YAML, "lattice.courses.deep_lessons");
+cached!(
+    curated_file,
+    CuratedFile,
+    CURATED_YAML,
+    "lattice.tasks.curated"
+);
+cached!(
+    templates_file,
+    TemplatesFile,
+    TEMPLATES_YAML,
+    "lattice.tasks.templates"
+);
+cached!(
+    calculus_file,
+    CalculusFile,
+    CALC_UNITS_YAML,
+    "lattice.courses.calculus"
+);
+cached!(
+    deep_file,
+    DeepFile,
+    DEEP_LESSONS_YAML,
+    "lattice.courses.deep_lessons"
+);
 cached!(paths_file, PathsFile, PATHS_YAML, "lattice.paths");
 cached!(presets_file, PresetsFile, PRESETS_YAML, "lattice.presets");
-cached!(trainers_file, TrainersFile, TRAINERS_YAML, "lattice.trainers");
-cached!(animations_file, AnimationsFile, ANIMATIONS_YAML, "lattice.animations");
-cached!(playbooks_file, PlaybooksFile, PLAYBOOKS_YAML, "lattice.playbooks");
-cached!(lab_lessons_file, LabLessonsFile, LAB_LESSONS_YAML, "lattice.lab_lessons");
-cached!(trainer_sets_file, TrainerSetsFile, TRAINER_SETS_YAML, "lattice.tasks.trainer_sets");
-cached!(marathons_file, MarathonsFile, MARATHONS_YAML, "lattice.marathons");
+cached!(
+    trainers_file,
+    TrainersFile,
+    TRAINERS_YAML,
+    "lattice.trainers"
+);
+cached!(
+    animations_file,
+    AnimationsFile,
+    ANIMATIONS_YAML,
+    "lattice.animations"
+);
+cached!(
+    playbooks_file,
+    PlaybooksFile,
+    PLAYBOOKS_YAML,
+    "lattice.playbooks"
+);
+cached!(
+    lab_lessons_file,
+    LabLessonsFile,
+    LAB_LESSONS_YAML,
+    "lattice.lab_lessons"
+);
+cached!(
+    trainer_sets_file,
+    TrainerSetsFile,
+    TRAINER_SETS_YAML,
+    "lattice.tasks.trainer_sets"
+);
+cached!(
+    marathons_file,
+    MarathonsFile,
+    MARATHONS_YAML,
+    "lattice.marathons"
+);
 
-pub fn curated_tasks() -> &'static [Task] { &curated_file().tasks }
-pub fn templates() -> &'static [TaskTemplate] { &templates_file().templates }
-pub fn topics() -> &'static [TopicConfig] { &topics_file().topics }
-pub fn topic(id: &str) -> Option<&'static TopicConfig> { topics().iter().find(|t| t.id == id) }
-pub fn topic_name(id: &str) -> String { topic(id).map(|t| t.name.clone()).unwrap_or_else(|| id.to_string()) }
-pub fn calculus_units() -> &'static [CalculusUnit] { &calculus_file().units }
-pub fn calculus_unit(id: &str) -> Option<&'static CalculusUnit> { calculus_units().iter().find(|u| u.id == id) }
-pub fn deep_groups() -> &'static [DeepGroup] { &deep_file().groups }
+pub fn curated_tasks() -> &'static [Task] {
+    &curated_file().tasks
+}
+pub fn templates() -> &'static [TaskTemplate] {
+    &templates_file().templates
+}
+pub fn topics() -> &'static [TopicConfig] {
+    &topics_file().topics
+}
+pub fn topic(id: &str) -> Option<&'static TopicConfig> {
+    topics().iter().find(|t| t.id == id)
+}
+pub fn topic_name(id: &str) -> String {
+    topic(id)
+        .map(|t| t.name.clone())
+        .unwrap_or_else(|| id.to_string())
+}
+pub fn calculus_units() -> &'static [CalculusUnit] {
+    &calculus_file().units
+}
+pub fn calculus_unit(id: &str) -> Option<&'static CalculusUnit> {
+    calculus_units().iter().find(|u| u.id == id)
+}
+pub fn deep_groups() -> &'static [DeepGroup] {
+    &deep_file().groups
+}
 pub fn deep_lessons() -> Vec<&'static DeepLesson> {
-    deep_groups().iter().flat_map(|g| g.lessons.iter()).collect()
+    deep_groups()
+        .iter()
+        .flat_map(|g| g.lessons.iter())
+        .collect()
 }
 pub fn deep_lesson(id: &str) -> Option<&'static DeepLesson> {
-    deep_groups().iter().flat_map(|g| g.lessons.iter()).find(|l| l.id == id)
+    deep_groups()
+        .iter()
+        .flat_map(|g| g.lessons.iter())
+        .find(|l| l.id == id)
 }
 pub fn deep_group_for_lesson(id: &str) -> Option<&'static DeepGroup> {
-    deep_groups().iter().find(|g| g.lessons.iter().any(|l| l.id == id))
+    deep_groups()
+        .iter()
+        .find(|g| g.lessons.iter().any(|l| l.id == id))
 }
 pub fn inline_check_ids(lesson_id: &str) -> Vec<String> {
-    deep_file().inline_checks.get(lesson_id).cloned().unwrap_or_default()
+    deep_file()
+        .inline_checks
+        .get(lesson_id)
+        .cloned()
+        .unwrap_or_default()
 }
-pub fn paths() -> &'static [PathDef] { &paths_file().paths }
-pub fn path(id: &str) -> Option<&'static PathDef> { paths().iter().find(|p| p.id == id) }
-pub fn presets() -> &'static [Preset] { &presets_file().presets }
-pub fn preset(id: &str) -> Option<&'static Preset> { presets().iter().find(|p| p.id == id) }
-pub fn trainers() -> &'static [Trainer] { &trainers_file().trainers }
-pub fn animations() -> &'static [AnimationMeta] { &animations_file().animations }
-pub fn animation(id: &str) -> Option<&'static AnimationMeta> { animations().iter().find(|a| a.id == id) }
-pub fn playbooks() -> &'static std::collections::BTreeMap<String, Vec<PlaybookPage>> { &playbooks_file().playbooks }
-pub fn lab_lessons() -> &'static std::collections::BTreeMap<String, LabLesson> { &lab_lessons_file().lessons }
-pub fn trainer_tasks(mode: &str) -> Option<&'static Vec<Task>> { trainer_sets_file().sets.get(mode) }
-pub fn marathons() -> &'static MarathonsFile { marathons_file() }
-pub fn marathon_mode(id: &str) -> Option<&'static MarathonMode> { marathons_file().modes.iter().find(|m| m.id == id) }
+pub fn paths() -> &'static [PathDef] {
+    &paths_file().paths
+}
+pub fn path(id: &str) -> Option<&'static PathDef> {
+    paths().iter().find(|p| p.id == id)
+}
+pub fn presets() -> &'static [Preset] {
+    &presets_file().presets
+}
+pub fn preset(id: &str) -> Option<&'static Preset> {
+    presets().iter().find(|p| p.id == id)
+}
+pub fn trainers() -> &'static [Trainer] {
+    &trainers_file().trainers
+}
+pub fn animations() -> &'static [AnimationMeta] {
+    &animations_file().animations
+}
+pub fn animation(id: &str) -> Option<&'static AnimationMeta> {
+    animations().iter().find(|a| a.id == id)
+}
+pub fn playbooks() -> &'static std::collections::BTreeMap<String, Vec<PlaybookPage>> {
+    &playbooks_file().playbooks
+}
+pub fn lab_lessons() -> &'static std::collections::BTreeMap<String, LabLesson> {
+    &lab_lessons_file().lessons
+}
+pub fn trainer_tasks(mode: &str) -> Option<&'static Vec<Task>> {
+    trainer_sets_file().sets.get(mode)
+}
+pub fn marathons() -> &'static MarathonsFile {
+    marathons_file()
+}
+pub fn marathon_mode(id: &str) -> Option<&'static MarathonMode> {
+    marathons_file().modes.iter().find(|m| m.id == id)
+}
+
+/// Validate every embedded canonical YAML asset at startup (schema header +
+/// typed deserialization). Returns the number of checked files, or a list of
+/// human-readable failures. Server binaries call this before binding so bad
+/// content fails fast with a clear diagnostic instead of panicking mid-request.
+pub fn validate_assets() -> Result<usize, Vec<String>> {
+    let mut errors: Vec<String> = Vec::new();
+    for (file, raw) in raw_assets() {
+        if let Err(e) = crate::schema::validate_file(file, raw) {
+            errors.push(e);
+        }
+    }
+
+    fn typed<T: serde::de::DeserializeOwned>(errors: &mut Vec<String>, file: &str, raw: &str) {
+        match serde_yaml_ng::from_str::<T>(raw) {
+            Ok(_) => {}
+            Err(e) => errors.push(format!("{file}: typed parse failed: {e}")),
+        }
+    }
+
+    typed::<AppConfig>(&mut errors, "config/app.yaml", APP_YAML);
+    typed::<TopicsFile>(&mut errors, "data/config/topics.yaml", TOPICS_YAML);
+    typed::<CuratedFile>(&mut errors, "data/tasks/curated.yaml", CURATED_YAML);
+    typed::<TemplatesFile>(&mut errors, "data/tasks/templates.yaml", TEMPLATES_YAML);
+    typed::<CalculusFile>(
+        &mut errors,
+        "data/courses/calculus_units.yaml",
+        CALC_UNITS_YAML,
+    );
+    typed::<DeepFile>(
+        &mut errors,
+        "data/courses/deep_lessons.yaml",
+        DEEP_LESSONS_YAML,
+    );
+    typed::<PathsFile>(&mut errors, "data/paths.yaml", PATHS_YAML);
+    typed::<PresetsFile>(&mut errors, "data/presets.yaml", PRESETS_YAML);
+    typed::<TrainersFile>(&mut errors, "data/trainers.yaml", TRAINERS_YAML);
+    typed::<AnimationsFile>(&mut errors, "data/animations.yaml", ANIMATIONS_YAML);
+    typed::<PlaybooksFile>(&mut errors, "data/playbooks.yaml", PLAYBOOKS_YAML);
+    typed::<LabLessonsFile>(&mut errors, "data/lab_lessons.yaml", LAB_LESSONS_YAML);
+    typed::<TrainerSetsFile>(
+        &mut errors,
+        "data/tasks/trainer_sets.yaml",
+        TRAINER_SETS_YAML,
+    );
+    typed::<MarathonsFile>(&mut errors, "data/marathons.yaml", MARATHONS_YAML);
+
+    if let Err(e) = crate::labs::LabBank::from_yaml(LABS_YAML) {
+        errors.push(format!("data/labs.yaml: {e}"));
+    }
+    let default_save = include_str!("../../../data/saves/default.yaml");
+    if let Err(e) = crate::save::SaveFile::from_yaml_strict(default_save) {
+        errors.push(format!("data/saves/default.yaml: {e}"));
+    }
+
+    if errors.is_empty() {
+        Ok(raw_assets().len())
+    } else {
+        Err(errors)
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn startup_asset_validation_accepts_all_canonical_assets() {
+        let count = validate_assets().expect("canonical assets should validate");
+        assert_eq!(count, 18);
+    }
+
     #[test]
     fn all_canonical_yaml_has_schema_and_version() {
         for (file, raw) in raw_assets() {
@@ -148,7 +325,11 @@ mod tests {
         assert_eq!(playbooks().len(), 9);
         assert_eq!(lab_lessons().len(), 7);
         for mode in ["forge", "systems", "matrix", "numberline"] {
-            assert_eq!(trainer_tasks(mode).map(|t| t.len()), Some(4), "trainer set {mode}");
+            assert_eq!(
+                trainer_tasks(mode).map(|t| t.len()),
+                Some(4),
+                "trainer set {mode}"
+            );
         }
     }
     #[test]

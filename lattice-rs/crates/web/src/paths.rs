@@ -11,7 +11,10 @@ pub fn PathsHub() -> Element {
     let save = ctx.save.read().clone();
     let paths = data::paths();
     let total_steps: usize = paths.iter().map(|p| p.steps.len()).sum();
-    let done_steps: usize = paths.iter().map(|p| path_progress(p, &save).done_count).sum();
+    let done_steps: usize = paths
+        .iter()
+        .map(|p| path_progress(p, &save).done_count)
+        .sum();
     rsx! {
         div { class: "page paths-page",
             header { class: "quiet-head",
@@ -72,11 +75,26 @@ pub fn PathDetailView(id: String) -> Element {
         };
     };
     let prog = path_progress(path, &save);
-    let status_text = if prog.complete { "complete" } else { "in progress" };
+    let status_text = if prog.complete {
+        "complete"
+    } else {
+        "in progress"
+    };
     let next_step = prog.next_index.and_then(|i| path.steps.get(i));
-    let next_href = next_step.map(|s| s.href.clone()).unwrap_or_else(|| path.steps.first().map(|s| s.href.clone()).unwrap_or_else(|| "#/practice".into()));
-    let next_title = next_step.map(|s| s.title.clone()).unwrap_or_else(|| "Revisit first step".into());
-    let start_label = if prog.done_count > 0 { "Continue path" } else { "Start path" };
+    let next_href = next_step.map(|s| s.href.clone()).unwrap_or_else(|| {
+        path.steps
+            .first()
+            .map(|s| s.href.clone())
+            .unwrap_or_else(|| "#/practice".into())
+    });
+    let next_title = next_step
+        .map(|s| s.title.clone())
+        .unwrap_or_else(|| "Revisit first step".into());
+    let start_label = if prog.done_count > 0 {
+        "Continue path"
+    } else {
+        "Start path"
+    };
     rsx! {
         div { class: "page path-detail-page", style: "--pc:{path.color};",
             header { class: "detail-top",

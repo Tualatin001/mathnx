@@ -48,7 +48,11 @@ pub fn TrainerView(mode: String) -> Element {
     let mode_answer = mode.clone();
     let mode_retry = mode.clone();
     let accent = meta.color.clone();
-    let retry_label = if matches!(mode.as_str(), "mental" | "numbertheory") { "Fresh questions" } else { "Shuffle set" };
+    let retry_label = if matches!(mode.as_str(), "mental" | "numbertheory") {
+        "Fresh questions"
+    } else {
+        "Shuffle set"
+    };
     let source_note = match mode.as_str() {
         "mental" | "numbertheory" => "YAML procedural templates (data/tasks/templates.yaml)",
         _ => "YAML task set (data/tasks/trainer_sets.yaml)",

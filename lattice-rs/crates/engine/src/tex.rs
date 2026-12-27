@@ -31,9 +31,18 @@ fn cleanup(s: &str) -> String {
     }
     let mut out = out.replace(" - ", " − ");
     for (from, to) in [
-        ("⌊ ", "⌊"), (" ⌋", "⌋"), ("⌈ ", "⌈"), (" ⌉", "⌉"),
-        ("( ", "("), (" )", ")"), ("[ ", "["), (" ]", "]"),
-        ("→ ", "→"), (" →", "→"), ("← ", "←"), (" ←", "←"),
+        ("⌊ ", "⌊"),
+        (" ⌋", "⌋"),
+        ("⌈ ", "⌈"),
+        (" ⌉", "⌉"),
+        ("( ", "("),
+        (" )", ")"),
+        ("[ ", "["),
+        (" ]", "]"),
+        ("→ ", "→"),
+        (" →", "→"),
+        ("← ", "←"),
+        (" ←", "←"),
     ] {
         while out.contains(from) {
             out = out.replace(from, to);
@@ -49,7 +58,10 @@ struct Parser {
 
 impl Parser {
     fn new(s: &str) -> Self {
-        Parser { chars: s.chars().collect(), pos: 0 }
+        Parser {
+            chars: s.chars().collect(),
+            pos: 0,
+        }
     }
 
     fn peek(&self) -> Option<char> {
@@ -138,7 +150,9 @@ impl Parser {
     }
 
     fn parse_token(&mut self) -> String {
-        let Some(c) = self.peek() else { return String::new() };
+        let Some(c) = self.peek() else {
+            return String::new();
+        };
         match c {
             '\\' => {
                 self.pos += 1;
@@ -277,7 +291,8 @@ impl Parser {
                 let _ = self.read_raw_group();
                 String::new()
             }
-            "left" | "right" | "bigl" | "bigr" | "Bigl" | "Bigr" | "big" | "Big" | "bigg" | "Bigg" => {
+            "left" | "right" | "bigl" | "bigr" | "Bigl" | "Bigr" | "big" | "Big" | "bigg"
+            | "Bigg" => {
                 // The delimiter that follows is parsed as a normal token.
                 String::new()
             }
@@ -323,7 +338,11 @@ impl Parser {
             }
             "quad" | "qquad" | "enspace" | "thinspace" | "space" => " ".to_string(),
             "," | ";" | ":" | "!" | " " => {
-                if name == "!" { String::new() } else { " ".to_string() }
+                if name == "!" {
+                    String::new()
+                } else {
+                    " ".to_string()
+                }
             }
             "\\" => "\n".to_string(),
             "{" | "}" | "%" | "&" | "_" | "$" | "#" => name,
@@ -432,7 +451,8 @@ impl Parser {
             "sin" | "cos" | "tan" | "cot" | "sec" | "csc" | "arcsin" | "arccos" | "arctan"
             | "sinh" | "cosh" | "tanh" | "log" | "ln" | "exp" | "det" | "gcd" | "lcm" | "lim"
             | "max" | "min" | "sup" | "inf" | "arg" | "deg" | "dim" | "ker" | "rank" | "tr" => name,
-            "hat" | "bar" | "overline" | "underline" | "vec" | "tilde" | "dot" | "ddot" | "widehat" => {
+            "hat" | "bar" | "overline" | "underline" | "vec" | "tilde" | "dot" | "ddot"
+            | "widehat" => {
                 let arg = self.parse_arg();
                 match name.as_str() {
                     "vec" => format!("{arg}⃗"),
@@ -482,7 +502,9 @@ fn parenthesis_if_needed(s: &str) -> String {
     if t.is_empty() {
         return String::new();
     }
-    let simple = t.chars().all(|c| c.is_alphanumeric() || "²³¹⁰⁴⁵⁶⁷⁸⁹ⁿᵏᵐᵢⱼ".contains(c));
+    let simple = t
+        .chars()
+        .all(|c| c.is_alphanumeric() || "²³¹⁰⁴⁵⁶⁷⁸⁹ⁿᵏᵐᵢⱼ".contains(c));
     if simple {
         t.to_string()
     } else {
@@ -509,18 +531,25 @@ fn fraction(num: &str, den: &str) -> String {
                         return false;
                     }
                 }
-                c if depth == 0 => {
-                    if !(c.is_alphanumeric() || "²³¹⁰⁴⁵⁶⁷⁸⁹ⁿᵏᵐᵢⱼ._√".contains(c)) {
-                        return false;
-                    }
+                c if depth == 0 && !(c.is_alphanumeric() || "²³¹⁰⁴⁵⁶⁷⁸⁹ⁿᵏᵐᵢⱼ._√".contains(c)) =>
+                {
+                    return false;
                 }
                 _ => {}
             }
         }
         depth == 0
     };
-    let n_wrap = if simple(n) { n.to_string() } else { format!("({n})") };
-    let d_wrap = if simple(d) { d.to_string() } else { format!("({d})") };
+    let n_wrap = if simple(n) {
+        n.to_string()
+    } else {
+        format!("({n})")
+    };
+    let d_wrap = if simple(d) {
+        d.to_string()
+    } else {
+        format!("({d})")
+    };
     format!("{n_wrap}/{d_wrap}")
 }
 
@@ -528,13 +557,15 @@ fn render_matrix(env: &str, body: &str) -> String {
     let rows = split_top(body, "\\\\");
     let rendered_rows: Vec<Vec<String>> = rows
         .iter()
-        .map(|row| split_top(row, "&").iter().map(|cell| cleanup(&render(cell))).collect())
+        .map(|row| {
+            split_top(row, "&")
+                .iter()
+                .map(|cell| cleanup(&render(cell)))
+                .collect()
+        })
         .filter(|r: &Vec<String>| !(r.len() == 1 && r[0].trim().is_empty()))
         .collect();
-    let row_texts: Vec<String> = rendered_rows
-        .iter()
-        .map(|cells| cells.join(", "))
-        .collect();
+    let row_texts: Vec<String> = rendered_rows.iter().map(|cells| cells.join(", ")).collect();
     match env {
         "cases" => format!("{{ {} }}", row_texts.join(" ; ")),
         "pmatrix" => format!("({})", row_texts.join("; ")),
@@ -597,17 +628,66 @@ fn to_superscript(s: &str) -> String {
     }
     let map = |c: char| -> Option<char> {
         Some(match c {
-            '0' => '⁰', '1' => '¹', '2' => '²', '3' => '³', '4' => '⁴',
-            '5' => '⁵', '6' => '⁶', '7' => '⁷', '8' => '⁸', '9' => '⁹',
-            '+' => '⁺', '-' | '−' => '⁻', '=' => '⁼', '(' => '⁽', ')' => '⁾',
-            'a' => 'ᵃ', 'b' => 'ᵇ', 'c' => 'ᶜ', 'd' => 'ᵈ', 'e' => 'ᵉ', 'f' => 'ᶠ',
-            'g' => 'ᵍ', 'h' => 'ʰ', 'i' => 'ⁱ', 'j' => 'ʲ', 'k' => 'ᵏ', 'l' => 'ˡ',
-            'm' => 'ᵐ', 'n' => 'ⁿ', 'o' => 'ᵒ', 'p' => 'ᵖ', 'r' => 'ʳ', 's' => 'ˢ',
-            't' => 'ᵗ', 'u' => 'ᵘ', 'v' => 'ᵛ', 'w' => 'ʷ', 'x' => 'ˣ', 'y' => 'ʸ', 'z' => 'ᶻ',
-            'θ' => 'ᶿ', 'A' => 'ᴬ', 'B' => 'ᴮ', 'D' => 'ᴰ', 'E' => 'ᴱ', 'G' => 'ᴳ',
-            'H' => 'ᴴ', 'I' => 'ᴵ', 'J' => 'ᴶ', 'K' => 'ᴷ', 'L' => 'ᴸ', 'M' => 'ᴹ',
-            'N' => 'ᴺ', 'O' => 'ᴼ', 'P' => 'ᴾ', 'R' => 'ᴿ', 'T' => 'ᵀ', 'U' => 'ᵁ',
-            'V' => 'ⱽ', 'W' => 'ᵂ',
+            '0' => '⁰',
+            '1' => '¹',
+            '2' => '²',
+            '3' => '³',
+            '4' => '⁴',
+            '5' => '⁵',
+            '6' => '⁶',
+            '7' => '⁷',
+            '8' => '⁸',
+            '9' => '⁹',
+            '+' => '⁺',
+            '-' | '−' => '⁻',
+            '=' => '⁼',
+            '(' => '⁽',
+            ')' => '⁾',
+            'a' => 'ᵃ',
+            'b' => 'ᵇ',
+            'c' => 'ᶜ',
+            'd' => 'ᵈ',
+            'e' => 'ᵉ',
+            'f' => 'ᶠ',
+            'g' => 'ᵍ',
+            'h' => 'ʰ',
+            'i' => 'ⁱ',
+            'j' => 'ʲ',
+            'k' => 'ᵏ',
+            'l' => 'ˡ',
+            'm' => 'ᵐ',
+            'n' => 'ⁿ',
+            'o' => 'ᵒ',
+            'p' => 'ᵖ',
+            'r' => 'ʳ',
+            's' => 'ˢ',
+            't' => 'ᵗ',
+            'u' => 'ᵘ',
+            'v' => 'ᵛ',
+            'w' => 'ʷ',
+            'x' => 'ˣ',
+            'y' => 'ʸ',
+            'z' => 'ᶻ',
+            'θ' => 'ᶿ',
+            'A' => 'ᴬ',
+            'B' => 'ᴮ',
+            'D' => 'ᴰ',
+            'E' => 'ᴱ',
+            'G' => 'ᴳ',
+            'H' => 'ᴴ',
+            'I' => 'ᴵ',
+            'J' => 'ᴶ',
+            'K' => 'ᴷ',
+            'L' => 'ᴸ',
+            'M' => 'ᴹ',
+            'N' => 'ᴺ',
+            'O' => 'ᴼ',
+            'P' => 'ᴾ',
+            'R' => 'ᴿ',
+            'T' => 'ᵀ',
+            'U' => 'ᵁ',
+            'V' => 'ⱽ',
+            'W' => 'ᵂ',
             _ => return None,
         })
     };
@@ -628,12 +708,38 @@ fn to_subscript(s: &str) -> String {
     let t = s.trim();
     let map = |c: char| -> Option<char> {
         Some(match c {
-            '0' => '₀', '1' => '₁', '2' => '₂', '3' => '₃', '4' => '₄',
-            '5' => '₅', '6' => '₆', '7' => '₇', '8' => '₈', '9' => '₉',
-            '+' => '₊', '-' | '−' => '₋', '=' => '₌', '(' => '₍', ')' => '₎',
-            'a' => 'ₐ', 'e' => 'ₑ', 'h' => 'ₕ', 'i' => 'ᵢ', 'j' => 'ⱼ', 'k' => 'ₖ',
-            'l' => 'ₗ', 'm' => 'ₘ', 'n' => 'ₙ', 'o' => 'ₒ', 'p' => 'ₚ', 'r' => 'ᵣ',
-            's' => 'ₛ', 't' => 'ₜ', 'u' => 'ᵤ', 'v' => 'ᵥ', 'x' => 'ₓ',
+            '0' => '₀',
+            '1' => '₁',
+            '2' => '₂',
+            '3' => '₃',
+            '4' => '₄',
+            '5' => '₅',
+            '6' => '₆',
+            '7' => '₇',
+            '8' => '₈',
+            '9' => '₉',
+            '+' => '₊',
+            '-' | '−' => '₋',
+            '=' => '₌',
+            '(' => '₍',
+            ')' => '₎',
+            'a' => 'ₐ',
+            'e' => 'ₑ',
+            'h' => 'ₕ',
+            'i' => 'ᵢ',
+            'j' => 'ⱼ',
+            'k' => 'ₖ',
+            'l' => 'ₗ',
+            'm' => 'ₘ',
+            'n' => 'ₙ',
+            'o' => 'ₒ',
+            'p' => 'ₚ',
+            'r' => 'ᵣ',
+            's' => 'ₛ',
+            't' => 'ₜ',
+            'u' => 'ᵤ',
+            'v' => 'ᵥ',
+            'x' => 'ₓ',
             _ => return None,
         })
     };
@@ -657,7 +763,10 @@ mod tests {
     #[test]
     fn fractions_roots_and_powers() {
         assert_eq!(render(r"\frac{1}{6}"), "1/6");
-        assert_eq!(render(r"\frac{1}{x} + \frac{1}{y} = \frac{1}{6}"), "1/x + 1/y = 1/6");
+        assert_eq!(
+            render(r"\frac{1}{x} + \frac{1}{y} = \frac{1}{6}"),
+            "1/x + 1/y = 1/6"
+        );
         assert_eq!(render(r"x^2 + \frac{1}{x^2}"), "x² + 1/x²");
         assert_eq!(render(r"7^{100}"), "7¹⁰⁰");
         assert_eq!(render(r"\sqrt{x^2 + 1}"), "√(x² + 1)");
@@ -687,11 +796,23 @@ mod tests {
     #[test]
     fn symbols_relations_and_functions() {
         assert_eq!(render(r"n^2 \equiv 1 \pmod 8"), "n² ≡ 1 (mod 8)");
-        assert_eq!(render(r"\lim_{x \to 0} \frac{\sin(3x)}{x}"), "lim_(x→0) sin(3x)/x");
+        assert_eq!(
+            render(r"\lim_{x \to 0} \frac{\sin(3x)}{x}"),
+            "lim_(x→0) sin(3x)/x"
+        );
         assert_eq!(render(r"\left\lfloor \frac{n}{2} \right\rfloor"), "⌊n/2⌋");
-        assert_eq!(render(r"a \not\mid b \text{ and } c \nmid d"), "a ∤ b and c ∤ d");
+        assert_eq!(
+            render(r"a \not\mid b \text{ and } c \nmid d"),
+            "a ∤ b and c ∤ d"
+        );
         assert_eq!(render(r"\binom{5}{2} = 10"), "C(5, 2) = 10");
-        assert_eq!(render(r"x \le 1 \iff x \in (-\infty, 1]"), "x ≤ 1 ⇔ x ∈ (-∞, 1]");
-        assert_eq!(render(r"e^{i\theta} = \cos\theta + i\sin\theta"), "eⁱᶿ = cosθ + isinθ");
+        assert_eq!(
+            render(r"x \le 1 \iff x \in (-\infty, 1]"),
+            "x ≤ 1 ⇔ x ∈ (-∞, 1]"
+        );
+        assert_eq!(
+            render(r"e^{i\theta} = \cos\theta + i\sin\theta"),
+            "eⁱᶿ = cosθ + isinθ"
+        );
     }
 }

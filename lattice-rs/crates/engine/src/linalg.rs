@@ -135,8 +135,8 @@ pub fn rref(aug: &mut [Vec<Frac>]) -> Vec<usize> {
             break;
         }
         let mut piv = None;
-        for i in r..rows {
-            if !aug[i][c].is_zero() {
+        for (i, row) in aug.iter().enumerate().take(rows).skip(r) {
+            if !row[c].is_zero() {
                 piv = Some(i);
                 break;
             }
@@ -144,8 +144,8 @@ pub fn rref(aug: &mut [Vec<Frac>]) -> Vec<usize> {
         let Some(p) = piv else { continue };
         aug.swap(r, p);
         let pv = aug[r][c];
-        for j in c..cols {
-            aug[r][j] = aug[r][j] / pv;
+        for cell in aug[r].iter_mut().take(cols).skip(c) {
+            *cell = *cell / pv;
         }
         for i in 0..rows {
             if i != r && !aug[i][c].is_zero() {

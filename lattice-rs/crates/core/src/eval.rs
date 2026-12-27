@@ -35,7 +35,8 @@ pub fn render_template(src: &str, vars: &BTreeMap<String, f64>) -> Result<String
             return Ok(out);
         };
         let expr = after[..end].trim();
-        let val = eval_expr(expr, vars).map_err(|e| format!("{e} (in template expr '{{{{ {expr} }}}}')"))?;
+        let val = eval_expr(expr, vars)
+            .map_err(|e| format!("{e} (in template expr '{{{{ {expr} }}}}')"))?;
         out.push_str(&fmt_num(val));
         rest = &after[end + 2..];
     }
@@ -44,31 +45,48 @@ pub fn render_template(src: &str, vars: &BTreeMap<String, f64>) -> Result<String
 }
 
 pub fn fmt_num(v: f64) -> String {
-    if !v.is_finite() { return "?".into(); }
+    if !v.is_finite() {
+        return "?".into();
+    }
     let r = v.round();
     if (v - r).abs() < 1e-9 && r.abs() < 1e15 {
         return format!("{}", r as i64);
     }
     let s = format!("{:.4}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" { "0".into() } else { s.to_string() }
+    if s == "-0" {
+        "0".into()
+    } else {
+        s.to_string()
+    }
 }
 
 pub fn gcd_i64(mut a: i64, mut b: i64) -> i64 {
-    a = a.abs(); b = b.abs();
-    while b != 0 { let r = a % b; a = b; b = r; }
+    a = a.abs();
+    b = b.abs();
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
     a
 }
 
 fn factorial(n: i64) -> f64 {
-    if n < 0 || n > 20 { return f64::NAN; }
+    if !(0..=20).contains(&n) {
+        return f64::NAN;
+    }
     let mut r = 1.0f64;
-    for i in 2..=n { r *= i as f64; }
+    for i in 2..=n {
+        r *= i as f64;
+    }
     r
 }
 
 fn comb_i64(n: i64, k: i64) -> f64 {
-    if k < 0 || k > n || n < 0 { return 0.0; }
+    if k < 0 || k > n || n < 0 {
+        return 0.0;
+    }
     let k = k.min(n - k);
     let mut r = 1.0f64;
     for i in 1..=k {
@@ -78,11 +96,15 @@ fn comb_i64(n: i64, k: i64) -> f64 {
 }
 
 fn modpow_i64(mut base: i64, mut exp: i64, m: i64) -> f64 {
-    if m <= 0 { return f64::NAN; }
+    if m <= 0 {
+        return f64::NAN;
+    }
     base = base.rem_euclid(m);
     let mut res = 1i64 % m;
     while exp > 0 {
-        if exp & 1 == 1 { res = (res * base).rem_euclid(m); }
+        if exp & 1 == 1 {
+            res = (res * base).rem_euclid(m);
+        }
         base = (base * base).rem_euclid(m);
         exp >>= 1;
     }
@@ -90,35 +112,48 @@ fn modpow_i64(mut base: i64, mut exp: i64, m: i64) -> f64 {
 }
 
 fn totient_i64(n: i64) -> f64 {
-    if n <= 0 { return 0.0; }
+    if n <= 0 {
+        return 0.0;
+    }
     let mut x = n;
     let mut result = n;
     let mut p = 2;
     while p * p <= x {
         if x % p == 0 {
-            while x % p == 0 { x /= p; }
+            while x % p == 0 {
+                x /= p;
+            }
             result -= result / p;
         }
         p += 1;
     }
-    if x > 1 { result -= result / x; }
+    if x > 1 {
+        result -= result / x;
+    }
     result as f64
 }
 
 fn divisor_count_i64(n: i64) -> f64 {
-    if n <= 0 { return 0.0; }
+    if n <= 0 {
+        return 0.0;
+    }
     let mut x = n;
     let mut count = 1i64;
     let mut p = 2;
     while p * p <= x {
         if x % p == 0 {
             let mut e = 0;
-            while x % p == 0 { x /= p; e += 1; }
+            while x % p == 0 {
+                x /= p;
+                e += 1;
+            }
             count *= e + 1;
         }
         p += 1;
     }
-    if x > 1 { count *= 2; }
+    if x > 1 {
+        count *= 2;
+    }
     count as f64
 }
 
@@ -130,10 +165,16 @@ struct Parser<'a> {
 
 impl<'a> Parser<'a> {
     fn new(src: &str, vars: &'a BTreeMap<String, f64>) -> Self {
-        Self { chars: src.chars().collect(), pos: 0, vars }
+        Self {
+            chars: src.chars().collect(),
+            pos: 0,
+            vars,
+        }
     }
     fn skip_ws(&mut self) {
-        while self.pos < self.chars.len() && self.chars[self.pos].is_whitespace() { self.pos += 1; }
+        while self.pos < self.chars.len() && self.chars[self.pos].is_whitespace() {
+            self.pos += 1;
+        }
     }
     fn peek(&mut self) -> Option<char> {
         self.skip_ws();
@@ -141,11 +182,16 @@ impl<'a> Parser<'a> {
     }
     fn parse_expr(&mut self) -> Result<f64, String> {
         let mut lhs = self.parse_term()?;
-        loop {
-            let Some(c) = self.peek() else { break };
+        while let Some(c) = self.peek() {
             match c {
-                '+' => { self.pos += 1; lhs += self.parse_term()?; }
-                '-' => { self.pos += 1; lhs -= self.parse_term()?; }
+                '+' => {
+                    self.pos += 1;
+                    lhs += self.parse_term()?;
+                }
+                '-' => {
+                    self.pos += 1;
+                    lhs -= self.parse_term()?;
+                }
                 _ => break,
             }
         }
@@ -153,12 +199,22 @@ impl<'a> Parser<'a> {
     }
     fn parse_term(&mut self) -> Result<f64, String> {
         let mut lhs = self.parse_unary()?;
-        loop {
-            let Some(c) = self.peek() else { break };
+        while let Some(c) = self.peek() {
             match c {
-                '*' => { self.pos += 1; lhs *= self.parse_unary()?; }
-                '/' => { self.pos += 1; let rhs = self.parse_unary()?; lhs /= rhs; }
-                '%' => { self.pos += 1; let rhs = self.parse_unary()?; lhs %= rhs; }
+                '*' => {
+                    self.pos += 1;
+                    lhs *= self.parse_unary()?;
+                }
+                '/' => {
+                    self.pos += 1;
+                    let rhs = self.parse_unary()?;
+                    lhs /= rhs;
+                }
+                '%' => {
+                    self.pos += 1;
+                    let rhs = self.parse_unary()?;
+                    lhs %= rhs;
+                }
                 _ => break,
             }
         }
@@ -166,8 +222,14 @@ impl<'a> Parser<'a> {
     }
     fn parse_unary(&mut self) -> Result<f64, String> {
         match self.peek() {
-            Some('-') => { self.pos += 1; Ok(-self.parse_unary()?) }
-            Some('+') => { self.pos += 1; self.parse_unary() }
+            Some('-') => {
+                self.pos += 1;
+                Ok(-self.parse_unary()?)
+            }
+            Some('+') => {
+                self.pos += 1;
+                self.parse_unary()
+            }
             _ => self.parse_power(),
         }
     }
@@ -189,13 +251,17 @@ impl<'a> Parser<'a> {
             self.pos += 1;
             let v = self.parse_expr()?;
             self.skip_ws();
-            if self.chars.get(self.pos) != Some(&')') { return Err("missing ')'".into()); }
+            if self.chars.get(self.pos) != Some(&')') {
+                return Err("missing ')'".into());
+            }
             self.pos += 1;
             return Ok(v);
         }
         if c.is_ascii_digit() || c == '.' {
             let start = self.pos;
-            while self.pos < self.chars.len() && (self.chars[self.pos].is_ascii_digit() || self.chars[self.pos] == '.') {
+            while self.pos < self.chars.len()
+                && (self.chars[self.pos].is_ascii_digit() || self.chars[self.pos] == '.')
+            {
                 self.pos += 1;
             }
             let s: String = self.chars[start..self.pos].iter().collect();
@@ -215,18 +281,28 @@ impl<'a> Parser<'a> {
                 let mut args = Vec::new();
                 loop {
                     self.skip_ws();
-                    if self.chars.get(self.pos) == Some(&')') { self.pos += 1; break; }
+                    if self.chars.get(self.pos) == Some(&')') {
+                        self.pos += 1;
+                        break;
+                    }
                     args.push(self.parse_expr()?);
                     self.skip_ws();
                     match self.chars.get(self.pos) {
-                        Some(&',') => { self.pos += 1; }
-                        Some(&')') => { self.pos += 1; break; }
+                        Some(&',') => {
+                            self.pos += 1;
+                        }
+                        Some(&')') => {
+                            self.pos += 1;
+                            break;
+                        }
                         _ => return Err(format!("bad function arguments for {name}")),
                     }
                 }
                 return call_fn(&name, &args);
             }
-            if let Some(v) = self.vars.get(&name) { return Ok(*v); }
+            if let Some(v) = self.vars.get(&name) {
+                return Ok(*v);
+            }
             return match name.as_str() {
                 "pi" => Ok(std::f64::consts::PI),
                 "tau" => Ok(std::f64::consts::TAU),
@@ -239,7 +315,11 @@ impl<'a> Parser<'a> {
 }
 
 fn call_fn(name: &str, args: &[f64]) -> Result<f64, String> {
-    let a = |i: usize| args.get(i).copied().ok_or_else(|| format!("{name}: missing arg {i}"));
+    let a = |i: usize| {
+        args.get(i)
+            .copied()
+            .ok_or_else(|| format!("{name}: missing arg {i}"))
+    };
     match name {
         "sqrt" => Ok(a(0)?.sqrt()),
         "cbrt" => Ok(a(0)?.cbrt()),
@@ -272,9 +352,20 @@ fn call_fn(name: &str, args: &[f64]) -> Result<f64, String> {
         "gcd" => Ok(gcd_i64(a(0)? as i64, a(1)? as i64) as f64),
         "lcm" => {
             let g = gcd_i64(a(0)? as i64, a(1)? as i64);
-            if g == 0 { Ok(0.0) } else { Ok(((a(0)? as i64 * a(1)? as i64) / g).abs() as f64) }
+            if g == 0 {
+                Ok(0.0)
+            } else {
+                Ok(((a(0)? as i64 * a(1)? as i64) / g).abs() as f64)
+            }
         }
-        "mod" => { let m = a(1)?; if m == 0.0 { Ok(f64::NAN) } else { Ok(a(0)?.rem_euclid(m)) } }
+        "mod" => {
+            let m = a(1)?;
+            if m == 0.0 {
+                Ok(f64::NAN)
+            } else {
+                Ok(a(0)?.rem_euclid(m))
+            }
+        }
         "modpow" => Ok(modpow_i64(a(0)? as i64, a(1)? as i64, a(2)? as i64)),
         "comb" => Ok(comb_i64(a(0)? as i64, a(1)? as i64)),
         "fact" => Ok(factorial(a(0)? as i64)),
@@ -282,9 +373,13 @@ fn call_fn(name: &str, args: &[f64]) -> Result<f64, String> {
         "divisors" => Ok(divisor_count_i64(a(0)? as i64)),
         "modinv" => {
             let (aa, m) = (a(0)? as i64, a(1)? as i64);
-            if m <= 0 { return Ok(f64::NAN); }
+            if m <= 0 {
+                return Ok(f64::NAN);
+            }
             for x in 1..m {
-                if (aa * x).rem_euclid(m) == 1 { return Ok(x as f64); }
+                if (aa * x).rem_euclid(m) == 1 {
+                    return Ok(x as f64);
+                }
             }
             Ok(f64::NAN)
         }
@@ -323,7 +418,13 @@ mod tests {
     #[test]
     fn templates_render() {
         let v = vars(&[("a", 3.0), ("s", 5.0)]);
-        assert_eq!(render_template("value {{s}} and {{s - a}}", &v).unwrap(), "value 5 and 2");
-        assert_eq!(render_template(r"\frac{ {{a}} }{s}", &v).unwrap(), r"\frac{ 3 }{s}");
+        assert_eq!(
+            render_template("value {{s}} and {{s - a}}", &v).unwrap(),
+            "value 5 and 2"
+        );
+        assert_eq!(
+            render_template(r"\frac{ {{a}} }{s}", &v).unwrap(),
+            r"\frac{ 3 }{s}"
+        );
     }
 }

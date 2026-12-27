@@ -2,6 +2,7 @@
 //! list → timed paper → instant check (YAML POST) → submit → diagnostic report.
 
 use crate::api;
+use crate::persist;
 use crate::state::AppCtx;
 use crate::ui::RichText;
 use dioxus::prelude::*;
@@ -12,24 +13,40 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
 #[serde(default)]
 struct ExamSummary {
-    id: String, title: String, subtitle: String, description: String, source: String,
-    duration_minutes: u32, difficulty: String, accent: Option<String>, topics: Vec<String>,
+    id: String,
+    title: String,
+    subtitle: String,
+    description: String,
+    source: String,
+    duration_minutes: u32,
+    difficulty: String,
+    accent: Option<String>,
+    topics: Vec<String>,
     question_count: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default)]
-struct ExamsList { exams: Vec<ExamSummary> }
+struct ExamsList {
+    exams: Vec<ExamSummary>,
+}
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
 #[serde(default)]
-struct FormulaSection { title: String, lines: Vec<String> }
+struct FormulaSection {
+    title: String,
+    lines: Vec<String>,
+}
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default)]
 struct PublicQuestion {
-    id: String, topic: String, skill: String, difficulty: String,
-    #[serde(rename = "type")] qtype: String,
+    id: String,
+    topic: String,
+    skill: String,
+    difficulty: String,
+    #[serde(rename = "type")]
+    qtype: String,
     prompt: String,
     figure: Option<String>,
     hints: Vec<String>,
@@ -39,53 +56,108 @@ struct PublicQuestion {
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default)]
 struct PublicExam {
-    id: String, title: String, subtitle: String, description: String, source: String,
-    duration_minutes: u32, difficulty: String, accent: Option<String>, topics: Vec<String>,
-    question_count: usize, formula_sheet: Vec<FormulaSection>, questions: Vec<PublicQuestion>,
+    id: String,
+    title: String,
+    subtitle: String,
+    description: String,
+    source: String,
+    duration_minutes: u32,
+    difficulty: String,
+    accent: Option<String>,
+    topics: Vec<String>,
+    question_count: usize,
+    formula_sheet: Vec<FormulaSection>,
+    questions: Vec<PublicQuestion>,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
 #[serde(default)]
-struct CheckResponse {
-    question_id: String, correct: bool, expected_display: String, expected_choice_index: Option<usize>,
-    your_display: String, solution: String, suggestion: String, skill: String, topic: String,
+pub(crate) struct CheckResponse {
+    question_id: String,
+    correct: bool,
+    expected_display: String,
+    expected_choice_index: Option<usize>,
+    your_display: String,
+    solution: String,
+    suggestion: String,
+    skill: String,
+    topic: String,
 }
 
 #[derive(Clone, Debug, Serialize, Default)]
 #[serde(default)]
-struct CheckRequest { question_id: String, answer: String }
+struct CheckRequest {
+    question_id: String,
+    answer: String,
+}
 
 #[derive(Clone, Debug, Serialize, Default)]
 #[serde(default)]
-struct SubmitRequest { answers: BTreeMap<String, String>, elapsed_secs: Option<u64> }
-
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
-#[serde(default)]
-struct TopicStat { topic: String, correct: u32, total: u32, pct: f64 }
-
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
-#[serde(default)]
-struct Suggestion { title: String, body: String, action_kind: String, action_target: String, action_label: String }
-
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
-#[serde(default)]
-struct ReportQuestion {
-    id: String, topic: String, skill: String, difficulty: String, prompt: String,
-    your_answer: String, correct: bool, answered: bool, expected_display: String,
-    expected_choice_index: Option<usize>, options: Option<Vec<String>>, solution: String, suggestion: String,
+struct SubmitRequest {
+    answers: BTreeMap<String, String>,
+    elapsed_secs: Option<u64>,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
 #[serde(default)]
-struct ExamReport {
-    exam_id: String, title: String, subtitle: String, total: usize, correct_count: u32,
-    answered_count: u32, skipped_count: u32, score_pct: f64, elapsed_secs: u64, duration_secs: u64,
-    rank: String, rank_tier: String, by_topic: Vec<TopicStat>, suggestions: Vec<Suggestion>,
+pub(crate) struct TopicStat {
+    topic: String,
+    correct: u32,
+    total: u32,
+    pct: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
+#[serde(default)]
+pub(crate) struct Suggestion {
+    title: String,
+    body: String,
+    action_kind: String,
+    action_target: String,
+    action_label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
+#[serde(default)]
+pub(crate) struct ReportQuestion {
+    id: String,
+    topic: String,
+    skill: String,
+    difficulty: String,
+    prompt: String,
+    your_answer: String,
+    correct: bool,
+    answered: bool,
+    expected_display: String,
+    expected_choice_index: Option<usize>,
+    options: Option<Vec<String>>,
+    solution: String,
+    suggestion: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
+#[serde(default)]
+pub(crate) struct ExamReport {
+    exam_id: String,
+    title: String,
+    subtitle: String,
+    total: usize,
+    correct_count: u32,
+    answered_count: u32,
+    skipped_count: u32,
+    score_pct: f64,
+    elapsed_secs: u64,
+    duration_secs: u64,
+    rank: String,
+    rank_tier: String,
+    by_topic: Vec<TopicStat>,
+    suggestions: Vec<Suggestion>,
     questions: Vec<ReportQuestion>,
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
-struct AnswerState {
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct AnswerState {
     raw: String,
     checked: bool,
     correct: Option<bool>,
@@ -102,20 +174,35 @@ pub fn ExamsHub() -> Element {
     let mut error = use_signal(|| Option::<String>::None);
     use_future(move || async move {
         match api::api_get_yaml("/api/exams").await {
-            Ok(raw) => match serde_yaml::from_str::<ExamsList>(&raw) {
-                Ok(list) => { exams.set(list.exams); loading.set(false); }
-                Err(e) => { error.set(Some(format!("Invalid exams YAML: {e}"))); loading.set(false); }
+            Ok(raw) => match serde_yaml_ng::from_str::<ExamsList>(&raw) {
+                Ok(list) => {
+                    exams.set(list.exams);
+                    loading.set(false);
+                }
+                Err(e) => {
+                    error.set(Some(format!("Invalid exams YAML: {e}")));
+                    loading.set(false);
+                }
             },
-            Err(e) => { error.set(Some(e)); loading.set(false); }
+            Err(e) => {
+                error.set(Some(e));
+                loading.set(false);
+            }
         }
     });
     let list = exams();
     let total_q: usize = list.iter().map(|e| e.question_count).sum();
     let attempts = save.exams.attempts.len();
-    let avg_best = if save.exams.bests.is_empty() { None } else {
+    let avg_best = if save.exams.bests.is_empty() {
+        None
+    } else {
         Some(save.exams.bests.values().map(|b| b.pct).sum::<f64>() / save.exams.bests.len() as f64)
     };
-    let best_text = if let Some(v) = avg_best { format!("{v:.0}%") } else { "—".into() };
+    let best_text = if let Some(v) = avg_best {
+        format!("{v:.0}%")
+    } else {
+        "—".into()
+    };
     rsx! {
         div { class: "page exams-page",
             header { class: "quiet-head",
@@ -180,23 +267,34 @@ pub fn ExamsHub() -> Element {
 }
 
 fn submit_exam(
-    ctx: AppCtx, id: String, exam: PublicExam,
+    ctx: AppCtx,
+    id: String,
+    exam: PublicExam,
     answers: Signal<BTreeMap<String, AnswerState>>,
-    mut report: Signal<Option<ExamReport>>, mut submitting: Signal<bool>,
+    mut report: Signal<Option<ExamReport>>,
+    mut submitting: Signal<bool>,
     started_at: f64,
 ) {
-    if submitting() || report.read().is_some() { return; }
+    if submitting() || report.read().is_some() {
+        return;
+    }
     submitting.set(true);
-    let map: BTreeMap<String, String> = answers.read().iter()
+    let map: BTreeMap<String, String> = answers
+        .read()
+        .iter()
         .filter(|(_, a)| !a.raw.trim().is_empty())
-        .map(|(k, a)| (k.clone(), a.raw.trim().to_string())).collect();
-    let req = SubmitRequest { answers: map, elapsed_secs: Some(((api::now_ms() - started_at) / 1000.0).max(0.0) as u64) };
-    let yaml = serde_yaml::to_string(&req).unwrap_or_default();
+        .map(|(k, a)| (k.clone(), a.raw.trim().to_string()))
+        .collect();
+    let req = SubmitRequest {
+        answers: map,
+        elapsed_secs: Some(((api::now_ms() - started_at) / 1000.0).max(0.0) as u64),
+    };
+    let yaml = serde_yaml_ng::to_string(&req).unwrap_or_default();
     let id_c = id.clone();
     let _ = exam;
     spawn(async move {
         match api::api_post_yaml(&format!("/api/exams/{id_c}/submit"), &yaml).await {
-            Ok(raw) => match serde_yaml::from_str::<ExamReport>(&raw) {
+            Ok(raw) => match serde_yaml_ng::from_str::<ExamReport>(&raw) {
                 Ok(rep) => {
                     let day = ctx.day.read().clone();
                     let exam_id = rep.exam_id.clone();
@@ -215,9 +313,15 @@ fn submit_exam(
                     report.set(Some(rep));
                     submitting.set(false);
                 }
-                Err(e) => { ctx.notify(format!("Invalid report YAML: {e}")); submitting.set(false); }
+                Err(e) => {
+                    ctx.notify(format!("Invalid report YAML: {e}"));
+                    submitting.set(false);
+                }
             },
-            Err(e) => { ctx.notify(format!("Submit failed: {e}")); submitting.set(false); }
+            Err(e) => {
+                ctx.notify(format!("Submit failed: {e}"));
+                submitting.set(false);
+            }
         }
     });
 }
@@ -229,42 +333,104 @@ fn action_hash(kind: &str, target: &str) -> String {
         "lab" => format!("#/labs/{target}"),
         "unit" => format!("#/calculus/{target}"),
         "recipe" => format!("#/studio/{target}"),
-        "quiz" => format!("#/practice/quiz"),
+        "quiz" => "#/practice/quiz".to_string(),
         _ => "#/practice".into(),
     }
 }
 
 #[component]
-pub fn ExamPlayerView(id: String) -> Element {
+pub fn ExamPlayerView(id: String, #[props(default)] run: String) -> Element {
     let ctx = use_context::<AppCtx>();
+    let session_key = persist::exam_session_key(&id, &run);
+    let restored = use_hook(|| persist::load_exam_snapshot(&session_key));
+    let restored_idx = restored.as_ref().map(|s| s.idx).unwrap_or(0);
+    let restored_answers = restored
+        .as_ref()
+        .map(|s| s.answers.clone())
+        .unwrap_or_default();
+    let restored_remaining = restored.as_ref().and_then(|s| s.remaining_secs);
+    let restored_report = restored.as_ref().and_then(|s| s.report.clone());
+    let restored_started = restored
+        .as_ref()
+        .map(|s| s.started_at_ms)
+        .filter(|v| *v > 0.0);
     let mut exam = use_signal(|| Option::<PublicExam>::None);
     let mut loading = use_signal(|| true);
     let mut error = use_signal(|| Option::<String>::None);
-    let mut idx = use_signal(|| 0usize);
-    let mut answers = use_signal(BTreeMap::<String, AnswerState>::new);
-    let mut remaining = use_signal(|| Option::<f64>::None);
-    let report = use_signal(|| Option::<ExamReport>::None);
+    let mut idx = use_signal(move || restored_idx);
+    let mut answers = use_signal(move || restored_answers);
+    let mut remaining = use_signal(move || restored_remaining);
+    let report = use_signal(move || restored_report);
     let submitting = use_signal(|| false);
     let mut checking = use_signal(|| false);
     let mut show_confirm = use_signal(|| false);
-    let started_at = use_hook(api::now_ms);
+    let started_at = use_hook(move || restored_started.unwrap_or_else(api::now_ms));
 
     let id_load = id.clone();
     use_future(move || {
         let id_load = id_load.clone();
         async move {
             match api::api_get_yaml(&format!("/api/exams/{id_load}")).await {
-                Ok(raw) => match serde_yaml::from_str::<PublicExam>(&raw) {
+                Ok(raw) => match serde_yaml_ng::from_str::<PublicExam>(&raw) {
                     Ok(ex) => {
-                        remaining.set(Some((ex.duration_minutes * 60) as f64));
+                        if remaining.read().is_none() {
+                            remaining.set(Some((ex.duration_minutes * 60) as f64));
+                        }
+                        if idx() >= ex.questions.len() {
+                            idx.set(0);
+                        }
                         exam.set(Some(ex));
                         loading.set(false);
                     }
-                    Err(e) => { error.set(Some(format!("Invalid exam YAML: {e}"))); loading.set(false); }
+                    Err(e) => {
+                        error.set(Some(format!("Invalid exam YAML: {e}")));
+                        loading.set(false);
+                    }
                 },
-                Err(e) => { error.set(Some(e)); loading.set(false); }
+                Err(e) => {
+                    error.set(Some(e));
+                    loading.set(false);
+                }
             }
         }
+    });
+
+    // Persist in-progress paper state across reloads. Fingerprint avoids
+    // rewriting on every 250 ms tick; answer/idx changes and 1 s timer buckets
+    // still flush immediately.
+    let persist_key = session_key.clone();
+    let persist_exam_id = id.clone();
+    let last_persisted = use_hook(|| std::rc::Rc::new(std::cell::RefCell::new(None::<String>)));
+    use_effect(move || {
+        let ready = !loading();
+        let report_val = report.read().clone();
+        let idx_val = idx();
+        let answers_val = answers.read().clone();
+        let rem_val = remaining();
+        if !ready {
+            return;
+        }
+        if report_val.is_some() {
+            persist::clear_exam_snapshot(&persist_key);
+            return;
+        }
+        let bucket = rem_val.map(|v| v.ceil() as i64);
+        let fp = format!("{}|{:?}|{:?}", idx_val, bucket, answers_val);
+        if last_persisted.borrow().as_deref() == Some(fp.as_str()) {
+            return;
+        }
+        *last_persisted.borrow_mut() = Some(fp);
+        persist::save_exam_snapshot(&persist::ExamSessionSnapshot {
+            schema: persist::SESSION_SCHEMA.into(),
+            version: persist::SESSION_VERSION,
+            key: persist_key.clone(),
+            exam_id: persist_exam_id.clone(),
+            idx: idx_val,
+            answers: answers_val,
+            remaining_secs: rem_val,
+            started_at_ms: started_at,
+            report: None,
+        });
     });
 
     // Countdown
@@ -274,18 +440,30 @@ pub fn ExamPlayerView(id: String) -> Element {
         async move {
             loop {
                 TimeoutFuture::new(250).await;
-                if report.read().is_some() { break; }
+                if report.read().is_some() {
+                    break;
+                }
                 let mut fire = false;
                 let cur = *remaining.read();
                 if let Some(v) = cur {
                     let nv = (v - 0.25).max(0.0);
                     remaining.set(Some(nv));
-                    if nv <= 0.0 { fire = true; }
+                    if nv <= 0.0 {
+                        fire = true;
+                    }
                 }
                 if fire {
                     if let Some(ex) = exam.read().clone() {
                         ctx.notify("Time is up — submitting your YAML paper");
-                        submit_exam(ctx, id_timer.clone(), ex, answers, report, submitting, started_at);
+                        submit_exam(
+                            ctx,
+                            id_timer.clone(),
+                            ex,
+                            answers,
+                            report,
+                            submitting,
+                            started_at,
+                        );
                     }
                     break;
                 }
@@ -295,14 +473,19 @@ pub fn ExamPlayerView(id: String) -> Element {
 
     let id_check = id.clone();
     let do_check = move |qid: String, raw: String| {
-        if checking() { return; }
+        if checking() {
+            return;
+        }
         checking.set(true);
-        let req = CheckRequest { question_id: qid.clone(), answer: raw.clone() };
-        let yaml = serde_yaml::to_string(&req).unwrap_or_default();
+        let req = CheckRequest {
+            question_id: qid.clone(),
+            answer: raw.clone(),
+        };
+        let yaml = serde_yaml_ng::to_string(&req).unwrap_or_default();
         let id_c = id_check.clone();
         spawn(async move {
             match api::api_post_yaml(&format!("/api/exams/{id_c}/check"), &yaml).await {
-                Ok(resp) => match serde_yaml::from_str::<CheckResponse>(&resp) {
+                Ok(resp) => match serde_yaml_ng::from_str::<CheckResponse>(&resp) {
                     Ok(fb) => {
                         let mut map = answers.write();
                         let entry = map.entry(qid.clone()).or_default();
@@ -312,9 +495,15 @@ pub fn ExamPlayerView(id: String) -> Element {
                         entry.feedback = Some(fb);
                         checking.set(false);
                     }
-                    Err(e) => { ctx.notify(format!("Invalid check YAML: {e}")); checking.set(false); }
+                    Err(e) => {
+                        ctx.notify(format!("Invalid check YAML: {e}"));
+                        checking.set(false);
+                    }
                 },
-                Err(e) => { ctx.notify(format!("Check failed: {e}")); checking.set(false); }
+                Err(e) => {
+                    ctx.notify(format!("Check failed: {e}"));
+                    checking.set(false);
+                }
             }
         });
     };
@@ -342,8 +531,15 @@ pub fn ExamPlayerView(id: String) -> Element {
         let perfect = rep.total > 0 && rep.correct_count as usize == rep.total;
         let report_accent = ex.accent.clone().unwrap_or_else(|| "#3B63F6".into());
         let report_style = format!("--accent:{report_accent};");
-        let score_pill = format!("Score {:.1}% · rank {} ({})", rep.score_pct, rep.rank, rep.rank_tier);
-        let score_line = if rep.score_pct >= 70.0 { "is-pass" } else { "is-fail" };
+        let score_pill = format!(
+            "Score {:.1}% · rank {} ({})",
+            rep.score_pct, rep.rank, rep.rank_tier
+        );
+        let score_line = if rep.score_pct >= 70.0 {
+            "is-pass"
+        } else {
+            "is-fail"
+        };
         let suggestions = rep.suggestions.clone();
         let questions = rep.questions.clone();
         let by_topic = rep.by_topic.clone();
@@ -444,7 +640,9 @@ pub fn ExamPlayerView(id: String) -> Element {
     let qid = q.id.clone();
     let state = answers.read().get(&qid).cloned().unwrap_or_default();
     let accent = ex.accent.clone().unwrap_or_else(|| "#3B63F6".into());
-    let secs = remaining().unwrap_or((ex.duration_minutes * 60) as f64).max(0.0) as u32;
+    let secs = remaining()
+        .unwrap_or((ex.duration_minutes * 60) as f64)
+        .max(0.0) as u32;
     let clock = format!("{:02}:{:02}", secs / 60, secs % 60);
     let timer_low = secs <= 60;
     let checked = state.checked;
@@ -454,9 +652,17 @@ pub fn ExamPlayerView(id: String) -> Element {
     let raw_val = state.raw.clone();
     let hint_open = state.hint_open;
     let hints = q.hints.clone();
-    let answered_count = answers.read().values().filter(|a| !a.raw.trim().is_empty()).count();
+    let answered_count = answers
+        .read()
+        .values()
+        .filter(|a| !a.raw.trim().is_empty())
+        .count();
 
-    let mut go_prev = move || { if idx() > 0 { idx.set(idx() - 1); } };
+    let mut go_prev = move || {
+        if idx() > 0 {
+            idx.set(idx() - 1);
+        }
+    };
 
     rsx! {
         div { class: "runner-view exam-player-view", style: "--accent:{accent};",

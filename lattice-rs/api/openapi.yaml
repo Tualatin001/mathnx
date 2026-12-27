@@ -4,8 +4,11 @@ info:
   version: 0.4.0
   description: |
     Every endpoint speaks YAML (`Content-Type: application/yaml`, `Accept: application/yaml`).
-    Errors return `{ error: string }` with an HTTP 4xx/5xx status.
-    Interactive clients also generate tasks locally from the same embedded YAML if this API is offline.
+    Requests use strict typed YAML extractors: unknown fields are rejected (400), wrong media types return 415, and
+    bodies are capped at 64 KiB (413; saves 256 KiB). Errors return `{ error: string }` YAML with an HTTP 4xx/5xx status.
+    All responses carry CSP + security headers; static files are canonicalized inside dist/ only.
+    Interactive clients generate tasks locally from the same embedded YAML if this API is offline, and persist
+    in-progress quiz/daily/exam/blitz sessions as versioned YAML localStorage snapshots across reloads.
 servers:
   - url: http://127.0.0.1:4180
 tags:

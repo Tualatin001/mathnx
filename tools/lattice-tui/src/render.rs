@@ -17,7 +17,9 @@ fn as_i64(v: &Value) -> i64 {
 }
 
 fn as_vec_i64(v: Option<&Value>) -> Vec<i64> {
-    v.and_then(|x| x.as_array()).map(|a| a.iter().map(as_i64).collect()).unwrap_or_default()
+    v.and_then(|x| x.as_array())
+        .map(|a| a.iter().map(as_i64).collect())
+        .unwrap_or_default()
 }
 
 fn as_matrix(v: Option<&Value>) -> Vec<Vec<i64>> {
@@ -27,11 +29,17 @@ fn as_matrix(v: Option<&Value>) -> Vec<Vec<i64>> {
 }
 
 pub fn vec_inline(v: &[i64]) -> String {
-    format!("({})", v.iter().map(|x| um(*x)).collect::<Vec<_>>().join(", "))
+    format!(
+        "({})",
+        v.iter().map(|x| um(*x)).collect::<Vec<_>>().join(", ")
+    )
 }
 
 pub fn matrix_inline(m: &[Vec<i64>]) -> String {
-    let rows: Vec<String> = m.iter().map(|r| r.iter().map(|x| um(*x)).collect::<Vec<_>>().join(" ")).collect();
+    let rows: Vec<String> = m
+        .iter()
+        .map(|r| r.iter().map(|x| um(*x)).collect::<Vec<_>>().join(" "))
+        .collect();
     format!("[{}]", rows.join("; "))
 }
 
@@ -41,7 +49,10 @@ pub fn matrix_rows(m: &[Vec<i64>], bars: bool) -> Vec<String> {
     }
     let cols = m.iter().map(|r| r.len()).max().unwrap_or(0);
     let mut widths = vec![0usize; cols];
-    let cells: Vec<Vec<String>> = m.iter().map(|r| r.iter().map(|x| um(*x)).collect()).collect();
+    let cells: Vec<Vec<String>> = m
+        .iter()
+        .map(|r| r.iter().map(|x| um(*x)).collect())
+        .collect();
     for row in &cells {
         for (j, c) in row.iter().enumerate() {
             widths[j] = widths[j].max(c.chars().count());
@@ -113,7 +124,10 @@ fn system_lines(task: &Task) -> Vec<String> {
             if coef == 0 {
                 continue;
             }
-            let var = vars.get(ci).cloned().unwrap_or_else(|| format!("x{}", ci + 1));
+            let var = vars
+                .get(ci)
+                .cloned()
+                .unwrap_or_else(|| format!("x{}", ci + 1));
             let abs = coef.abs();
             let term = if abs == 1 { var } else { format!("{abs}{var}") };
             if lhs.is_empty() {
@@ -133,12 +147,27 @@ fn system_lines(task: &Task) -> Vec<String> {
             lhs = "0".into();
         }
         let r = rhs.get(ri).copied().unwrap_or(0);
-        let rhs_text = if r < 0 { format!("−{}", -r) } else { r.to_string() };
+        let rhs_text = if r < 0 {
+            format!("−{}", -r)
+        } else {
+            r.to_string()
+        };
         rows.push((lhs, rhs_text));
     }
-    let max_lhs = rows.iter().map(|(l, _)| l.chars().count()).max().unwrap_or(0);
+    let max_lhs = rows
+        .iter()
+        .map(|(l, _)| l.chars().count())
+        .max()
+        .unwrap_or(0);
     rows.iter()
-        .map(|(l, r)| format!("  {}{} = {}", " ".repeat(max_lhs.saturating_sub(l.chars().count())), l, r))
+        .map(|(l, r)| {
+            format!(
+                "  {}{} = {}",
+                " ".repeat(max_lhs.saturating_sub(l.chars().count())),
+                l,
+                r
+            )
+        })
         .collect()
 }
 
@@ -152,18 +181,36 @@ pub fn task_lines(task: &Task) -> Vec<String> {
             matrix_rows(&m, true)
                 .into_iter()
                 .enumerate()
-                .map(|(i, line)| if i == 0 { format!("det {line}") } else { format!("    {line}") })
+                .map(|(i, line)| {
+                    if i == 0 {
+                        format!("det {line}")
+                    } else {
+                        format!("    {line}")
+                    }
+                })
                 .collect()
         }
-        "scalar_vec" => vec![format!("{} · {}", um(as_i64(d.get("scalar").unwrap_or(&Value::Null))), vec_inline(&as_vec_i64(d.get("vector"))))],
+        "scalar_vec" => vec![format!(
+            "{} · {}",
+            um(as_i64(d.get("scalar").unwrap_or(&Value::Null))),
+            vec_inline(&as_vec_i64(d.get("vector")))
+        )],
         "dot" | "cross" => {
             let sep = if task.kind == "dot" { "·" } else { "×" };
-            vec![format!("{} {} {}", vec_inline(&as_vec_i64(d.get("u"))), sep, vec_inline(&as_vec_i64(d.get("v"))))]
+            vec![format!(
+                "{} {} {}",
+                vec_inline(&as_vec_i64(d.get("u"))),
+                sep,
+                vec_inline(&as_vec_i64(d.get("v")))
+            )]
         }
         "matvec" => {
             let m = as_matrix(d.get("matrix"));
             let v = as_vec_i64(d.get("vector"));
-            let col = format!("[{}]", v.iter().map(|x| um(*x)).collect::<Vec<_>>().join("; "));
+            let col = format!(
+                "[{}]",
+                v.iter().map(|x| um(*x)).collect::<Vec<_>>().join("; ")
+            );
             vec![format!("{} · {}", matrix_inline(&m), col)]
         }
         "matmul" => {
@@ -171,14 +218,34 @@ pub fn task_lines(task: &Task) -> Vec<String> {
             let b = as_matrix(d.get("b"));
             vec![format!("{} · {}", matrix_inline(&a), matrix_inline(&b))]
         }
-        "arithmetic" => vec![d.get("text").and_then(|v| v.as_str()).unwrap_or(&task.title).to_string()],
-        "mod" => vec![format!("{} mod {}", um(as_i64(d.get("a").unwrap_or(&Value::Null))), um(as_i64(d.get("m").unwrap_or(&Value::Null))))],
-        "gcd" => vec![format!("gcd({}, {})", um(as_i64(d.get("a").unwrap_or(&Value::Null))), um(as_i64(d.get("b").unwrap_or(&Value::Null))))],
-        "percent" => vec![format!("{}% of {}", um(as_i64(d.get("p").unwrap_or(&Value::Null))), um(as_i64(d.get("n").unwrap_or(&Value::Null))))],
+        "arithmetic" => vec![
+            d.get("text")
+                .and_then(|v| v.as_str())
+                .unwrap_or(&task.title)
+                .to_string(),
+        ],
+        "mod" => vec![format!(
+            "{} mod {}",
+            um(as_i64(d.get("a").unwrap_or(&Value::Null))),
+            um(as_i64(d.get("m").unwrap_or(&Value::Null)))
+        )],
+        "gcd" => vec![format!(
+            "gcd({}, {})",
+            um(as_i64(d.get("a").unwrap_or(&Value::Null))),
+            um(as_i64(d.get("b").unwrap_or(&Value::Null)))
+        )],
+        "percent" => vec![format!(
+            "{}% of {}",
+            um(as_i64(d.get("p").unwrap_or(&Value::Null))),
+            um(as_i64(d.get("n").unwrap_or(&Value::Null)))
+        )],
         "quat_add" | "quat_mul" => {
             let q = as_vec_i64(d.get("q"));
             let r = as_vec_i64(d.get("r"));
-            vec![format!("q = {}", quat_text(&q)), format!("r = {}", quat_text(&r))]
+            vec![
+                format!("q = {}", quat_text(&q)),
+                format!("r = {}", quat_text(&r)),
+            ]
         }
         _ => {
             if let Some(expr) = d.get("expr").and_then(|v| v.as_str()) {
@@ -202,7 +269,11 @@ pub fn fields_guide(task: &Task) -> String {
 }
 
 pub fn expected_display(expected: &[i64]) -> String {
-    expected.iter().map(|v| um(*v)).collect::<Vec<_>>().join(", ")
+    expected
+        .iter()
+        .map(|v| um(*v))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 #[cfg(test)]
@@ -216,7 +287,10 @@ mod tests {
             let t = task_preview(mode, 2, 42).unwrap();
             let lines = task_lines(&t.task);
             assert!(!lines.is_empty(), "mode {mode} rendered no lines");
-            assert!(lines.iter().all(|l| !l.trim().is_empty()), "mode {mode}: {lines:?}");
+            assert!(
+                lines.iter().all(|l| !l.trim().is_empty()),
+                "mode {mode}: {lines:?}"
+            );
         }
     }
 

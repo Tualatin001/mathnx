@@ -29,7 +29,8 @@ lattice-rs/
 │   ├── core/                    lattice-core: model · data · schema · quiz · save · legacy · labs · expr · eval · rng · api
 │   ├── server/                  lattice-server: axum YAML API + static host + save sync + shared engine
 │   └── web/                     lattice-web: Dioxus/WASM UI (14 views/components, 14 SVG animations)
-├── scripts/build.sh             cargo → wasm-bindgen → dist/ (CSS + fonts + index.html)
+├── xtask/                       single build path (`cargo xtask build`): wasm → wasm-bindgen → dist/
+├── scripts/build.sh             compatibility wrapper around `cargo xtask build`
 ├── scripts/check_drift.py + dump_js.mjs   schema, canonical↔legacy drift and scope check
 ├── assets/fonts/                self-hosted Fraunces · Manrope · JetBrains Mono
 ├── saves/                       runtime per-profile YAML saves (gitignored)
@@ -40,27 +41,32 @@ lattice-rs/
 
 ## Build & run
 
-```bash
-cd lattice-rs
+The repository root pins the toolchain (`rust-toolchain.toml`: Rust **1.100.1**, rustfmt, clippy, wasm32 target). `wasm-bindgen-cli` must match the `wasm-bindgen` version in `Cargo.lock` (**0.2.130**) — xtask verifies this and has no harness-specific fallbacks.
 
-# 1) wasm-bindgen-cli 0.2.130 must be available (cargo install wasm-bindgen-cli --version 0.2.130)
-./scripts/build.sh                       # wasm release + bindgen + dist/
-cargo run -p lattice-server --offline    # http://127.0.0.1:4180
+```bash
+# once (matches Cargo.lock)
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+cd /opt/goinfre/julianal/math/lattice-rs
+cargo xtask build                         # single build path: wasm release + bindgen + dist/ assets + boot.js
+cargo run -p lattice-server --locked      # http://127.0.0.1:4180
+cargo xtask check-bindgen                 # verify the CLI version matches Cargo.lock
 
 # options
 ./target/debug/lattice-server --port 4180 --dist ./dist --saves ./saves
 ```
 
+`lattice-server` validates all canonical YAML assets and required `dist/` files at startup, fails with an itemized diagnostic if anything is missing/corrupt, serves static files with canonicalized path/symlink containment, and sends CSP + hardening headers on every response. Request bodies go through strict typed YAML extractors: YAML `Content-Type` required (415 otherwise), unknown fields rejected, 64 KiB general / 256 KiB save limits (413), structured YAML errors for API and static failures. In-progress Auto Quiz, Daily Mix, Exam Hall and Blitz sessions persist to versioned YAML localStorage snapshots (`lattice.rs.session.*.v1`) and restore across reload.
+
 Tests / checks:
 
 ```bash
-cargo test --offline -p lattice-core      # 30 tests: YAML schemas/assets, templates, curated, paths, saves, legacy migration, expr, labs
-cargo test --offline -p lattice-engine    # 17 tests: shared blitz, exams, linalg, TeX
-cargo test --offline -p lattice-server    # 4 tests: save revisions/conflicts/profiles + legacy file upgrade
-cargo test --offline                      # whole workspace
-python3 scripts/check_drift.py            # schema headers + canonical↔legacy drift + scope coverage
-cargo test --offline --manifest-path ../server/Cargo.toml
-cargo test --offline --manifest-path ../tools/lattice-tui/Cargo.toml
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked           # core + engine + server + web + xtask
+python3 scripts/check_drift.py            # schema headers + API/schema YAML + canonical↔legacy drift + scope
+# from repo root:
+node --test tests/*.test.mjs              # Node engine + session/SVG/copy regressions
+node tests/e2e.mjs                        # real Chromium E2E for both editions
 ```
 
 Shared-engine consumers (all three use `lattice-engine` and canonical `data/exams.yaml`):

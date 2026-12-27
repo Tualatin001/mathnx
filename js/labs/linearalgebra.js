@@ -188,6 +188,8 @@ const FORMULAS = [
   'singular ⇔ det A = 0 ⇔ columns dependent',
 ];
 
+let laSvgSeq = 0;
+
 export function mountLinearAlgebraLab(root, ctx, lab) {
   let destroyed = false;
   let category = 'determinants';
@@ -294,12 +296,14 @@ export function mountLinearAlgebraLab(root, ctx, lab) {
     const P = (x, y) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`;
     const eig = eigenInfo();
     const accent = lab.color;
+    const uid = ++laSvgSeq;
+    const clipId = `la-clip-${uid}`, coralId = `la-arrow-coral-${uid}`, greenId = `la-arrow-green-${uid}`;
     let g = '';
-    g += `<defs><clipPath id="la-clip"><rect x="12" y="12" width="736" height="446" rx="20"/></clipPath>
-      <marker id="la-arrow-coral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#FF6B4A"/></marker>
-      <marker id="la-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0E9E7B"/></marker></defs>`;
+    g += `<defs><clipPath id="${clipId}"><rect x="12" y="12" width="736" height="446" rx="20"/></clipPath>
+      <marker id="${coralId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#FF6B4A"/></marker>
+      <marker id="${greenId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0E9E7B"/></marker></defs>`;
     g += `<rect x="12" y="12" width="736" height="446" rx="20" class="lab-svg-panel"/>`;
-    g += `<g clip-path="url(#la-clip)">`;
+    g += `<g clip-path="url(#${clipId})">`;
     // transformed lattice lines
     for (let k = -5; k <= 5; k++) {
       // image of vertical line x=k: endpoints (k,-5) and (k,5)
@@ -337,8 +341,8 @@ export function mountLinearAlgebraLab(root, ctx, lab) {
     }
     // basis vectors
     const ox = X(0), oy = Y(0);
-    g += `<line x1="${ox}" y1="${oy}" x2="${X(a).toFixed(1)}" y2="${Y(c).toFixed(1)}" stroke="#FF6B4A" stroke-width="3.2" stroke-linecap="round" marker-end="url(#la-arrow-coral)"/>`;
-    g += `<line x1="${ox}" y1="${oy}" x2="${X(b).toFixed(1)}" y2="${Y(d).toFixed(1)}" stroke="#0E9E7B" stroke-width="3.2" stroke-linecap="round" marker-end="url(#la-arrow-green)"/>`;
+    g += `<line x1="${ox}" y1="${oy}" x2="${X(a).toFixed(1)}" y2="${Y(c).toFixed(1)}" stroke="#FF6B4A" stroke-width="3.2" stroke-linecap="round" marker-end="url(#${coralId})"/>`;
+    g += `<line x1="${ox}" y1="${oy}" x2="${X(b).toFixed(1)}" y2="${Y(d).toFixed(1)}" stroke="#0E9E7B" stroke-width="3.2" stroke-linecap="round" marker-end="url(#${greenId})"/>`;
     g += `<circle cx="${ox}" cy="${oy}" r="5" fill="var(--ink)"/>`;
     // labels
     g += `<text x="${X(a * 0.55 + 0.15).toFixed(1)}" y="${Y(c * 0.55 + 0.28).toFixed(1)}" class="la-vec-label" style="fill:#FF6B4A">Ae₁ = (${fmt(a, 1)}, ${fmt(c, 1)})</text>`;

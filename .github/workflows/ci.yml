@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Rust, YAML, WASM & browser E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain (1.100.1)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            lattice-rs -> lattice-rs/target
+            server -> server/target
+            tools/lattice-tui -> tools/lattice-tui/target
+
+      - name: Install pinned wasm-bindgen-cli (matches Cargo.lock: 0.2.130)
+        run: |
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          wasm-bindgen --version
+
+      - name: Setup Python (PyYAML for drift/schema validation)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --disable-pip-version-check pyyaml
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check formatting
+        run: |
+          cargo fmt --manifest-path lattice-rs/Cargo.toml --all -- --check
+          cargo fmt --manifest-path server/Cargo.toml --all -- --check
+          cargo fmt --manifest-path tools/lattice-tui/Cargo.toml --all -- --check
+
+      - name: Clippy (deny warnings)
+        run: |
+          cargo clippy --manifest-path lattice-rs/Cargo.toml --workspace --all-targets --locked -- -D warnings
+          cargo clippy --manifest-path server/Cargo.toml --all-targets --locked -- -D warnings
+          cargo clippy --manifest-path tools/lattice-tui/Cargo.toml --all-targets --locked -- -D warnings
+
+      - name: Rust tests (all workspaces)
+        run: |
+          cargo test --manifest-path lattice-rs/Cargo.toml --workspace --locked
+          cargo test --manifest-path server/Cargo.toml --locked
+          cargo test --manifest-path tools/lattice-tui/Cargo.toml --locked
+
+      - name: Node tests
+        run: node --test tests/*.test.mjs
+
+      - name: Build WASM + dist via single xtask path
+        working-directory: lattice-rs
+        run: cargo xtask build
+
+      - name: YAML schema + drift validation
+        run: python3 lattice-rs/scripts/check_drift.py
+
+      - name: YAML parse validation (all canonical/API/schema files)
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys, yaml
+          root = pathlib.Path('lattice-rs')
+          files = sorted([*root.glob('data/**/*.yaml'), *root.glob('config/**/*.yaml'), *root.glob('api/**/*.yaml'), *root.glob('schemas/**/*.yaml')])
+          assert files, 'no YAML files found'
+          for f in files:
+              try:
+                  doc = yaml.safe_load(f.read_text())
+              except Exception as e:
+                  print(f'FAIL {f}: {e}')
+                  sys.exit(1)
+              if not isinstance(doc, dict) or not doc:
+                  print(f'FAIL {f}: expected a non-empty mapping')
+                  sys.exit(1)
+          print(f'parsed {len(files)} YAML files')
+          PY
+
+      - name: Build server binaries for E2E
+        run: |
+          cargo build --manifest-path lattice-rs/Cargo.toml -p lattice-server --locked
+          cargo build --manifest-path server/Cargo.toml --locked
+
+      - name: Setup Chrome for browser E2E
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Browser E2E (Chromium via CDP)
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: node tests/e2e.mjs

@@ -4,9 +4,15 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub fn default_difficulty() -> u8 { 2 }
-pub fn default_tolerance() -> f64 { 1e-6 }
-fn default_qtype() -> String { "numeric".into() }
+pub fn default_difficulty() -> u8 {
+    2
+}
+pub fn default_tolerance() -> f64 {
+    1e-6
+}
+fn default_qtype() -> String {
+    "numeric".into()
+}
 
 // ── App config ───────────────────────────────────────────────────────────────
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
@@ -32,7 +38,13 @@ pub struct AppInfo {
 }
 impl Default for AppInfo {
     fn default() -> Self {
-        Self { name: "Lattice".into(), tagline: "See the math. Then solve it.".into(), edition: "Rust + Dioxus".into(), version: "0.4.0".into(), subtitle: String::new() }
+        Self {
+            name: "Lattice".into(),
+            tagline: "See the math. Then solve it.".into(),
+            edition: "Rust + Dioxus".into(),
+            version: "0.4.0".into(),
+            subtitle: String::new(),
+        }
     }
 }
 
@@ -45,13 +57,26 @@ pub struct SaveConfig {
     pub server_sync: bool,
 }
 impl Default for SaveConfig {
-    fn default() -> Self { Self { key: "lattice.rs.save.v1".into(), format: "yaml".into(), autosave_ms: 300, server_sync: true } }
+    fn default() -> Self {
+        Self {
+            key: "lattice.rs.save.v1".into(),
+            format: "yaml".into(),
+            autosave_ms: 300,
+            server_sync: true,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct DailyConfig { pub goal_xp: u32 }
-impl Default for DailyConfig { fn default() -> Self { Self { goal_xp: 60 } } }
+pub struct DailyConfig {
+    pub goal_xp: u32,
+}
+impl Default for DailyConfig {
+    fn default() -> Self {
+        Self { goal_xp: 60 }
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -64,7 +89,13 @@ pub struct ServerConfig {
 }
 impl Default for ServerConfig {
     fn default() -> Self {
-        Self { host: "127.0.0.1".into(), port: 4180, static_dir: "dist".into(), saves_dir: "saves".into(), api_media_type: "application/yaml".into() }
+        Self {
+            host: "127.0.0.1".into(),
+            port: 4180,
+            static_dir: "dist".into(),
+            saves_dir: "saves".into(),
+            api_media_type: "application/yaml".into(),
+        }
     }
 }
 
@@ -78,16 +109,28 @@ pub struct ThemeConfig {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct RouteConfig { pub id: String, pub label: String, pub icon: String, pub hash: String }
+pub struct RouteConfig {
+    pub id: String,
+    pub label: String,
+    pub icon: String,
+    pub hash: String,
+}
 
 // ── Topics ───────────────────────────────────────────────────────────────────
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct TopicsFile { pub counts: Counts, pub topics: Vec<TopicConfig> }
+pub struct TopicsFile {
+    pub counts: Counts,
+    pub topics: Vec<TopicConfig>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct Counts { pub procedural: usize, pub curated: usize, pub all: usize }
+pub struct Counts {
+    pub procedural: usize,
+    pub curated: usize,
+    pub all: usize,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -132,24 +175,50 @@ pub struct Task {
 impl Default for Task {
     fn default() -> Self {
         Self {
-            id: String::new(), qtype: default_qtype(), topic: String::new(), unit: None,
-            subtopic: String::new(), title: String::new(), prompt: String::new(), difficulty: 2,
-            answer: None, answer_display: None, tolerance: None, options: Vec::new(),
-            correct_index: None, hints: Vec::new(), solution: String::new(), explain: String::new(),
-            mistakes: Vec::new(), concept: None, meta: None, tags: Vec::new(), source: None,
+            id: String::new(),
+            qtype: default_qtype(),
+            topic: String::new(),
+            unit: None,
+            subtopic: String::new(),
+            title: String::new(),
+            prompt: String::new(),
+            difficulty: 2,
+            answer: None,
+            answer_display: None,
+            tolerance: None,
+            options: Vec::new(),
+            correct_index: None,
+            hints: Vec::new(),
+            solution: String::new(),
+            explain: String::new(),
+            mistakes: Vec::new(),
+            concept: None,
+            meta: None,
+            tags: Vec::new(),
+            source: None,
         }
     }
 }
 
 impl Task {
-    pub fn is_choice(&self) -> bool { self.qtype == "choice" }
-    pub fn tolerance(&self) -> f64 { self.tolerance.unwrap_or(1e-6) }
+    pub fn is_choice(&self) -> bool {
+        self.qtype == "choice"
+    }
+    pub fn tolerance(&self) -> f64 {
+        self.tolerance.unwrap_or(1e-6)
+    }
     pub fn display_answer(&self) -> String {
         if let Some(d) = &self.answer_display {
-            if !d.is_empty() { return d.clone(); }
+            if !d.is_empty() {
+                return d.clone();
+            }
         }
         if self.is_choice() {
-            return self.options.get(self.correct_index.unwrap_or(0)).map(|o| o.text.clone()).unwrap_or_default();
+            return self
+                .options
+                .get(self.correct_index.unwrap_or(0))
+                .map(|o| o.text.clone())
+                .unwrap_or_default();
         }
         self.answer.map(crate::eval::fmt_num).unwrap_or_default()
     }
@@ -168,7 +237,13 @@ pub struct ChoiceOption {
 
 impl ChoiceOption {
     pub fn label(&self) -> &str {
-        if !self.text.is_empty() { &self.text } else if !self.source.is_empty() { &self.source } else { &self.html }
+        if !self.text.is_empty() {
+            &self.text
+        } else if !self.source.is_empty() {
+            &self.source
+        } else {
+            &self.html
+        }
     }
 }
 
@@ -183,7 +258,10 @@ pub struct Mistake {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct Concept { pub label: String, pub formula: String }
+pub struct Concept {
+    pub label: String,
+    pub formula: String,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -197,14 +275,20 @@ pub struct TaskMeta {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct CuratedFile { pub version: u32, pub tasks: Vec<Task> }
+pub struct CuratedFile {
+    pub version: u32,
+    pub tasks: Vec<Task>,
+}
 
 // ── Procedural templates ─────────────────────────────────────────────────────
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct TemplatesFile { pub version: u32, pub templates: Vec<TaskTemplate> }
+pub struct TemplatesFile {
+    pub version: u32,
+    pub templates: Vec<TaskTemplate>,
+}
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct TaskTemplate {
     pub id: String,
@@ -225,17 +309,6 @@ pub struct TaskTemplate {
     pub concept: Option<Concept>,
     pub tags: Vec<String>,
 }
-impl Default for TaskTemplate {
-    fn default() -> Self {
-        Self {
-            id: String::new(), topic: String::new(), unit: None, category: String::new(),
-            title: String::new(), variables: Vec::new(), derived: Vec::new(), prompt: String::new(),
-            answer: String::new(), answer_display: None, tolerance: None, hints: Vec::new(),
-            solution: String::new(), explain: String::new(), mistakes: Vec::new(),
-            concept: None, tags: Vec::new(),
-        }
-    }
-}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -250,7 +323,10 @@ pub struct VarDef {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct DerivedDef { pub name: String, pub expr: String }
+pub struct DerivedDef {
+    pub name: String,
+    pub expr: String,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -273,7 +349,12 @@ pub struct CalculusFile {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct FinalMeta { pub id: String, pub title: String, pub blurb: String, pub minutes: u32 }
+pub struct FinalMeta {
+    pub id: String,
+    pub title: String,
+    pub blurb: String,
+    pub minutes: u32,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -302,7 +383,10 @@ pub struct UnitLesson {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct UnitExample { pub title: String, pub steps: Vec<String> }
+pub struct UnitExample {
+    pub title: String,
+    pub steps: Vec<String>,
+}
 
 // ── Deep lessons ─────────────────────────────────────────────────────────────
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
@@ -331,7 +415,12 @@ pub struct DeepGroup {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct DeepModule { pub id: String, pub title: String, pub blurb: String, pub lessons: Vec<String> }
+pub struct DeepModule {
+    pub id: String,
+    pub title: String,
+    pub blurb: String,
+    pub lessons: Vec<String>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -357,21 +446,37 @@ pub struct DeepLesson {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct DeepSection { pub kind: String, pub heading: String, pub body: String, pub bullets: Vec<String> }
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
-#[serde(default)]
-pub struct AnimationRef { pub id: String, pub note: String }
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
-#[serde(default)]
-pub struct DeepExample {
-    pub title: String, pub problem: String, pub steps: Vec<String>, pub answer: String, pub takeaway: String,
+pub struct DeepSection {
+    pub kind: String,
+    pub heading: String,
+    pub body: String,
+    pub bullets: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct MistakeCard { pub mistake: String, pub why: String, pub fix: String }
+pub struct AnimationRef {
+    pub id: String,
+    pub note: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct DeepExample {
+    pub title: String,
+    pub problem: String,
+    pub steps: Vec<String>,
+    pub answer: String,
+    pub takeaway: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct MistakeCard {
+    pub mistake: String,
+    pub why: String,
+    pub fix: String,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -386,44 +491,81 @@ pub struct LessonPractice {
 #[serde(untagged)]
 pub enum ReadingItem {
     Text(String),
-    Card { label: String, #[serde(default)] note: String },
+    Card {
+        label: String,
+        #[serde(default)]
+        note: String,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct LessonTool { pub label: String, pub href: String, pub note: String }
+pub struct LessonTool {
+    pub label: String,
+    pub href: String,
+    pub note: String,
+}
 
 // ── Paths ────────────────────────────────────────────────────────────────────
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct PathsFile { pub version: u32, pub paths: Vec<PathDef> }
+pub struct PathsFile {
+    pub version: u32,
+    pub paths: Vec<PathDef>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct PathDef {
-    pub id: String, pub title: String, pub eyebrow: String, pub color: String, pub icon: String,
-    pub blurb: String, pub outcome: String, pub steps: Vec<PathStep>,
+    pub id: String,
+    pub title: String,
+    pub eyebrow: String,
+    pub color: String,
+    pub icon: String,
+    pub blurb: String,
+    pub outcome: String,
+    pub steps: Vec<PathStep>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct PathStep { pub kind: String, pub id: String, pub title: String, pub desc: String, pub href: String }
+pub struct PathStep {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    pub desc: String,
+    pub href: String,
+}
 
 // ── Presets ──────────────────────────────────────────────────────────────────
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct PresetsFile { pub version: u32, pub presets: Vec<Preset> }
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
-#[serde(default)]
-pub struct Preset {
-    pub id: String, pub title: String, pub category: String, pub blurb: String, pub short: String,
-    pub autoplay: bool, pub view: PresetView, pub items: Vec<PresetItem>,
+pub struct PresetsFile {
+    pub version: u32,
+    pub presets: Vec<Preset>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct PresetView { pub x_min: f64, pub x_max: f64, pub y_min: f64, pub y_max: f64 }
+pub struct Preset {
+    pub id: String,
+    pub title: String,
+    pub category: String,
+    pub blurb: String,
+    pub short: String,
+    pub autoplay: bool,
+    pub view: PresetView,
+    pub items: Vec<PresetItem>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct PresetView {
+    pub x_min: f64,
+    pub x_max: f64,
+    pub y_min: f64,
+    pub y_max: f64,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -439,14 +581,27 @@ pub struct PresetItem {
 }
 impl Default for PresetItem {
     fn default() -> Self {
-        Self { id: String::new(), text: String::new(), color: "#3B63F6".into(), hidden: false, dash: None, line_width: 2.6, point_radius: 5.5, slider: None }
+        Self {
+            id: String::new(),
+            text: String::new(),
+            color: "#3B63F6".into(),
+            hidden: false,
+            dash: None,
+            line_width: 2.6,
+            point_radius: 5.5,
+            slider: None,
+        }
     }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct SliderDef {
-    pub min: f64, pub max: f64, pub step: f64, pub value: f64, pub speed: f64,
+    pub min: f64,
+    pub max: f64,
+    pub step: f64,
+    pub value: f64,
+    pub speed: f64,
     #[serde(rename = "loop")]
     pub looping: bool,
     pub animate: bool,
@@ -455,41 +610,69 @@ pub struct SliderDef {
 // ── Trainers / animations / playbooks ────────────────────────────────────────
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct TrainersFile { pub version: u32, pub trainers: Vec<Trainer> }
+pub struct TrainersFile {
+    pub version: u32,
+    pub trainers: Vec<Trainer>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct Trainer {
-    pub mode: String, pub title: String, pub tag: String, pub icon: String, pub color: String,
-    pub desc: String, pub meta: String, pub preview: String,
+    pub mode: String,
+    pub title: String,
+    pub tag: String,
+    pub icon: String,
+    pub color: String,
+    pub desc: String,
+    pub meta: String,
+    pub preview: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct AnimationsFile { pub version: u32, pub animations: Vec<AnimationMeta> }
+pub struct AnimationsFile {
+    pub version: u32,
+    pub animations: Vec<AnimationMeta>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct AnimationMeta {
-    pub id: String, pub topic: String, pub title: String, pub blurb: String,
-    pub prompt: String, pub lesson: Option<String>,
+    pub id: String,
+    pub topic: String,
+    pub title: String,
+    pub blurb: String,
+    pub prompt: String,
+    pub lesson: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct PlaybooksFile { pub version: u32, pub playbooks: BTreeMap<String, Vec<PlaybookPage>> }
+pub struct PlaybooksFile {
+    pub version: u32,
+    pub playbooks: BTreeMap<String, Vec<PlaybookPage>>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct PlaybookPage { pub label: String, pub lines: Vec<String> }
+pub struct PlaybookPage {
+    pub label: String,
+    pub lines: Vec<String>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct TrainerSetsFile { pub version: u32, pub sets: BTreeMap<String, Vec<Task>> }
+pub struct TrainerSetsFile {
+    pub version: u32,
+    pub sets: BTreeMap<String, Vec<Task>>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct LabLessonsFile { pub version: u32, pub lessons: BTreeMap<String, LabLesson> }
+pub struct LabLessonsFile {
+    pub version: u32,
+    pub lessons: BTreeMap<String, LabLesson>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
@@ -504,19 +687,38 @@ pub struct LabLesson {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct LessonExample { pub title: String, pub problem: String, pub steps: Vec<String>, pub answer: String }
+pub struct LessonExample {
+    pub title: String,
+    pub problem: String,
+    pub steps: Vec<String>,
+    pub answer: String,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct MarathonsFile { pub version: u32, pub durations: Vec<BlitzDuration>, pub modes: Vec<MarathonMode> }
+pub struct MarathonsFile {
+    pub version: u32,
+    pub durations: Vec<BlitzDuration>,
+    pub modes: Vec<MarathonMode>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
-pub struct BlitzDuration { pub secs: u32, pub label: String, pub name: String }
+pub struct BlitzDuration {
+    pub secs: u32,
+    pub label: String,
+    pub name: String,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct MarathonMode {
-    pub id: String, pub name: String, pub short: String, pub color: String, pub icon: String,
-    pub tag: String, pub blurb: String, pub tip: String,
+    pub id: String,
+    pub name: String,
+    pub short: String,
+    pub color: String,
+    pub icon: String,
+    pub tag: String,
+    pub blurb: String,
+    pub tip: String,
 }

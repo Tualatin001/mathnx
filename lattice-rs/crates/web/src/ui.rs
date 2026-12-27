@@ -6,6 +6,7 @@ use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
 use lattice_core::model::Task;
 use lattice_core::quiz::{grade_choice, grade_numeric};
+use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -27,7 +28,11 @@ pub fn RichText(#[props(default)] text: String, #[props(default)] inline: bool) 
         return rsx! { span { class: "tex-inline", "{out}" } };
     }
     let cleaned = text.replace("**", "\u{1}");
-    let paragraphs: Vec<String> = cleaned.split("\n\n").map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    let paragraphs: Vec<String> = cleaned
+        .split("\n\n")
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
     rsx! {
         div { class: "rich",
             for p in paragraphs {
@@ -45,14 +50,16 @@ pub fn RichText(#[props(default)] text: String, #[props(default)] inline: bool) 
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct DiagnosisLite {
     pub title: String,
     pub reason: String,
     pub hint: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct TaskResultLite {
     pub task_index: usize,
     pub first_try: bool,
@@ -61,6 +68,26 @@ pub struct TaskResultLite {
     pub revealed: bool,
     pub raw: String,
     pub diagnosis: Option<String>,
+}
+
+/// Serializable snapshot of a TaskRunner in progress, used by the YAML/local
+/// session store to restore a session after a browser reload.
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RunnerProgress {
+    pub idx: usize,
+    pub phase: Phase,
+    pub raw: String,
+    pub attempts: u32,
+    pub hints_shown: usize,
+    pub diagnosis: Option<DiagnosisLite>,
+    pub revealed: bool,
+    pub failed_choices: Vec<usize>,
+    pub results: Vec<TaskResultLite>,
+    pub finished: bool,
+    pub last_xp: u32,
+    pub started_at_ms: f64,
+    pub remaining_secs: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -87,15 +114,36 @@ pub struct AnswerEvent {
     pub subtopic: String,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Phase { Answering, Hint, Success }
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Phase {
+    #[default]
+    Answering,
+    Hint,
+    Success,
+}
 
-fn build_summary(task_count: usize, results: &[TaskResultLite], timed_out: bool, started_at: f64) -> SessionResult {
+fn build_summary(
+    task_count: usize,
+    results: &[TaskResultLite],
+    timed_out: bool,
+    started_at: f64,
+) -> SessionResult {
     let first_try = results.iter().filter(|r| r.first_try).count();
     let xp = results.iter().map(|r| r.xp).sum();
     let attempts = results.iter().map(|r| r.attempts).sum();
-    let secs = ((crate::api::now_ms() - started_at) / 1000.0).max(1.0).round() as u32;
-    SessionResult { total: task_count.max(results.len()), first_try, xp, attempts, timed_out, seconds: secs, results: results.to_vec() }
+    let secs = ((crate::api::now_ms() - started_at) / 1000.0)
+        .max(1.0)
+        .round() as u32;
+    SessionResult {
+        total: task_count.max(results.len()),
+        first_try,
+        xp,
+        attempts,
+        timed_out,
+        seconds: secs,
+        results: results.to_vec(),
+    }
 }
 
 #[component]
@@ -110,28 +158,87 @@ pub fn TaskRunner(
     #[props(default)] inline: bool,
     #[props(default)] retry_label: Option<String>,
     #[props(default)] summary_note: Option<String>,
+    #[props(default)] initial: Option<RunnerProgress>,
+    #[props(default)] on_progress: EventHandler<RunnerProgress>,
     on_back: EventHandler<()>,
     on_retry: EventHandler<()>,
     on_answer: EventHandler<AnswerEvent>,
     on_finish: EventHandler<SessionResult>,
 ) -> Element {
     let task_count = tasks.len();
-    let accent_c = if accent.is_empty() { "#2F5D50".to_string() } else { accent.clone() };
-    let mut idx = use_signal(|| 0usize);
-    let mut phase = use_signal(|| Phase::Answering);
-    let mut raw = use_signal(String::new);
-    let mut attempts = use_signal(|| 0u32);
-    let mut hints_shown = use_signal(|| 0usize);
-    let mut diagnosis = use_signal(|| Option::<DiagnosisLite>::None);
-    let mut revealed = use_signal(|| false);
-    let mut failed_choices = use_signal(Vec::<usize>::new);
-    let mut results = use_signal(Vec::<TaskResultLite>::new);
+    let accent_c = if accent.is_empty() {
+        "#2F5D50".to_string()
+    } else {
+        accent.clone()
+    };
+    let init_idx = initial
+        .as_ref()
+        .map(|p| p.idx)
+        .unwrap_or(0)
+        .min(task_count.saturating_sub(1));
+    let init_phase = initial
+        .as_ref()
+        .map(|p| p.phase)
+        .unwrap_or(Phase::Answering);
+    let init_raw = initial.as_ref().map(|p| p.raw.clone()).unwrap_or_default();
+    let init_attempts = initial.as_ref().map(|p| p.attempts).unwrap_or(0);
+    let init_hints = initial.as_ref().map(|p| p.hints_shown).unwrap_or(0);
+    let init_diag = initial.as_ref().and_then(|p| p.diagnosis.clone());
+    let init_revealed = initial.as_ref().map(|p| p.revealed).unwrap_or(false);
+    let init_failed = initial
+        .as_ref()
+        .map(|p| p.failed_choices.clone())
+        .unwrap_or_default();
+    let init_results = initial
+        .as_ref()
+        .map(|p| p.results.clone())
+        .unwrap_or_default();
+    let init_last_xp = initial.as_ref().map(|p| p.last_xp).unwrap_or(0);
+    let init_remaining = initial
+        .as_ref()
+        .and_then(|p| p.remaining_secs)
+        .or_else(|| timer_seconds.map(|v| v as f64));
+    let init_started = initial
+        .as_ref()
+        .map(|p| p.started_at_ms)
+        .filter(|v| *v > 0.0)
+        .unwrap_or_else(crate::api::now_ms);
+    let mut idx = use_signal(move || init_idx);
+    let mut phase = use_signal(move || init_phase);
+    let mut raw = use_signal(move || init_raw);
+    let mut attempts = use_signal(move || init_attempts);
+    let mut hints_shown = use_signal(move || init_hints);
+    let mut diagnosis = use_signal(move || init_diag);
+    let mut revealed = use_signal(move || init_revealed);
+    let mut failed_choices = use_signal(move || init_failed);
+    let mut results = use_signal(move || init_results);
     let mut finished = use_signal(|| false);
     let mut summary = use_signal(|| Option::<SessionResult>::None);
-    let mut last_xp = use_signal(|| 0u32);
-    let mut remaining = use_signal(|| timer_seconds.map(|v| v as f64));
-    let started_at = use_hook(crate::api::now_ms);
+    let mut last_xp = use_signal(move || init_last_xp);
+    let mut remaining = use_signal(move || init_remaining);
+    let started_at = use_hook(move || init_started);
     let tasks_rc = Rc::new(tasks.clone());
+
+    // Persist every meaningful state change for reload restoration. The parent
+    // decides where the snapshot lives; a finished snapshot clears storage.
+    use_effect(move || {
+        let snapshot = RunnerProgress {
+            idx: idx(),
+            phase: phase(),
+            raw: raw(),
+            attempts: attempts(),
+            hints_shown: hints_shown(),
+            diagnosis: diagnosis(),
+            revealed: revealed(),
+            failed_choices: failed_choices(),
+            results: results(),
+            finished: finished(),
+            last_xp: last_xp(),
+            started_at_ms: started_at,
+            remaining_secs: remaining(),
+        };
+        on_progress.call(snapshot);
+    });
 
     // Countdown future (paused automatically while component is unmounted).
     let timer_c = timer_seconds;
@@ -140,32 +247,42 @@ pub fn TaskRunner(
     use_future(move || {
         let tasks_for_timer = tasks_for_timer.clone();
         async move {
-        if timer_c.is_none() { return; }
-        loop {
-            TimeoutFuture::new(250).await;
-            if finished() { break; }
-            let expired = {
-                let mut r = remaining.write();
-                if let Some(v) = *r {
-                    let nv = (v - 0.25).max(0.0);
-                    *r = Some(nv);
-                    nv <= 0.0
-                } else { false }
-            };
-            if expired && !finished() {
-                let res = build_summary(tasks_for_timer.len(), &results.read(), true, started_at);
-                finished.set(true);
-                summary.set(Some(res.clone()));
-                on_finish_timer.call(res);
-                break;
+            if timer_c.is_none() {
+                return;
+            }
+            loop {
+                TimeoutFuture::new(250).await;
+                if finished() {
+                    break;
+                }
+                let expired = {
+                    let mut r = remaining.write();
+                    if let Some(v) = *r {
+                        let nv = (v - 0.25).max(0.0);
+                        *r = Some(nv);
+                        nv <= 0.0
+                    } else {
+                        false
+                    }
+                };
+                if expired && !finished() {
+                    let res =
+                        build_summary(tasks_for_timer.len(), &results.read(), true, started_at);
+                    finished.set(true);
+                    summary.set(Some(res.clone()));
+                    on_finish_timer.call(res);
+                    break;
+                }
             }
         }
-    } });
+    });
 
     let mut finish_after_last = {
         let tasks_c = tasks_rc.clone();
         move || {
-            if finished() { return; }
+            if finished() {
+                return;
+            }
             let res = build_summary(tasks_c.len(), &results.read(), false, started_at);
             finished.set(true);
             summary.set(Some(res.clone()));
@@ -177,105 +294,186 @@ pub fn TaskRunner(
         let tasks = tasks_rc.clone();
         let on_answer = on_answer;
         move || {
-        if finished() || revealed() || phase() == Phase::Success { return; }
-        let Some(task) = tasks.get(idx()).cloned() else { return; };
-        if task.is_choice() { return; }
-        let raw_val = raw();
-        if raw_val.trim().is_empty() { return; }
-        let outcome = grade_numeric(&task, &raw_val);
-        if outcome.correct {
-            let att = attempts();
-            let first_try = att == 0;
-            let xp = if first_try { 10 } else { 5 };
-            let rec = TaskResultLite {
-                task_index: idx(), first_try, attempts: att, xp, revealed: false,
-                raw: raw_val.clone(), diagnosis: diagnosis.read().as_ref().map(|d| d.reason.clone()),
+            if finished() || revealed() || phase() == Phase::Success {
+                return;
+            }
+            let Some(task) = tasks.get(idx()).cloned() else {
+                return;
             };
-            results.write().push(rec);
-            last_xp.set(xp);
-            phase.set(Phase::Success);
-            on_answer.call(AnswerEvent {
-                task_index: idx(), task: task.clone(), correct: true, xp, first_try,
-                attempts: att, revealed: false, subtopic: task.subtopic.clone(),
-            });
-        } else {
-            let att = attempts() + 1;
-            attempts.set(att);
-            let diag = outcome.diagnosis.map(|d| DiagnosisLite { title: d.title, reason: d.reason, hint: d.hint });
-            let specific = diag.is_some();
-            diagnosis.set(diag);
-            if att >= 2 { revealed.set(true); }
-            else if !specific { hints_shown.set(hints_shown().max(1)); }
-            phase.set(Phase::Hint);
-            on_answer.call(AnswerEvent {
-                task_index: idx(), task: task.clone(), correct: false, xp: 0, first_try: false,
-                attempts: att, revealed: att >= 2, subtopic: task.subtopic.clone(),
-            });
+            if task.is_choice() {
+                return;
+            }
+            let raw_val = raw();
+            if raw_val.trim().is_empty() {
+                return;
+            }
+            let outcome = grade_numeric(&task, &raw_val);
+            if outcome.correct {
+                let att = attempts();
+                let first_try = att == 0;
+                let xp = if first_try { 10 } else { 5 };
+                let rec = TaskResultLite {
+                    task_index: idx(),
+                    first_try,
+                    attempts: att,
+                    xp,
+                    revealed: false,
+                    raw: raw_val.clone(),
+                    diagnosis: diagnosis.read().as_ref().map(|d| d.reason.clone()),
+                };
+                results.write().push(rec);
+                last_xp.set(xp);
+                phase.set(Phase::Success);
+                on_answer.call(AnswerEvent {
+                    task_index: idx(),
+                    task: task.clone(),
+                    correct: true,
+                    xp,
+                    first_try,
+                    attempts: att,
+                    revealed: false,
+                    subtopic: task.subtopic.clone(),
+                });
+            } else {
+                let att = attempts() + 1;
+                attempts.set(att);
+                let diag = outcome.diagnosis.map(|d| DiagnosisLite {
+                    title: d.title,
+                    reason: d.reason,
+                    hint: d.hint,
+                });
+                let specific = diag.is_some();
+                diagnosis.set(diag);
+                if att >= 2 {
+                    revealed.set(true);
+                } else if !specific {
+                    hints_shown.set(hints_shown().max(1));
+                }
+                phase.set(Phase::Hint);
+                on_answer.call(AnswerEvent {
+                    task_index: idx(),
+                    task: task.clone(),
+                    correct: false,
+                    xp: 0,
+                    first_try: false,
+                    attempts: att,
+                    revealed: att >= 2,
+                    subtopic: task.subtopic.clone(),
+                });
+            }
         }
-    } };
+    };
     let submit_numeric: Rc<RefCell<dyn FnMut()>> = Rc::new(RefCell::new(submit_numeric));
 
     let submit_choice = {
         let tasks = tasks_rc.clone();
         let on_answer = on_answer;
         move |choice: usize| {
-        if finished() || revealed() || phase() == Phase::Success { return; }
-        let Some(task) = tasks.get(idx()).cloned() else { return; };
-        if !task.is_choice() { return; }
-        let outcome = grade_choice(&task, choice);
-        if outcome.correct {
-            let att = attempts();
-            let first_try = att == 0;
-            let xp = if first_try { 10 } else { 5 };
-            let rec = TaskResultLite {
-                task_index: idx(), first_try, attempts: att, xp, revealed: false,
-                raw: String::new(), diagnosis: diagnosis.read().as_ref().map(|d| d.reason.clone()),
+            if finished() || revealed() || phase() == Phase::Success {
+                return;
+            }
+            let Some(task) = tasks.get(idx()).cloned() else {
+                return;
             };
-            results.write().push(rec);
-            last_xp.set(xp);
-            phase.set(Phase::Success);
-            on_answer.call(AnswerEvent {
-                task_index: idx(), task: task.clone(), correct: true, xp, first_try,
-                attempts: att, revealed: false, subtopic: task.subtopic.clone(),
-            });
-        } else {
-            failed_choices.write().push(choice);
-            let att = attempts() + 1;
-            attempts.set(att);
-            let diag = outcome.diagnosis.map(|d| DiagnosisLite { title: d.title, reason: d.reason, hint: d.hint });
-            diagnosis.set(diag);
-            if att >= 2 { revealed.set(true); }
-            phase.set(Phase::Hint);
-            on_answer.call(AnswerEvent {
-                task_index: idx(), task: task.clone(), correct: false, xp: 0, first_try: false,
-                attempts: att, revealed: att >= 2, subtopic: task.subtopic.clone(),
-            });
+            if !task.is_choice() {
+                return;
+            }
+            let outcome = grade_choice(&task, choice);
+            if outcome.correct {
+                let att = attempts();
+                let first_try = att == 0;
+                let xp = if first_try { 10 } else { 5 };
+                let rec = TaskResultLite {
+                    task_index: idx(),
+                    first_try,
+                    attempts: att,
+                    xp,
+                    revealed: false,
+                    raw: String::new(),
+                    diagnosis: diagnosis.read().as_ref().map(|d| d.reason.clone()),
+                };
+                results.write().push(rec);
+                last_xp.set(xp);
+                phase.set(Phase::Success);
+                on_answer.call(AnswerEvent {
+                    task_index: idx(),
+                    task: task.clone(),
+                    correct: true,
+                    xp,
+                    first_try,
+                    attempts: att,
+                    revealed: false,
+                    subtopic: task.subtopic.clone(),
+                });
+            } else {
+                failed_choices.write().push(choice);
+                let att = attempts() + 1;
+                attempts.set(att);
+                let diag = outcome.diagnosis.map(|d| DiagnosisLite {
+                    title: d.title,
+                    reason: d.reason,
+                    hint: d.hint,
+                });
+                diagnosis.set(diag);
+                if att >= 2 {
+                    revealed.set(true);
+                }
+                phase.set(Phase::Hint);
+                on_answer.call(AnswerEvent {
+                    task_index: idx(),
+                    task: task.clone(),
+                    correct: false,
+                    xp: 0,
+                    first_try: false,
+                    attempts: att,
+                    revealed: att >= 2,
+                    subtopic: task.subtopic.clone(),
+                });
+            }
         }
-    } };
+    };
     let submit_choice: Rc<RefCell<dyn FnMut(usize)>> = Rc::new(RefCell::new(submit_choice));
 
     let mut continue_revealed = {
         let tasks = tasks_rc.clone();
         let on_answer = on_answer;
         move || {
-        if phase() != Phase::Hint || !revealed() || finished() { return; }
-        let Some(task) = tasks.get(idx()).cloned() else { return; };
-        let att = attempts();
-        let rec = TaskResultLite {
-            task_index: idx(), first_try: false, attempts: att, xp: 5, revealed: true,
-            raw: raw(), diagnosis: diagnosis.read().as_ref().map(|d| d.reason.clone()),
-        };
-        results.write().push(rec);
-        last_xp.set(5);
-        phase.set(Phase::Success);
-        on_answer.call(AnswerEvent {
-            task_index: idx(), task: task.clone(), correct: true, xp: 5, first_try: false,
-            attempts: att, revealed: true, subtopic: task.subtopic.clone(),
-        });
-    } };
+            if phase() != Phase::Hint || !revealed() || finished() {
+                return;
+            }
+            let Some(task) = tasks.get(idx()).cloned() else {
+                return;
+            };
+            let att = attempts();
+            let rec = TaskResultLite {
+                task_index: idx(),
+                first_try: false,
+                attempts: att,
+                xp: 5,
+                revealed: true,
+                raw: raw(),
+                diagnosis: diagnosis.read().as_ref().map(|d| d.reason.clone()),
+            };
+            results.write().push(rec);
+            last_xp.set(5);
+            phase.set(Phase::Success);
+            on_answer.call(AnswerEvent {
+                task_index: idx(),
+                task: task.clone(),
+                correct: true,
+                xp: 5,
+                first_try: false,
+                attempts: att,
+                revealed: true,
+                subtopic: task.subtopic.clone(),
+            });
+        }
+    };
 
     let mut next_task = move || {
-        if phase() != Phase::Success || finished() { return; }
+        if phase() != Phase::Success || finished() {
+            return;
+        }
         if idx() + 1 >= task_count {
             finish_after_last();
         } else {
@@ -292,12 +490,16 @@ pub fn TaskRunner(
 
     let num_keys = task_count;
     let elapsed_readout = match remaining() {
-        Some(v) => format!("{:02}:{:02}", (v.max(0.0) as u32) / 60, (v.max(0.0) as u32) % 60),
+        Some(v) => format!(
+            "{:02}:{:02}",
+            (v.max(0.0) as u32) / 60,
+            (v.max(0.0) as u32) % 60
+        ),
         None => String::new(),
     };
 
     if let Some(res) = summary() {
-        let pct = if res.total == 0 { 0 } else { (res.first_try * 100) / res.total };
+        let pct = (res.first_try * 100).checked_div(res.total).unwrap_or(0);
         if inline {
             return rsx! {
                 div { class: "runner-inline-done",
@@ -385,7 +587,11 @@ pub fn TaskRunner(
     let prompt_long = task.prompt.chars().count() > 240;
     let diag = diagnosis();
 
-    let root_cls = if inline { "runner-view is-inline" } else { "runner-view" };
+    let root_cls = if inline {
+        "runner-view is-inline"
+    } else {
+        "runner-view"
+    };
     rsx! {
         div { class: "{root_cls}", style: "--accent:{accent_c};",
             header { class: "runner-top",
@@ -486,7 +692,7 @@ pub fn TaskRunner(
                                 }
                             } else { span {} }
                             span { class: "quiet-tip",
-                                if revealed() { "Enter to continue" }
+                                if revealed() { "Worked answer shown — continue below" }
                                 else if is_choice { "A–D choose" }
                                 else { "Enter to check" }
                             }
@@ -522,7 +728,7 @@ pub fn TaskRunner(
                                     button { class: "btn btn-primary", onclick: move |_| continue_revealed(),
                                         if is_last { "See results" } else { "Continue" }
                                     }
-                                    span { "or enter it above" }
+                                    span { "Worked answer shown — continue when ready" }
                                 }
                             } else if let Some(d) = &diag {
                                 div { class: "diagnosis",

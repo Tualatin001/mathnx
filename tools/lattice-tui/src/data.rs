@@ -43,7 +43,8 @@ pub struct Playbooks {
 
 impl Playbooks {
     pub fn from_yaml(raw: &str) -> Result<Self, String> {
-        let file: PlaybooksFile = serde_yaml::from_str(raw).map_err(|e| format!("playbooks.yaml: {e}"))?;
+        let file: PlaybooksFile =
+            serde_yaml_ng::from_str(raw).map_err(|e| format!("playbooks.yaml: {e}"))?;
         match file.schema.as_deref() {
             Some(PLAYBOOKS_SCHEMA) => {}
             Some(other) => return Err(format!("playbooks.yaml: unsupported schema '{other}'")),
@@ -58,7 +59,8 @@ impl Playbooks {
     }
 
     pub fn from_json(raw: &str) -> Result<Self, String> {
-        let file: PlaybooksFile = serde_json::from_str(raw).map_err(|e| format!("playbooks.json: {e}"))?;
+        let file: PlaybooksFile =
+            serde_json::from_str(raw).map_err(|e| format!("playbooks.json: {e}"))?;
         Self::validate(file)
     }
 
@@ -66,7 +68,9 @@ impl Playbooks {
         let mut errors = Vec::new();
         for mode in BLITZ_MODES {
             match file.playbooks.get(mode) {
-                None => errors.push(format!("playbooks: missing playbook for blitz mode '{mode}'")),
+                None => errors.push(format!(
+                    "playbooks: missing playbook for blitz mode '{mode}'"
+                )),
                 Some(pages) => {
                     if pages.is_empty() {
                         errors.push(format!("playbooks: playbook '{mode}' has no pages"));
@@ -76,7 +80,10 @@ impl Playbooks {
                             errors.push(format!("playbooks: '{mode}' page {} has no label", i + 1));
                         }
                         if page.lines.iter().all(|l| l.trim().is_empty()) {
-                            errors.push(format!("playbooks: '{mode}' page '{}' is empty", page.label));
+                            errors.push(format!(
+                                "playbooks: '{mode}' page '{}' is empty",
+                                page.label
+                            ));
                         }
                     }
                 }
@@ -88,7 +95,9 @@ impl Playbooks {
             }
         }
         if errors.is_empty() {
-            Ok(Playbooks { map: file.playbooks })
+            Ok(Playbooks {
+                map: file.playbooks,
+            })
         } else {
             Err(errors.join("\n"))
         }
@@ -120,10 +129,10 @@ fn read_bank(dir: Option<&Path>, stem: &str, embedded: &str) -> (String, String,
     if let Some(d) = dir {
         for (ext, legacy) in [("yaml", false), ("json", true)] {
             let path = d.join(format!("{stem}.{ext}"));
-            if path.is_file() {
-                if let Ok(text) = std::fs::read_to_string(&path) {
-                    return (text, path.display().to_string(), !legacy);
-                }
+            if path.is_file()
+                && let Ok(text) = std::fs::read_to_string(&path)
+            {
+                return (text, path.display().to_string(), !legacy);
             }
         }
     }
@@ -133,27 +142,30 @@ fn read_bank(dir: Option<&Path>, stem: &str, embedded: &str) -> (String, String,
 pub fn resolve_data_dir(cli_data: Option<&Path>) -> Result<Option<PathBuf>, String> {
     if let Some(p) = cli_data {
         if !p.is_dir() {
-            return Err(format!("data directory '{}' does not exist or is not a directory", p.display()));
+            return Err(format!(
+                "data directory '{}' does not exist or is not a directory",
+                p.display()
+            ));
         }
         return Ok(Some(p.to_path_buf()));
     }
-    if let Ok(env_dir) = std::env::var("LATTICE_DATA") {
-        if !env_dir.trim().is_empty() {
-            let p = PathBuf::from(&env_dir);
-            if !p.is_dir() {
-                return Err(format!("LATTICE_DATA='{}' is not a directory", env_dir));
-            }
-            return Ok(Some(p));
+    if let Ok(env_dir) = std::env::var("LATTICE_DATA")
+        && !env_dir.trim().is_empty()
+    {
+        let p = PathBuf::from(&env_dir);
+        if !p.is_dir() {
+            return Err(format!("LATTICE_DATA='{}' is not a directory", env_dir));
         }
+        return Ok(Some(p));
     }
     let mut candidates = Vec::new();
     candidates.push(PathBuf::from("data"));
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            candidates.push(dir.join("data"));
-            candidates.push(dir.join("../share/lattice/data"));
-            candidates.push(dir.join("../../data"));
-        }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        candidates.push(dir.join("data"));
+        candidates.push(dir.join("../share/lattice/data"));
+        candidates.push(dir.join("../../data"));
     }
     for cand in candidates {
         let has_new = DATA_FILES.iter().any(|f| cand.join(f).is_file());
@@ -177,7 +189,11 @@ impl DataSet {
 
         let (exams_raw, exams_src, exams_yaml) = read_bank(dir.as_deref(), "exams", EMBEDDED_EXAMS);
         sources.insert("exams".into(), exams_src);
-        let exams_res = if exams_yaml { ExamBank::from_yaml(&exams_raw) } else { ExamBank::from_json(&exams_raw) };
+        let exams_res = if exams_yaml {
+            ExamBank::from_yaml(&exams_raw)
+        } else {
+            ExamBank::from_json(&exams_raw)
+        };
         let exams = match exams_res {
             Ok(b) => b,
             Err(e) => {
@@ -188,7 +204,11 @@ impl DataSet {
 
         let (labs_raw, labs_src, labs_yaml) = read_bank(dir.as_deref(), "labs", EMBEDDED_LABS);
         sources.insert("labs".into(), labs_src);
-        let labs_res = if labs_yaml { LabBank::from_yaml(&labs_raw) } else { LabBank::from_json(&labs_raw) };
+        let labs_res = if labs_yaml {
+            LabBank::from_yaml(&labs_raw)
+        } else {
+            LabBank::from_json(&labs_raw)
+        };
         let labs = match labs_res {
             Ok(b) => b,
             Err(e) => {
@@ -199,7 +219,11 @@ impl DataSet {
 
         let (pb_raw, pb_src, pb_yaml) = read_bank(dir.as_deref(), "playbooks", EMBEDDED_PLAYBOOKS);
         sources.insert("playbooks".into(), pb_src);
-        let pb_res = if pb_yaml { Playbooks::from_yaml(&pb_raw) } else { Playbooks::from_json(&pb_raw) };
+        let pb_res = if pb_yaml {
+            Playbooks::from_yaml(&pb_raw)
+        } else {
+            Playbooks::from_json(&pb_raw)
+        };
         let playbooks = match pb_res {
             Ok(b) => b,
             Err(e) => {
@@ -211,7 +235,13 @@ impl DataSet {
         if !errors.is_empty() {
             return Err(errors.join("\n"));
         }
-        Ok(DataSet { dir, exams, labs, playbooks, sources })
+        Ok(DataSet {
+            dir,
+            exams,
+            labs,
+            playbooks,
+            sources,
+        })
     }
 
     #[cfg(test)]
@@ -236,7 +266,10 @@ impl DataSet {
         let mut ids = HashSet::new();
         for lab in self.labs.labs() {
             if lab.formulas.is_empty() && lab.facts.is_empty() {
-                errors.push(format!("lab '{}' has no reference formulas or facts", lab.id));
+                errors.push(format!(
+                    "lab '{}' has no reference formulas or facts",
+                    lab.id
+                ));
             }
             if !ids.insert(lab.id.clone()) {
                 errors.push(format!("duplicate lab id '{}'", lab.id));
@@ -247,7 +280,8 @@ impl DataSet {
 
     /// Write embedded canonical defaults so the user can edit them.
     pub fn init_dir(dir: &Path, force: bool) -> Result<Vec<PathBuf>, String> {
-        std::fs::create_dir_all(dir).map_err(|e| format!("could not create '{}': {e}", dir.display()))?;
+        std::fs::create_dir_all(dir)
+            .map_err(|e| format!("could not create '{}': {e}", dir.display()))?;
         let items = [
             ("exams.yaml", EMBEDDED_EXAMS),
             ("labs.yaml", EMBEDDED_LABS),
@@ -257,9 +291,13 @@ impl DataSet {
         for (name, content) in items {
             let path = dir.join(name);
             if path.exists() && !force {
-                return Err(format!("'{}' already exists (use --force to overwrite)", path.display()));
+                return Err(format!(
+                    "'{}' already exists (use --force to overwrite)",
+                    path.display()
+                ));
             }
-            std::fs::write(&path, content).map_err(|e| format!("could not write '{}': {e}", path.display()))?;
+            std::fs::write(&path, content)
+                .map_err(|e| format!("could not write '{}': {e}", path.display()))?;
             written.push(path);
         }
         Ok(written)
@@ -297,7 +335,11 @@ mod tests {
         assert_eq!(ds.exams.exams().len(), 7);
         assert!(ds.sources["exams"].contains("exams.yaml"));
         // Corrupt one file and make sure loading reports a readable error.
-        std::fs::write(dir.join("playbooks.yaml"), "schema: lattice.playbooks\nversion: 1\nplaybooks: {}\n").unwrap();
+        std::fs::write(
+            dir.join("playbooks.yaml"),
+            "schema: lattice.playbooks\nversion: 1\nplaybooks: {}\n",
+        )
+        .unwrap();
         let err = DataSet::load_from(Some(dir.clone())).err().unwrap();
         assert!(err.contains("missing playbook"));
         let _ = std::fs::remove_dir_all(&dir);

@@ -1,5 +1,7 @@
 // Drift-check helper — dumps legacy JS data to plain JSON for check_drift.py.
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 const ROOT = new URL('../../', import.meta.url).pathname;
 const out = {};
 const { CURATED_BANK_DEFS } = await import(ROOT + 'js/quiz/curated.js');
@@ -93,6 +95,6 @@ for (const t of TOPIC_IDS) {
   for (const g of getTopicGenerators(t).filter((g) => !g.curated)) out.procedural_ids.push(g.id);
 }
 out.trainer_modes = TRACKS.map((t) => t.mode);
-const outPath = process.argv[2] || '/tmp/opencode/lattice_data.json';
+const outPath = process.argv[2] || path.join(os.tmpdir(), 'lattice_data.json');
 fs.writeFileSync(outPath, JSON.stringify(out, null, 1));
 console.log('dumped', Object.keys(out));

@@ -17,6 +17,7 @@ import {
   diagnoseMistake, questionAnswerCorrect, parseNumericAnswer, approx,
 } from './core.js';
 import { TOPIC_BY_ID } from './banks.js';
+import { loadSession, saveSession, clearSession } from './session-store.js';
 import { enterFocus, leaveFocus } from '../focus.js';
 
 const LETTERS = 'ABCDEFGH';
@@ -93,6 +94,9 @@ export class QuizRunner {
     this.autoTimer = null;
     this.timerInterval = null;
     this.remaining = Number.isFinite(options.timerSeconds) ? Math.max(0, options.timerSeconds) : null;
+    this.persistKey = options.persistKey || null;
+    this.persistSignature = options.persistSignature ?? null;
+    this.restoredFromStorage = false;
     this.summaryData = null;
     this.kbdHandler = (e) => this.handleKey(e);
     this._onClick = (e) => this.handleClick(e);
@@ -110,8 +114,88 @@ export class QuizRunner {
     this.bindDelegation();
     this.container.dataset.ownKeys = 'true';
     if (!this._focusEntered) { enterFocus(); this._focusEntered = true; }
-    this.loadQuestion();
+    if (!this.tryRestore()) this.loadQuestion();
     this.startTimer();
+  }
+
+  clearPersisted() {
+    if (this.persistKey) clearSession(this.persistKey);
+  }
+
+  snapshot() {
+    const st = this.state;
+    if (!st) return null;
+    return {
+      signature: this.persistSignature,
+      idx: this.idx,
+      startedAt: this.startedAt,
+      remaining: this.remaining,
+      xpEarned: this.xpEarned,
+      streak: this.streak,
+      bestStreak: this.bestStreak,
+      attemptsTotal: this.attemptsTotal,
+      lastXp: this.lastXp ?? null,
+      results: this.results.map(({ question, ...rest }) => ({ ...rest, mistakes: (rest.mistakes || []).map((m) => ({ ...m })) })),
+      state: {
+        attempts: st.attempts,
+        raw: st.raw,
+        failed: [...(st.failed || [])],
+        hintsShown: st.hintsShown,
+        showSolution: Boolean(st.showSolution),
+        phase: st.phase,
+        diagnosis: st.diagnosis || null,
+        mistakes: (st.mistakes || []).map((m) => ({ ...m })),
+        editedSinceMiss: Boolean(st.editedSinceMiss),
+        revealed: Boolean(st.revealed),
+      },
+    };
+  }
+
+  persist() {
+    if (!this.persistKey || this.finished || this.destroyed || !this.state) return;
+    const snap = this.snapshot();
+    if (snap) saveSession(this.persistKey, snap);
+  }
+
+  tryRestore() {
+    if (!this.persistKey) return false;
+    const snap = loadSession(this.persistKey);
+    if (!snap || snap.signature !== this.persistSignature) return false;
+    if (!Number.isInteger(snap.idx) || snap.idx < 0 || snap.idx >= this.questions.length) return false;
+    if (!snap.state || !Array.isArray(snap.results)) return false;
+    const phase = snap.state.phase;
+    if (!['answering', 'hint', 'success'].includes(phase)) return false;
+    const saved = snap.state;
+    this.idx = snap.idx;
+    this.results = snap.results
+      .filter((r) => Number.isInteger(r.index) && r.index >= 0 && r.index < this.questions.length)
+      .map((r) => ({ ...r, question: this.questions[r.index], mistakes: r.mistakes || [] }));
+    this.xpEarned = Number(snap.xpEarned) || 0;
+    this.streak = Number(snap.streak) || 0;
+    this.bestStreak = Number(snap.bestStreak) || 0;
+    this.attemptsTotal = Number(snap.attemptsTotal) || 0;
+    this.lastXp = Number.isFinite(snap.lastXp) ? snap.lastXp : null;
+    this.startedAt = Number.isFinite(snap.startedAt) ? snap.startedAt : Date.now();
+    if (Number.isFinite(snap.remaining)) this.remaining = Math.max(0, snap.remaining);
+    this.current = this.questions[this.idx];
+    this.state = {
+      attempts: Number(saved.attempts) || 0,
+      raw: String(saved.raw ?? ''),
+      failed: new Set(Array.isArray(saved.failed) ? saved.failed : []),
+      hintsShown: Number(saved.hintsShown) || 0,
+      showSolution: Boolean(saved.showSolution),
+      phase,
+      diagnosis: saved.diagnosis || null,
+      mistakes: Array.isArray(saved.mistakes) ? saved.mistakes : [],
+      editedSinceMiss: Boolean(saved.editedSinceMiss),
+      qStart: performance.now(),
+      invalid: false,
+      revealed: Boolean(saved.revealed),
+    };
+    this.restoredFromStorage = true;
+    this.renderQuestion();
+    if (phase !== 'success' && this.current.type !== 'choice' && !this.state.showSolution) this.focusInput();
+    return true;
   }
 
   destroy() {
@@ -167,6 +251,7 @@ export class QuizRunner {
     this.state.raw = cleaned;
     if (this.state.phase === 'hint') this.state.editedSinceMiss = true;
     inp.classList.remove('is-invalid', 'is-wrong');
+    this.persist();
     this.scheduleAuto();
   }
 
@@ -181,6 +266,7 @@ export class QuizRunner {
       if (this.finished || this.destroyed) return;
       this.remaining = Math.max(0, this.remaining - 0.5);
       this.updateTimer();
+      if (Math.abs(this.remaining - Math.round(this.remaining)) < 0.01) this.persist();
       if (this.remaining <= 0) this.finish(true);
     }, 500);
   }
@@ -208,6 +294,7 @@ export class QuizRunner {
       editedSinceMiss: false,
       qStart: performance.now(),
       invalid: false,
+      revealed: false,
     };
     this.renderQuestion();
     this.focusInput();
@@ -273,7 +360,7 @@ export class QuizRunner {
             if (st.phase === 'success' && isCorrectOpt) cls = 'is-correct';
             else if (failed) cls = 'is-wrong';
             else if (st.showSolution && isCorrectOpt) cls = 'is-correct';
-            const disabled = st.phase === 'success' || failed;
+            const disabled = st.phase === 'success' || failed || st.showSolution;
             return `<button type="button" class="quiz-choice ${cls}" data-quiz-choice="${i}" ${disabled ? 'disabled' : ''}>
               <span class="quiz-choice-key">${LETTERS[i]}</span>
               <span class="quiz-choice-text">${renderInlineMathText(opt.source ?? opt.html ?? '')}</span>
@@ -284,8 +371,8 @@ export class QuizRunner {
     } else {
       answerHTML = `
         <div class="quiz-answer-row">
-          <input class="quiz-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" id="quiz-input" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${st.phase === 'success' ? 'disabled' : ''} aria-label="Your answer" placeholder="Your answer">
-          ${st.phase !== 'success' ? `<button type="button" class="quiz-check-btn" data-quiz-action="check">Check</button>` : ''}
+          <input class="quiz-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" id="quiz-input" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${(st.phase === 'success' || st.showSolution) ? 'disabled' : ''} aria-label="Your answer" placeholder="Your answer">
+          ${(st.phase !== 'success' && !st.showSolution) ? `<button type="button" class="quiz-check-btn" data-quiz-action="check">Check</button>` : ''}
         </div>`;
     }
 
@@ -332,7 +419,6 @@ export class QuizRunner {
             </div>
             <div class="quiz-reveal-actions">
               <button type="button" class="btn btn-primary btn-lg" data-quiz-action="reveal-next" id="quiz-reveal-next">${this.idx >= total - 1 ? 'See results' : 'Continue'} ${icon('arrowRight', 15)} <kbd>Enter</kbd></button>
-              <span>${isChoice ? 'or choose the correct option' : 'or enter it above'}</span>
             </div>
           </div>`;
       } else {
@@ -406,6 +492,7 @@ export class QuizRunner {
         });
       }
     }
+    this.persist();
   }
 
   updateAutoLine(textOverride) {
@@ -441,7 +528,7 @@ export class QuizRunner {
   }
 
   submitNumeric() {
-    if (!this.state || this.state.phase === 'success' || this.current.type === 'choice') return;
+    if (!this.state || this.state.phase === 'success' || this.state.showSolution || this.current.type === 'choice') return;
     if (this.state.attempts > 0 && this.state.phase === 'hint' && !this.state.editedSinceMiss) {
       const inp0 = this.container.querySelector('.quiz-input');
       if (inp0) { inp0.focus({ preventScroll: true }); inp0.select?.(); }
@@ -468,7 +555,7 @@ export class QuizRunner {
   }
 
   submitChoice(idx) {
-    if (!this.state || this.state.phase === 'success' || this.current.type !== 'choice') return;
+    if (!this.state || this.state.phase === 'success' || this.state.showSolution || this.current.type !== 'choice') return;
     if (this.state.failed.has(idx)) return;
     const q = this.current;
     if (idx === q.correctIndex) {
@@ -573,6 +660,7 @@ export class QuizRunner {
   finish(timedOut = false) {
     if (this.finished) return;
     this.finished = true;
+    this.clearPersisted();
     this.clearAuto();
     if (this.timerInterval) { clearInterval(this.timerInterval); this.timerInterval = null; }
     const total = this.questions.length;
@@ -740,13 +828,17 @@ export class QuizRunner {
 
   goBack() {
     if (this.finished || this.results.length === 0) {
+      this.clearPersisted();
       this.options.onBack?.();
       return;
     }
     const ok = typeof window !== 'undefined' && typeof window.confirm === 'function'
-      ? window.confirm('Leave this quiz? Your progress in this round will be lost.')
+      ? window.confirm('Leave this quiz? Your saved progress in this round will be discarded.')
       : true;
-    if (ok) this.options.onBack?.();
+    if (ok) {
+      this.clearPersisted();
+      this.options.onBack?.();
+    }
   }
 
   handleKey(e) {

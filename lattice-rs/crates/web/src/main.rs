@@ -9,6 +9,7 @@ mod home;
 mod labs;
 mod marathons;
 mod paths;
+mod persist;
 mod quiz_view;
 mod state;
 mod studio;
@@ -42,7 +43,8 @@ fn App() -> Element {
     let route = use_signal(|| Route::parse(&state::current_hash()));
     let toast = use_signal(|| Option::<String>::None);
     let api_status = use_signal(|| "Saved · local");
-    let quiz_play = use_signal(|| Option::<state::QuizSession>::None);
+    let initial_quiz = persist::load_quiz_session().map(|(session, _)| session);
+    let quiz_play = use_signal(move || initial_quiz);
     let quiz_topic = use_signal(|| "mixed".to_string());
     let blitz_duration = use_signal(|| 300u32);
     let ctx = AppCtx {
@@ -105,7 +107,9 @@ fn App() -> Element {
             let mut t = toast;
             spawn(async move {
                 TimeoutFuture::new(2200).await;
-                if t.read().as_deref() == Some(msg.as_str()) { t.set(None); }
+                if t.read().as_deref() == Some(msg.as_str()) {
+                    t.set(None);
+                }
             });
         }
     });
@@ -113,13 +117,21 @@ fn App() -> Element {
     use_hook(move || {
         let sync_ctx = ctx;
         api::on_storage_change(move |key, value| {
-            let (Some(key), Some(value)) = (key, value) else { return; };
+            let (Some(key), Some(value)) = (key, value) else {
+                return;
+            };
             let profile = sync_ctx.current_profile_id();
-            if key != state::local_save_key(&profile) { return; }
-            let Ok(file) = SaveFile::from_yaml(&value) else { return; };
+            if key != state::local_save_key(&profile) {
+                return;
+            }
+            let Ok(file) = SaveFile::from_yaml(&value) else {
+                return;
+            };
             let current_rev = *sync_ctx.revision.read();
             let current_upd = *sync_ctx.updated_at.read();
-            if file.revision > current_rev || (file.revision == current_rev && file.updated_at > current_upd) {
+            if file.revision > current_rev
+                || (file.revision == current_rev && file.updated_at > current_upd)
+            {
                 let target_profile = sync_ctx.current_profile_id();
                 let pending = !state::load_outbox(&target_profile).is_empty();
                 if pending {
@@ -337,10 +349,19 @@ fn render_route(ctx: AppCtx) -> Element {
         Route::QuizPlay => rsx! { quiz_view::QuizPlay {} },
         Route::Daily => rsx! { quiz_view::DailyMix {} },
         Route::Paths => rsx! { paths::PathsHub {} },
-        Route::PathDetail(id) => { let key = id.clone(); rsx! { paths::PathDetailView { key: "{key}", id } } }
-        Route::Trainer(mode) => { let key = mode.clone(); rsx! { trainers::TrainerView { key: "{key}", mode } } }
+        Route::PathDetail(id) => {
+            let key = id.clone();
+            rsx! { paths::PathDetailView { key: "{key}", id } }
+        }
+        Route::Trainer(mode) => {
+            let key = mode.clone();
+            rsx! { trainers::TrainerView { key: "{key}", mode } }
+        }
         Route::Calculus => rsx! { calculus::CalculusHub {} },
-        Route::CalculusUnit(id) => { let key = id.clone(); rsx! { calculus::UnitLessonView { key: "{key}", id } } }
+        Route::CalculusUnit(id) => {
+            let key = id.clone();
+            rsx! { calculus::UnitLessonView { key: "{key}", id } }
+        }
         Route::CourseRunner { unit, test } => {
             let key = format!("{unit}-{test}");
             rsx! { calculus::CourseRunnerView { key: "{key}", unit, test } }
@@ -348,7 +369,10 @@ fn render_route(ctx: AppCtx) -> Element {
         Route::FinalOverview => rsx! { calculus::FinalOverviewView {} },
         Route::FinalRunner => rsx! { calculus::FinalRunnerView {} },
         Route::DeepLibrary => rsx! { calculus::DeepLibraryView {} },
-        Route::DeepLesson(id) => { let key = id.clone(); rsx! { calculus::DeepLessonView { key: "{key}", id } } }
+        Route::DeepLesson(id) => {
+            let key = id.clone();
+            rsx! { calculus::DeepLessonView { key: "{key}", id } }
+        }
         Route::Studio { preset } => {
             let key = preset.clone().unwrap_or_default();
             rsx! { studio::StudioView { key: "{key}", preset } }
@@ -356,16 +380,23 @@ fn render_route(ctx: AppCtx) -> Element {
         Route::Transform => rsx! { studio::TransformView {} },
         Route::Library => rsx! { studio::LibraryView {} },
         Route::Marathons => rsx! { marathons::MarathonHub {} },
-        Route::MarathonsRun { mode, duration, run } => {
+        Route::MarathonsRun {
+            mode,
+            duration,
+            run,
+        } => {
             let key = format!("{mode}-{duration}-{run}");
-            rsx! { marathons::BlitzRunnerView { key: "{key}", mode, duration } }
+            rsx! { marathons::BlitzRunnerView { key: "{key}", mode, duration, run } }
         }
         Route::Labs => rsx! { labs::LabsHub {} },
-        Route::LabDetail(id) => { let key = id.clone(); rsx! { labs::LabView { key: "{key}", id } } }
+        Route::LabDetail(id) => {
+            let key = id.clone();
+            rsx! { labs::LabView { key: "{key}", id } }
+        }
         Route::Exams => rsx! { exams::ExamsHub {} },
         Route::ExamDetail { id, run } => {
             let key = format!("{id}-{run}");
-            rsx! { exams::ExamPlayerView { key: "{key}", id } }
+            rsx! { exams::ExamPlayerView { key: "{key}", id, run } }
         }
     }
 }

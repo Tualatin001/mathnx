@@ -92,7 +92,7 @@ export function mountInlineCheck(container, {
           if (st.phase === 'success' && isCorrect) cls = 'is-correct';
           else if (failed) cls = 'is-wrong';
           else if (st.showSolution && isCorrect) cls = 'is-correct';
-          const disabled = st.phase === 'success' || failed;
+          const disabled = st.phase === 'success' || failed || st.showSolution;
           return `<button type="button" class="quiz-choice ${cls}" data-ic-choice="${i}" ${disabled ? 'disabled' : ''}>
             <span class="quiz-choice-key">${LETTERS[i]}</span>
             <span class="quiz-choice-text">${renderInlineMathText(opt.source ?? opt.html ?? '')}</span>
@@ -103,8 +103,8 @@ export function mountInlineCheck(container, {
     } else {
       answerHTML = `
         <div class="quiz-answer-row ic-answer-row">
-          <input class="quiz-input ic-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${st.phase === 'success' ? 'disabled' : ''} aria-label="Your answer" placeholder="Your answer">
-          ${st.phase !== 'success' ? `<button type="button" class="quiz-check-btn" data-ic-submit>Check</button>` : ''}
+          <input class="quiz-input ic-input ${st.phase === 'hint' && st.attempts > 0 ? 'is-wrong' : ''}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw || '')}" ${(st.phase === 'success' || st.showSolution) ? 'disabled' : ''} aria-label="Your answer" placeholder="Your answer">
+          ${(st.phase !== 'success' && !st.showSolution) ? `<button type="button" class="quiz-check-btn" data-ic-submit>Check</button>` : ''}
         </div>`;
     }
 
@@ -145,7 +145,6 @@ export function mountInlineCheck(container, {
           </div>
           <div class="quiz-reveal-actions">
             <button type="button" class="btn btn-primary btn-sm" data-ic-continue>${idx >= total - 1 ? 'Finish check' : 'Continue'} ${icon('arrowRight', 14)} <kbd>Enter</kbd></button>
-            <span>${isChoice ? 'or choose the correct option' : 'or enter it above'}</span>
           </div>
         </div>`;
       } else {
@@ -213,7 +212,7 @@ export function mountInlineCheck(container, {
   }
 
   function submitNumeric() {
-    if (!st || st.phase === 'success' || current.type === 'choice') return;
+    if (!st || st.phase === 'success' || st.showSolution || current.type === 'choice') return;
     if (st.attempts > 0 && st.phase === 'hint' && !st.editedSinceMiss) {
       const inp = container.querySelector('.ic-input');
       if (inp) { inp.focus({ preventScroll: true }); inp.select?.(); }
@@ -234,7 +233,7 @@ export function mountInlineCheck(container, {
   }
 
   function submitChoice(i) {
-    if (!st || st.phase === 'success' || current.type !== 'choice') return;
+    if (!st || st.phase === 'success' || st.showSolution || current.type !== 'choice') return;
     if (st.failed.has(i)) return;
     if (i === current.correctIndex) { finishCorrect(LETTERS[i]); return; }
     st.failed.add(i);
@@ -263,6 +262,11 @@ export function mountInlineCheck(container, {
     if (current.type !== 'choice') {
       setTimeout(() => {
         if (destroyed) return;
+        if (st.showSolution) {
+          const cont = container.querySelector('[data-ic-continue]');
+          if (cont) cont.focus({ preventScroll: true });
+          return;
+        }
         const inp = container.querySelector('.ic-input');
         if (inp) { inp.focus({ preventScroll: true }); inp.select?.(); }
       }, 20);

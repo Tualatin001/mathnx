@@ -17,7 +17,10 @@ pub fn LabsHub() -> Element {
     let save = ctx.save.read().clone();
     let bank = LabBank::load();
     let labs = bank.labs();
-    let total_solved: u64 = labs.iter().map(|l| save.mode_solved(&format!("lab:{}", l.id))).sum();
+    let total_solved: u64 = labs
+        .iter()
+        .map(|l| save.mode_solved(&format!("lab:{}", l.id)))
+        .sum();
     rsx! {
         div { class: "page labs-page",
             header { class: "quiet-head",
@@ -73,7 +76,14 @@ pub fn LabView(id: String) -> Element {
     let mut cat_idx = use_signal(|| 0usize);
     let cats = lab.categories.clone();
     let ci = cat_idx().min(cats.len().saturating_sub(1));
-    let active_cat = cats.get(ci).cloned().unwrap_or_else(|| lattice_core::labs::LabCategory { id: String::new(), title: String::new(), tasks: vec![] });
+    let active_cat = cats
+        .get(ci)
+        .cloned()
+        .unwrap_or_else(|| lattice_core::labs::LabCategory {
+            id: String::new(),
+            title: String::new(),
+            tasks: vec![],
+        });
     let lab_id_work = id.clone();
     let color_work = accent.clone();
     let lesson_id = id.clone();
@@ -215,19 +225,29 @@ fn TrigWorkbench() -> Element {
     svg.push_str(&format!("<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{r}\" fill=\"none\" stroke=\"var(--line-strong)\" stroke-width=\"1.6\"/><line x1=\"{}\" y1=\"{cy}\" x2=\"{}\" y2=\"{cy}\" stroke=\"var(--line-strong)\"/><line x1=\"{cx}\" y1=\"{}\" x2=\"{cx}\" y2=\"{}\" stroke=\"var(--line-strong)\"/>", cx - r - 12.0, cx + r + 12.0, cy - r - 12.0, cy + r + 12.0));
     svg.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{px:.1}\" y2=\"{py:.1}\" stroke=\"var(--accent)\" stroke-width=\"3\"/>"));
     svg.push_str(&format!("<line x1=\"{px:.1}\" y1=\"{cy}\" x2=\"{px:.1}\" y2=\"{py:.1}\" stroke=\"var(--emerald)\" stroke-width=\"2\"/><line x1=\"{cx}\" y1=\"{cy}\" x2=\"{cx}\" y2=\"{py:.1}\" stroke=\"var(--coral)\" stroke-width=\"2\"/>"));
-    svg.push_str(&format!("<circle cx=\"{px:.1}\" cy=\"{py:.1}\" r=\"5\" fill=\"var(--accent)\"/>"));
+    svg.push_str(&format!(
+        "<circle cx=\"{px:.1}\" cy=\"{py:.1}\" r=\"5\" fill=\"var(--accent)\"/>"
+    ));
     // wave plot
     let x0 = 270.0;
     let mid = 140.0;
-    svg.push_str(&format!("<line x1=\"{x0}\" y1=\"{mid}\" x2=\"520\" y2=\"{mid}\" stroke=\"var(--line-strong)\"/>"));
+    svg.push_str(&format!(
+        "<line x1=\"{x0}\" y1=\"{mid}\" x2=\"520\" y2=\"{mid}\" stroke=\"var(--line-strong)\"/>"
+    ));
     let mut d = String::new();
     for i in 0..=180 {
         let x = (i as f64 / 180.0) * std::f64::consts::TAU * 1.5;
         let sx = x0 + (i as f64 / 180.0) * 240.0;
         let sy = mid - 78.0 * a * (b * x).sin();
-        if i == 0 { d.push_str(&format!("M {sx:.1} {sy:.1}")); } else { d.push_str(&format!(" L {sx:.1} {sy:.1}")); }
+        if i == 0 {
+            d.push_str(&format!("M {sx:.1} {sy:.1}"));
+        } else {
+            d.push_str(&format!(" L {sx:.1} {sy:.1}"));
+        }
     }
-    svg.push_str(&format!("<path d=\"{d}\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2.4\"/>"));
+    svg.push_str(&format!(
+        "<path d=\"{d}\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2.4\"/>"
+    ));
     let sin_v = a * th.sin();
     let cos_v = a * th.cos();
     let deg_txt = format!("{:.0}°", deg());
@@ -268,9 +288,9 @@ fn ComplexWorkbench() -> Element {
     let cx = 180.0;
     let cy = 150.0;
     let scale = 32.0;
-    let mod_z_txt = format!("|z| = {:.3}", (zr*zr+zi*zi).sqrt());
+    let mod_z_txt = format!("|z| = {:.3}", (zr * zr + zi * zi).sqrt());
     let arg_z_txt = format!("arg z = {:.1}°", zi.atan2(zr).to_degrees());
-    let mod_w_txt = format!("|w| = {:.3}", (wr*wr+wi*wi).sqrt());
+    let mod_w_txt = format!("|w| = {:.3}", (wr * wr + wi * wi).sqrt());
     let mut svg = String::new();
     svg.push_str(&format!("<line x1=\"20\" y1=\"{cy}\" x2=\"540\" y2=\"{cy}\" stroke=\"var(--line-strong)\"/><line x1=\"{cx}\" y1=\"20\" x2=\"{cx}\" y2=\"280\" stroke=\"var(--line-strong)\"/>"));
     svg.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--accent)\" stroke-width=\"3\"/><circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"var(--accent)\"/>", cx + zr * scale, cy - zi * scale, cx + zr * scale, cy - zi * scale));
@@ -312,10 +332,18 @@ fn QuaternionWorkbench() -> Element {
     // rotate vector (1,0,0) around axis by angle using Rodrigues
     let v = [1.0, 0.0, 0.0];
     let dot = v[0] * ax / n + v[1] * ay / n + v[2] * az / n;
-    let cross = [ay / n * v[2] - az / n * v[1], az / n * v[0] - ax / n * v[2], ax / n * v[1] - ay / n * v[0]];
+    let cross = [
+        ay / n * v[2] - az / n * v[1],
+        az / n * v[0] - ax / n * v[2],
+        ax / n * v[1] - ay / n * v[0],
+    ];
     let cosv = th.cos();
     let sinv = th.sin();
-    let rv = [v[0] * cosv + cross[0] * sinv + ax / n * dot * (1.0 - cosv), v[1] * cosv + cross[1] * sinv + ay / n * dot * (1.0 - cosv), v[2] * cosv + cross[2] * sinv + az / n * dot * (1.0 - cosv)];
+    let rv = [
+        v[0] * cosv + cross[0] * sinv + ax / n * dot * (1.0 - cosv),
+        v[1] * cosv + cross[1] * sinv + ay / n * dot * (1.0 - cosv),
+        v[2] * cosv + cross[2] * sinv + az / n * dot * (1.0 - cosv),
+    ];
     svg.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--line-strong)\" stroke-width=\"1.4\" stroke-dasharray=\"3 3\"/><line x1=\"{cx}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--accent)\" stroke-width=\"3\"/><circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"var(--accent)\"/>", cx + 72.0 * rv[0], cy - 72.0 * rv[1], cx + 80.0 * rv[0], cy - 80.0 * rv[1], cx + 80.0 * rv[0], cy - 80.0 * rv[1]));
     svg.push_str(&format!("<text x=\"300\" y=\"80\" font-size=\"12\" fill=\"var(--ink-2)\">q = {w:.3} + {qx:.3}i + {qy:.3}j + {qz:.3}k</text><text x=\"300\" y=\"102\" font-size=\"12\" fill=\"var(--muted)\">|q| = {:.3}</text><text x=\"300\" y=\"124\" font-size=\"12\" fill=\"var(--muted)\">axis = ({:.2}, {:.2}, {:.2}) · angle {deg:.0}°</text><text x=\"300\" y=\"146\" font-size=\"12\" fill=\"var(--accent)\">v = (1,0,0) → ({:.2}, {:.2}, {:.2})</text>", (w*w+qx*qx+qy*qy+qz*qz).sqrt(), ax/n, ay/n, az/n, rv[0], rv[1], rv[2]));
     let svg_doc = wb_svg(300, &svg);
@@ -351,14 +379,25 @@ fn GeometryWorkbench() -> Element {
     let ca = side(cx, cy, ax, ay);
     // circumcenter
     let d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
-    let (ux, uy) = if d.abs() < 1e-6 { (gx, gy) } else {
-        let a2 = ax * ax + ay * ay; let b2 = bx * bx + by * by; let c2 = cx * cx + cy * cy;
-        (((a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d), ((a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d))
+    let (ux, uy) = if d.abs() < 1e-6 {
+        (gx, gy)
+    } else {
+        let a2 = ax * ax + ay * ay;
+        let b2 = bx * bx + by * by;
+        let c2 = cx * cx + cy * cy;
+        (
+            ((a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d),
+            ((a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d),
+        )
     };
     let mut svg = String::new();
     svg.push_str(&format!(r#"<polygon points="{ax:.1},{ay:.1} {bx:.1},{by:.1} {cx:.1},{cy:.1}" fill="color-mix(in srgb, var(--accent) 10%, transparent)" stroke="var(--accent)" stroke-width="2.4"/>"#));
     svg.push_str(&format!(r#"<circle cx="{ux:.1}" cy="{uy:.1}" r="{:.1}" fill="none" stroke="var(--violet)" stroke-width="1.4" stroke-dasharray="4 4"/><circle cx="{ux:.1}" cy="{uy:.1}" r="4" fill="var(--violet)"/><circle cx="{gx:.1}" cy="{gy:.1}" r="4.5" fill="var(--coral)"/>"#, side(ux, uy, ax, ay)));
-    for (x, y, name, col) in [(ax, ay, "A", "var(--ink)"), (bx, by, "B", "var(--ink)"), (cx, cy, "C", "var(--ink)")] {
+    for (x, y, name, col) in [
+        (ax, ay, "A", "var(--ink)"),
+        (bx, by, "B", "var(--ink)"),
+        (cx, cy, "C", "var(--ink)"),
+    ] {
         svg.push_str(&format!(r#"<circle cx="{x:.1}" cy="{y:.1}" r="5" fill="{col}"/><text x="{:.1}" y="{:.1}" font-size="11" fill="var(--ink-2)">{name}</text>"#, x + 8.0, y - 8.0));
     }
     let perim = ab + bc + ca;
@@ -381,19 +420,88 @@ fn GeometryWorkbench() -> Element {
 }
 
 #[component]
+#[allow(clippy::type_complexity)]
 fn GraphsWorkbench() -> Element {
     let mut preset = use_signal(|| 0usize);
     let presets = ["Cycle C₄", "Complete K₄", "Cube", "Wheel W₅"];
     let p = preset();
-    let (v_count, e_count, f_count, pts, edges): (i32, i32, i32, Vec<(f64, f64)>, Vec<(usize, usize)>) = match p {
-        1 => (4, 6, 4, vec![(150.0, 60.0), (360.0, 70.0), (330.0, 220.0), (140.0, 210.0)], vec![(0,1),(1,2),(2,3),(3,0),(0,2),(1,3)]),
-        2 => (8, 12, 6, vec![(120.0,55.0),(250.0,55.0),(320.0,100.0),(190.0,105.0),(170.0,180.0),(300.0,180.0),(370.0,225.0),(240.0,230.0)], vec![(0,1),(1,2),(2,3),(3,0),(0,4),(1,5),(2,6),(3,7),(4,5),(5,6),(6,7),(7,4)]),
-        3 => (5, 8, 5, vec![(180.0,120.0),(60.0,75.0),(300.0,75.0),(270.0,225.0),(90.0,225.0)], vec![(0,1),(0,2),(0,3),(0,4),(1,2),(2,3),(3,4),(4,1)]),
-        _ => (4, 4, 2, vec![(150.0,80.0),(340.0,80.0),(340.0,230.0),(150.0,230.0)], vec![(0,1),(1,2),(2,3),(3,0)]),
+    let (v_count, e_count, f_count, pts, edges): (
+        i32,
+        i32,
+        i32,
+        Vec<(f64, f64)>,
+        Vec<(usize, usize)>,
+    ) = match p {
+        1 => (
+            4,
+            6,
+            4,
+            vec![(150.0, 60.0), (360.0, 70.0), (330.0, 220.0), (140.0, 210.0)],
+            vec![(0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3)],
+        ),
+        2 => (
+            8,
+            12,
+            6,
+            vec![
+                (120.0, 55.0),
+                (250.0, 55.0),
+                (320.0, 100.0),
+                (190.0, 105.0),
+                (170.0, 180.0),
+                (300.0, 180.0),
+                (370.0, 225.0),
+                (240.0, 230.0),
+            ],
+            vec![
+                (0, 1),
+                (1, 2),
+                (2, 3),
+                (3, 0),
+                (0, 4),
+                (1, 5),
+                (2, 6),
+                (3, 7),
+                (4, 5),
+                (5, 6),
+                (6, 7),
+                (7, 4),
+            ],
+        ),
+        3 => (
+            5,
+            8,
+            5,
+            vec![
+                (180.0, 120.0),
+                (60.0, 75.0),
+                (300.0, 75.0),
+                (270.0, 225.0),
+                (90.0, 225.0),
+            ],
+            vec![
+                (0, 1),
+                (0, 2),
+                (0, 3),
+                (0, 4),
+                (1, 2),
+                (2, 3),
+                (3, 4),
+                (4, 1),
+            ],
+        ),
+        _ => (
+            4,
+            4,
+            2,
+            vec![(150.0, 80.0), (340.0, 80.0), (340.0, 230.0), (150.0, 230.0)],
+            vec![(0, 1), (1, 2), (2, 3), (3, 0)],
+        ),
     };
     let mut svg = String::new();
     for &(a, b) in &edges {
-        let (x1, y1) = pts[a]; let (x2, y2) = pts[b];
+        let (x1, y1) = pts[a];
+        let (x2, y2) = pts[b];
         svg.push_str(&format!("<line x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\" stroke=\"var(--accent)\" stroke-width=\"2.2\"/>"));
     }
     for (i, (x, y)) in pts.iter().enumerate() {
@@ -415,9 +523,21 @@ fn GraphsWorkbench() -> Element {
 }
 
 fn totient(n: i32) -> i32 {
-    let mut x = n; let mut res = n; let mut p = 2;
-    while p * p <= x { if x % p == 0 { while x % p == 0 { x /= p; } res -= res / p; } p += 1; }
-    if x > 1 { res -= res / x; }
+    let mut x = n;
+    let mut res = n;
+    let mut p = 2;
+    while p * p <= x {
+        if x % p == 0 {
+            while x % p == 0 {
+                x /= p;
+            }
+            res -= res / p;
+        }
+        p += 1;
+    }
+    if x > 1 {
+        res -= res / x;
+    }
     res
 }
 
@@ -430,12 +550,19 @@ fn NumberTheoryWorkbench() -> Element {
     let (cx, cy, rad) = (170.0, 145.0, 88.0);
     let mut orbit = Vec::new();
     let mut cur = 1i32;
-    for _ in 0..=mv { if orbit.contains(&cur) { break; } orbit.push(cur); cur = (cur * av).rem_euclid(mv); }
+    for _ in 0..=mv {
+        if orbit.contains(&cur) {
+            break;
+        }
+        orbit.push(cur);
+        cur = (cur * av).rem_euclid(mv);
+    }
     let mut svg = String::new();
     svg.push_str(&format!("<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{rad}\" fill=\"none\" stroke=\"var(--line-strong)\" stroke-width=\"1.6\"/>"));
     for i in 0..mv {
         let ang = (i as f64 / mv as f64) * std::f64::consts::TAU - std::f64::consts::FRAC_PI_2;
-        let x = cx + rad * ang.cos(); let y = cy + rad * ang.sin();
+        let x = cx + rad * ang.cos();
+        let y = cy + rad * ang.sin();
         svg.push_str(&format!("<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"11\" fill=\"var(--panel)\" stroke=\"var(--line-strong)\"/><text x=\"{x:.1}\" y=\"{:.1}\" text-anchor=\"middle\" font-size=\"10\" fill=\"var(--ink)\">{i}</text>", y + 3.5));
     }
     for w in orbit.windows(2) {
@@ -468,8 +595,18 @@ fn LinearAlgebraWorkbench() -> Element {
     let det = a * d - b * c;
     let tr = a + d;
     let disc = tr * tr - 4.0 * det;
-    let eig = if disc >= 0.0 { format!("real: {:.2}, {:.2}", (tr + disc.sqrt()) / 2.0, (tr - disc.sqrt()) / 2.0) } else { format!("complex: {:.2} ± {:.2}i", tr / 2.0, (-disc).sqrt() / 2.0) };
-    let cx = 270.0; let cy = 160.0; let sc = 34.0;
+    let eig = if disc >= 0.0 {
+        format!(
+            "real: {:.2}, {:.2}",
+            (tr + disc.sqrt()) / 2.0,
+            (tr - disc.sqrt()) / 2.0
+        )
+    } else {
+        format!("complex: {:.2} ± {:.2}i", tr / 2.0, (-disc).sqrt() / 2.0)
+    };
+    let cx = 270.0;
+    let cy = 160.0;
+    let sc = 34.0;
     let mut svg = String::new();
     // transformed grid lines
     for i in -4..=4 {
@@ -482,8 +619,17 @@ fn LinearAlgebraWorkbench() -> Element {
         svg.push_str(&format!("<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--line)\" stroke-width=\"1\"/>", q1.0, q1.1, q2.0, q2.1));
     }
     svg.push_str(&format!("<line x1=\"20\" y1=\"{cy}\" x2=\"540\" y2=\"{cy}\" stroke=\"var(--line-strong)\"/><line x1=\"{cx}\" y1=\"20\" x2=\"{cx}\" y2=\"300\" stroke=\"var(--line-strong)\"/>"));
-    let pts = [(cx, cy), (cx + a * sc, cy - c * sc), (cx + (a + b) * sc, cy - (c + d) * sc), (cx + b * sc, cy - d * sc)];
-    let pstr = pts.iter().map(|(x,y)| format!("{x:.1},{y:.1}")).collect::<Vec<_>>().join(" ");
+    let pts = [
+        (cx, cy),
+        (cx + a * sc, cy - c * sc),
+        (cx + (a + b) * sc, cy - (c + d) * sc),
+        (cx + b * sc, cy - d * sc),
+    ];
+    let pstr = pts
+        .iter()
+        .map(|(x, y)| format!("{x:.1},{y:.1}"))
+        .collect::<Vec<_>>()
+        .join(" ");
     svg.push_str(&format!(r#"<polygon points="{pstr}" fill="color-mix(in srgb, var(--accent) 22%, transparent)" stroke="var(--accent)" stroke-width="2.2"/>"#));
     svg.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--coral)\" stroke-width=\"3\"/><line x1=\"{cx}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--emerald)\" stroke-width=\"3\"/>", cx + a*sc, cy - c*sc, cx + b*sc, cy - d*sc));
     svg.push_str(&format!("<text x=\"410\" y=\"60\" font-size=\"12\" fill=\"var(--ink-2)\">A = [[{a:.1}, {b:.1}], [{c:.1}, {d:.1}]]</text><text x=\"410\" y=\"82\" font-size=\"12\" fill=\"var(--ink-2)\">det = {det:.2} · trace = {tr:.2}</text><text x=\"410\" y=\"104\" font-size=\"12\" fill=\"var(--violet)\">eigenvalues: {eig}</text><text x=\"410\" y=\"126\" font-size=\"11\" fill=\"var(--muted)\">area scale |det| = {:.2}</text>", det.abs()));
@@ -509,7 +655,12 @@ fn LinearAlgebraWorkbench() -> Element {
 }
 
 #[component]
-fn LabDrill(lab_id: String, category_title: String, tasks: Vec<LabTask>, accent: String) -> Element {
+fn LabDrill(
+    lab_id: String,
+    category_title: String,
+    tasks: Vec<LabTask>,
+    accent: String,
+) -> Element {
     let ctx = use_context::<AppCtx>();
     let total = tasks.len();
     let mut idx = use_signal(|| 0usize);
@@ -531,7 +682,11 @@ fn LabDrill(lab_id: String, category_title: String, tasks: Vec<LabTask>, accent:
     let fail_list = failed();
     let fb = feedback();
     let prompt = tex_plain(&task.prompt);
-    let field_label = task.fields.first().cloned().unwrap_or_else(|| "answer".into());
+    let field_label = task
+        .fields
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "answer".into());
 
     let task_explain_cont = task.explain.clone();
     let task_solution_cont = task.solution.clone();
@@ -540,9 +695,14 @@ fn LabDrill(lab_id: String, category_title: String, tasks: Vec<LabTask>, accent:
         let lab_id_submit = lab_id.clone();
         let cat_submit = category_title.clone();
         move |raw_choice: Option<String>| {
-            if phase() == 2 { return; }
-            let answer_raw = raw_choice.unwrap_or_else(|| raw());
-            if answer_raw.trim().is_empty() { return; }
+            if phase() == 2 {
+                return;
+            }
+            let fallback_raw = raw();
+            let answer_raw = raw_choice.unwrap_or(fallback_raw);
+            if answer_raw.trim().is_empty() {
+                return;
+            }
             let check = check_lab_task(&task, &answer_raw);
             if check.correct {
                 let att = attempts();
@@ -551,21 +711,55 @@ fn LabDrill(lab_id: String, category_title: String, tasks: Vec<LabTask>, accent:
                 last_xp.set(xp);
                 phase.set(2);
                 revealed.set(false);
-                feedback.set(Some((true, if first { "Correct".into() } else { "Solved with the hint".into() }, task.explain.clone(), task.solution.clone())));
+                feedback.set(Some((
+                    true,
+                    if first {
+                        "Correct".into()
+                    } else {
+                        "Solved with the hint".into()
+                    },
+                    task.explain.clone(),
+                    task.solution.clone(),
+                )));
                 solved_count.set(solved_count() + 1);
                 let day = ctx.day.read().clone();
                 let mode = format!("lab:{lab_id_submit}");
-                let sub = if task.id.is_empty() { cat_submit.clone() } else { task.id.clone() };
+                let sub = if task.id.is_empty() {
+                    cat_submit.clone()
+                } else {
+                    task.id.clone()
+                };
                 ctx.commit(|s| s.record_answer(&mode, true, xp, &day));
                 let _ = sub;
             } else {
                 let att = attempts() + 1;
                 attempts.set(att);
-                if att >= 2 { revealed.set(true); }
+                if att >= 2 {
+                    revealed.set(true);
+                }
                 phase.set(1);
-                let title = if att >= 2 { "Worked answer".to_string() } else { "Not quite".to_string() };
-                let body = if att >= 2 { format!("Correct answer: {}", check.expected_display) } else if !task.hint.is_empty() { task.hint.clone() } else { "Re-read the prompt and check one step before trying again.".into() };
-                feedback.set(Some((false, title, body, if att >= 2 { task.solution.clone() } else { String::new() })));
+                let title = if att >= 2 {
+                    "Worked answer".to_string()
+                } else {
+                    "Not quite".to_string()
+                };
+                let body = if att >= 2 {
+                    format!("Correct answer: {}", check.expected_display)
+                } else if !task.hint.is_empty() {
+                    task.hint.clone()
+                } else {
+                    "Re-read the prompt and check one step before trying again.".into()
+                };
+                feedback.set(Some((
+                    false,
+                    title,
+                    body,
+                    if att >= 2 {
+                        task.solution.clone()
+                    } else {
+                        String::new()
+                    },
+                )));
                 let day = ctx.day.read().clone();
                 let mode = format!("lab:{lab_id_submit}");
                 ctx.commit(|s| s.record_answer(&mode, false, 0, &day));

@@ -11,6 +11,7 @@
  */
 import { apiPost, ApiUnavailableError, backendHintHTML } from '../api.js';
 import { enterFocus, leaveFocus } from '../focus.js';
+import { loadSession, saveSession, clearSession } from '../quiz/session-store.js';
 import { icon } from '../icons.js';
 import { esc, toast, openModal, closeModal, isModalOpen } from '../ui.js';
 import {
@@ -703,6 +704,7 @@ export function mountMarathons(root, ctx) {
   // -------------------------------------------------------------------------
   async function startRun(mode, durationSecs = selectedDuration) {
     if (!BLITZ_MODE_IDS.includes(mode)) return;
+    clearSession('blitz');
     stopRun();
     setOwnKeys(true);
     renderStartLoading(mode, durationSecs);
@@ -716,31 +718,37 @@ export function mountMarathons(root, ctx) {
     }
   }
 
-  function beginRun(mode, res) {
+  function beginRun(mode, res, snapshot = null) {
     const meta = BLITZ_META[mode];
+    if (!meta) return;
     const savedPage = Number(localStorage.getItem(`lattice.arena.playbook.${mode}`));
+    const restored = snapshot && snapshot.mode === mode ? snapshot : null;
+    const now = Date.now();
     run = {
       mode, meta,
-      sessionId: res.session_id,
-      durationSecs: res.duration_secs,
-      endAt: Date.now() + res.duration_secs * 1000,
-      startedAt: Date.now(),
-      task: res.task,
+      sessionId: restored?.sessionId || res.session_id,
+      durationSecs: restored?.durationSecs || res.duration_secs,
+      endAt: restored?.endAt || now + res.duration_secs * 1000,
+      startedAt: restored?.startedAt || now,
+      task: restored?.task || res.task,
       taskShownAt: performance.now(),
       phase: 'answering',
       editablePhase: 'answering',
+      editedSinceMiss: false,
       ended: false,
       destroyed: false,
-      timeline: [],        // every submission (for tempo graph + summary timeline)
-      solvedTimeline: [],  // completed tasks
-      missMap: new Map(),  // taskId -> missed-task review record
-      solveOrder: 0,
-      nextTask: null,
+      timeline: Array.isArray(restored?.timeline) ? restored.timeline : [],
+      solvedTimeline: Array.isArray(restored?.solvedTimeline) ? restored.solvedTimeline : [],
+      missMap: new Map(Array.isArray(restored?.missMapEntries) ? restored.missMapEntries : []),
+      solveOrder: Number(restored?.solveOrder) || 0,
+      nextTask: restored?.nextTask || null,
       advanceTimer: null,
       autoTimer: null,
       timerInt: null,
-      playbookIdx: Number.isInteger(savedPage) && savedPage >= 0 && savedPage < PLAYBOOK[mode].length ? savedPage : 0,
-      stats: { solved: 0, firstTrySolved: 0, attempts: 0, accuracy: 0, combo: 0, bestCombo: 0, xp: 0, level: 1, levelStreak: 0 },
+      playbookIdx: Number.isInteger(restored?.playbookIdx)
+        ? Math.max(0, Math.min(PLAYBOOK[mode].length - 1, restored.playbookIdx))
+        : (Number.isInteger(savedPage) && savedPage >= 0 && savedPage < PLAYBOOK[mode].length ? savedPage : 0),
+      stats: restored?.stats || { solved: 0, firstTrySolved: 0, attempts: 0, accuracy: 0, combo: 0, bestCombo: 0, xp: 0, level: 1, levelStreak: 0 },
     };
     setOwnKeys(true);
     setFocus(true);
@@ -814,9 +822,67 @@ export function mountMarathons(root, ctx) {
     renderRail();
     renderSide();
     renderTempo();
-    showTask(res.task);
+    showTask(run.task);
+    if (restored) {
+      const inputs = getInputs();
+      (restored.inputs || []).forEach((v, i) => { if (inputs[i]) inputs[i].value = v; });
+      const card = root.querySelector('#blitz-card');
+      const fbEl = root.querySelector('#blitz-feedback');
+      run.phase = ['answering', 'hint', 'success'].includes(restored.phase) ? restored.phase : 'answering';
+      run.editablePhase = ['answering', 'hint'].includes(restored.editablePhase) ? restored.editablePhase : run.phase;
+      run.editedSinceMiss = Boolean(restored.editedSinceMiss);
+      run.nextTask = restored.nextTask || null;
+      if (restored.feedback && fbEl) {
+        fbEl.hidden = false;
+        fbEl.className = restored.feedback.className || 'blitz-feedback';
+        fbEl.innerHTML = restored.feedback.html || '';
+      }
+      if (card) {
+        card.dataset.phase = run.phase;
+        if (run.phase === 'hint') { card.classList.add('is-hint'); inputs.forEach((inp) => inp.classList.add('is-wrong')); }
+        if (run.phase === 'success') { card.classList.add('is-correct'); inputs.forEach((inp) => { inp.disabled = true; }); }
+      }
+      if (run.phase === 'hint') {
+        setAutoLine('hintstate', 'Edit your answer, then press Enter to check (auto-check paused after a miss)');
+      } else if (run.phase === 'success') {
+        setAutoLine('checking', 'Solved! Loading the next task…');
+        fbEl?.addEventListener('click', () => advancePending(), { once: true });
+        run.advanceTimer = setTimeout(advancePending, 700);
+      } else {
+        setAutoLine('idle', allFieldsComplete() ? 'Answer restored — edit or press Enter to check' : 'Answer restored — finish the value and press Enter.');
+      }
+    }
+    persistRun();
     run.timerInt = setInterval(updateTimer, 100);
     updateTimer();
+  }
+
+  function persistRun() {
+    if (!run || run.ended || run.destroyed || !run.sessionId) return;
+    if (!['answering', 'hint', 'success'].includes(run.phase)) return;
+    const inputs = getInputs();
+    const fbEl = root.querySelector('#blitz-feedback');
+    const feedback = fbEl && !fbEl.hidden ? { className: fbEl.className, html: fbEl.innerHTML } : null;
+    saveSession('blitz', {
+      mode: run.mode,
+      sessionId: run.sessionId,
+      durationSecs: run.durationSecs,
+      endAt: run.endAt,
+      startedAt: run.startedAt,
+      task: run.task,
+      phase: run.phase,
+      editablePhase: run.editablePhase,
+      editedSinceMiss: Boolean(run.editedSinceMiss),
+      timeline: run.timeline,
+      solvedTimeline: run.solvedTimeline,
+      missMapEntries: [...run.missMap.entries()],
+      solveOrder: run.solveOrder,
+      nextTask: run.nextTask,
+      playbookIdx: run.playbookIdx,
+      stats: run.stats,
+      inputs: inputs.map((inp) => inp.value),
+      feedback,
+    });
   }
 
   function setPlaybookPage(idx) {
@@ -825,6 +891,7 @@ export function mountMarathons(root, ctx) {
     run.playbookIdx = ((idx % pages.length) + pages.length) % pages.length;
     try { localStorage.setItem(`lattice.arena.playbook.${run.mode}`, String(run.playbookIdx)); } catch { /* ignore */ }
     renderPlaybook();
+    persistRun();
   }
 
   function renderPlaybook() {
@@ -1020,6 +1087,7 @@ export function mountMarathons(root, ctx) {
         const cleaned = inp.value.replace(/[^0-9.\-+/]/g, '').replace(/−/g, '-');
         if (inp.value !== cleaned) inp.value = cleaned;
         inp.classList.remove('is-wrong', 'is-invalid');
+        if (run && ['answering', 'hint'].includes(run.phase)) persistRun();
         if (run && run.phase === 'hint') {
           run.editedSinceMiss = true;
           clearAutoCheck();
@@ -1042,6 +1110,7 @@ export function mountMarathons(root, ctx) {
     setTimeout(() => {
       if (run && !run.ended && (run.phase === 'answering' || run.phase === 'hint')) inputs[0]?.focus({ preventScroll: true });
     }, 20);
+    persistRun();
   }
 
   function focusField(idx) {
@@ -1142,6 +1211,7 @@ export function mountMarathons(root, ctx) {
       ${body ? `<div class="fb-body">${body}</div>` : ''}
       ${solution ? `<div class="fb-solution">${solution}</div>` : ''}
     `;
+    persistRun();
   }
 
   function applyStats(res) {
@@ -1256,6 +1326,7 @@ export function mountMarathons(root, ctx) {
     if (!run || run.ended) return;
     run.ended = true;
     run.phase = 'ending';
+    clearSession('blitz');
     clearAutoCheck();
     if (run.advanceTimer) { clearTimeout(run.advanceTimer); run.advanceTimer = null; }
     if (run.timerInt) { clearInterval(run.timerInt); run.timerInt = null; }
@@ -1303,7 +1374,7 @@ export function mountMarathons(root, ctx) {
 
   function confirmExit() {
     if (!run) { ctx.navigate('marathons'); return; }
-    if (!run.timeline.length) { ctx.navigate('marathons'); return; }
+    if (!run.timeline.length) { clearSession('blitz'); ctx.navigate('marathons'); return; }
     openModal(`
       <div class="confirm-card">
         <div class="confirm-icon">${icon('clockFast', 22)}</div>
@@ -1318,7 +1389,7 @@ export function mountMarathons(root, ctx) {
       className: 'modal-confirm', labelledBy: 'confirm-exit-title',
       onMount: (card) => {
         card.querySelector('[data-exit="stay"]').addEventListener('click', closeModal);
-        card.querySelector('[data-exit="leave"]').addEventListener('click', () => { closeModal(); ctx.navigate('marathons'); });
+        card.querySelector('[data-exit="leave"]').addEventListener('click', () => { closeModal(); clearSession('blitz'); ctx.navigate('marathons'); });
       },
     });
   }
@@ -1510,7 +1581,13 @@ export function mountMarathons(root, ctx) {
       ? Math.round(customDuration) : selectedDuration;
     startRun(autoMode, autoDuration);
   } else {
-    renderHub();
+    const savedRun = (() => { const s = loadSession('blitz'); return s && s.v === 1 ? s : null; })();
+    if (savedRun && savedRun.sessionId && BLITZ_MODE_IDS.includes(savedRun.mode) && savedRun.task && Number.isFinite(savedRun.endAt) && savedRun.endAt > Date.now()) {
+      beginRun(savedRun.mode, { session_id: savedRun.sessionId, duration_secs: savedRun.durationSecs, task: savedRun.task }, savedRun);
+    } else {
+      if (savedRun) clearSession('blitz');
+      renderHub();
+    }
   }
 
   return function cleanup() {

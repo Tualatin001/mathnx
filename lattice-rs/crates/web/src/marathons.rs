@@ -2,112 +2,193 @@
 //! summaries are computed by the Rust server; requests and responses are YAML.
 
 use crate::api;
+use crate::persist;
 use crate::state::AppCtx;
 use crate::ui::RichText;
 use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
 #[serde(default)]
-struct AnswerShape {
-    #[serde(rename = "type")] kind: String,
+pub(crate) struct AnswerShape {
+    #[serde(rename = "type")]
+    kind: String,
     labels: Option<Vec<String>>,
     rows: Option<usize>,
     cols: Option<usize>,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
 #[serde(default)]
-struct BlitzTask {
-    id: String, kind: String, level: u8, title: String, instruction: String,
-    data: serde_yaml::Value, answer_shape: AnswerShape, fields: Vec<String>,
+pub(crate) struct BlitzTask {
+    id: String,
+    kind: String,
+    level: u8,
+    title: String,
+    instruction: String,
+    data: serde_yaml_ng::Value,
+    answer_shape: AnswerShape,
+    fields: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default)]
 struct StartResponse {
-    session_id: String, mode: String, duration_secs: u32, task: BlitzTask,
+    session_id: String,
+    mode: String,
+    duration_secs: u32,
+    task: BlitzTask,
 }
 
 #[derive(Clone, Debug, Serialize, Default)]
 #[serde(default)]
-struct StartRequest { mode: String, duration_secs: Option<u32> }
+struct StartRequest {
+    mode: String,
+    duration_secs: Option<u32>,
+}
 
 #[derive(Clone, Debug, Serialize, Default)]
 #[serde(default)]
-struct AnswerRequest { session_id: String, task_id: String, answer: Vec<String>, elapsed_ms: Option<u64> }
+struct AnswerRequest {
+    session_id: String,
+    task_id: String,
+    answer: Vec<String>,
+    elapsed_ms: Option<u64>,
+}
 
 #[derive(Clone, Debug, Serialize, Default)]
 #[serde(default)]
-struct FinishRequest { session_id: String }
+struct FinishRequest {
+    session_id: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default)]
 struct AnswerResponse {
-    correct: bool, expected: Vec<i64>, explanation: String, hint: String, show_solution: bool,
-    attempts_on_task: u32, xp_gained: u32, xp_total: u32, combo: u32, best_combo: u32,
-    solved: u32, first_try_solved: u32, attempts: u32, accuracy: f64, level: u8,
-    level_streak: u8, next_task: Option<BlitzTask>, finished: bool, late: bool, time_left_ms: u64,
+    correct: bool,
+    expected: Vec<i64>,
+    explanation: String,
+    hint: String,
+    show_solution: bool,
+    attempts_on_task: u32,
+    xp_gained: u32,
+    xp_total: u32,
+    combo: u32,
+    best_combo: u32,
+    solved: u32,
+    first_try_solved: u32,
+    attempts: u32,
+    accuracy: f64,
+    level: u8,
+    level_streak: u8,
+    next_task: Option<BlitzTask>,
+    finished: bool,
+    late: bool,
+    time_left_ms: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default)]
-struct KindSummary { kind: String, label: String, attempts: u32, correct: u32, accuracy: f64, avg_time_ms: u64 }
+struct KindSummary {
+    kind: String,
+    label: String,
+    attempts: u32,
+    correct: u32,
+    accuracy: f64,
+    avg_time_ms: u64,
+}
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default)]
-struct BlitzTargets { gold: u32, silver: u32, bronze: u32 }
+struct BlitzTargets {
+    gold: u32,
+    silver: u32,
+    bronze: u32,
+}
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default)]
 struct BlitzSummary {
-    session_id: String, mode: String, duration_secs: u32, elapsed_secs: f64, solved: u32,
-    first_try_solved: u32, attempts: u32, accuracy: f64, best_combo: u32, xp: u32,
-    avg_time_ms: u64, level: u8, rank: String, rank_tier: String, targets: BlitzTargets,
-    by_kind: Vec<KindSummary>, coach: Vec<String>,
+    session_id: String,
+    mode: String,
+    duration_secs: u32,
+    elapsed_secs: f64,
+    solved: u32,
+    first_try_solved: u32,
+    attempts: u32,
+    accuracy: f64,
+    best_combo: u32,
+    xp: u32,
+    avg_time_ms: u64,
+    level: u8,
+    rank: String,
+    rank_tier: String,
+    targets: BlitzTargets,
+    by_kind: Vec<KindSummary>,
+    coach: Vec<String>,
 }
 
-fn fmt_data_value(v: &serde_yaml::Value) -> String {
+fn fmt_data_value(v: &serde_yaml_ng::Value) -> String {
     match v {
-        serde_yaml::Value::String(s) => s.clone(),
-        serde_yaml::Value::Number(n) => n.to_string(),
-        serde_yaml::Value::Bool(b) => b.to_string(),
-        serde_yaml::Value::Null => "—".into(),
-        serde_yaml::Value::Sequence(seq) => format!("[{}]", seq.iter().map(fmt_data_value).collect::<Vec<_>>().join(", ")),
-        serde_yaml::Value::Mapping(m) => {
+        serde_yaml_ng::Value::String(s) => s.clone(),
+        serde_yaml_ng::Value::Number(n) => n.to_string(),
+        serde_yaml_ng::Value::Bool(b) => b.to_string(),
+        serde_yaml_ng::Value::Null => "—".into(),
+        serde_yaml_ng::Value::Sequence(seq) => format!(
+            "[{}]",
+            seq.iter()
+                .map(fmt_data_value)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        serde_yaml_ng::Value::Mapping(m) => {
             let mut parts = Vec::new();
             for (k, val) in m {
                 parts.push(format!("{}: {}", fmt_data_value(k), fmt_data_value(val)));
             }
             format!("{{{}}}", parts.join(", "))
         }
-        serde_yaml::Value::Tagged(t) => fmt_data_value(&t.value),
+        serde_yaml_ng::Value::Tagged(t) => fmt_data_value(&t.value),
     }
 }
 
-fn fmt_matrix(v: &serde_yaml::Value) -> String {
+fn fmt_matrix(v: &serde_yaml_ng::Value) -> String {
     match v {
-        serde_yaml::Value::Sequence(rows) => {
-            let rs: Vec<String> = rows.iter().map(|r| match r {
-                serde_yaml::Value::Sequence(cells) => format!("[{}]", cells.iter().map(fmt_data_value).collect::<Vec<_>>().join(", ")),
-                other => fmt_data_value(other),
-            }).collect();
+        serde_yaml_ng::Value::Sequence(rows) => {
+            let rs: Vec<String> = rows
+                .iter()
+                .map(|r| match r {
+                    serde_yaml_ng::Value::Sequence(cells) => format!(
+                        "[{}]",
+                        cells
+                            .iter()
+                            .map(fmt_data_value)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    other => fmt_data_value(other),
+                })
+                .collect();
             format!("[{}]", rs.join(", "))
         }
         other => fmt_data_value(other),
     }
 }
 
-fn format_task_data(data: &serde_yaml::Value) -> Vec<String> {
+fn format_task_data(data: &serde_yaml_ng::Value) -> Vec<String> {
     let mut lines = Vec::new();
-    let serde_yaml::Value::Mapping(map) = data else {
-        if !data.is_null() { lines.push(fmt_data_value(data)); }
+    let serde_yaml_ng::Value::Mapping(map) = data else {
+        if !data.is_null() {
+            lines.push(fmt_data_value(data));
+        }
         return lines;
     };
-    let get = |k: &str| map.get(serde_yaml::Value::String(k.to_string()));
+    let get = |k: &str| map.get(serde_yaml_ng::Value::String(k.to_string()));
     let expr = get("expr").map(fmt_data_value).unwrap_or_default();
-    if !expr.is_empty() { lines.push(expr.clone()); }
+    if !expr.is_empty() {
+        lines.push(expr.clone());
+    }
     let expr_has = |needle: &str| expr.contains(needle);
     // Matrices / systems
     if let Some(m) = get("matrix") {
@@ -119,29 +200,70 @@ fn format_task_data(data: &serde_yaml::Value) -> Vec<String> {
             lines.push(s);
         }
     }
-    for (key, label) in [("u", "u"), ("v", "v"), ("vector", "v"), ("scalar", "k"), ("p", "p"), ("n", "n"), ("q", "q"), ("r", "r")] {
+    for (key, label) in [
+        ("u", "u"),
+        ("v", "v"),
+        ("vector", "v"),
+        ("scalar", "k"),
+        ("p", "p"),
+        ("n", "n"),
+        ("q", "q"),
+        ("r", "r"),
+    ] {
         if let Some(val) = get(key) {
             let shown = fmt_datapoint(val);
             if !expr_has(&shown) && !shown.is_empty() {
                 let dup = lines.iter().any(|l| l == &format!("{label} = {shown}"));
-                if !dup { lines.push(format!("{label} = {shown}")); }
+                if !dup {
+                    lines.push(format!("{label} = {shown}"));
+                }
             }
         }
     }
-    if let Some(v) = get("vector") { let s = fmt_datapoint(v); lines.push(format!("vector = {s}")); }
-    if let Some(v) = get("op") { lines.push(format!("operation: {}", fmt_data_value(v))); }
-    if let Some(v) = get("text") { let s = fmt_data_value(v); if !expr_has(&s) { lines.push(s); } }
-    if let Some(v) = get("tag") { let s = fmt_data_value(v); if !expr_has(&s) { lines.push(format!("kind: {s}")); } }
-    if let Some(v) = get("index") { lines.push(format!("index n = {}", fmt_data_value(v))); }
-    if let Some(v) = get("ask") { lines.push(format!("find: {}", fmt_data_value(v))); }
-    if let Some(v) = get("solid") { lines.push(format!("solid: {}", fmt_data_value(v))); }
-    if let Some(v) = get("equation") { lines.push(format!("equation: {}", fmt_data_value(v))); }
+    if let Some(v) = get("vector") {
+        let s = fmt_datapoint(v);
+        lines.push(format!("vector = {s}"));
+    }
+    if let Some(v) = get("op") {
+        lines.push(format!("operation: {}", fmt_data_value(v)));
+    }
+    if let Some(v) = get("text") {
+        let s = fmt_data_value(v);
+        if !expr_has(&s) {
+            lines.push(s);
+        }
+    }
+    if let Some(v) = get("tag") {
+        let s = fmt_data_value(v);
+        if !expr_has(&s) {
+            lines.push(format!("kind: {s}"));
+        }
+    }
+    if let Some(v) = get("index") {
+        lines.push(format!("index n = {}", fmt_data_value(v)));
+    }
+    if let Some(v) = get("ask") {
+        lines.push(format!("find: {}", fmt_data_value(v)));
+    }
+    if let Some(v) = get("solid") {
+        lines.push(format!("solid: {}", fmt_data_value(v)));
+    }
+    if let Some(v) = get("equation") {
+        lines.push(format!("equation: {}", fmt_data_value(v)));
+    }
     // if nothing useful was extracted, list scalar fields
     if lines.is_empty() {
         for (k, v) in map {
             let key = fmt_data_value(k);
-            if matches!(key.as_str(), "kind" | "type") { continue; }
-            if !v.is_null() && !matches!(v, serde_yaml::Value::Sequence(_) | serde_yaml::Value::Mapping(_)) {
+            if matches!(key.as_str(), "kind" | "type") {
+                continue;
+            }
+            if !v.is_null()
+                && !matches!(
+                    v,
+                    serde_yaml_ng::Value::Sequence(_) | serde_yaml_ng::Value::Mapping(_)
+                )
+            {
                 lines.push(format!("{key}: {}", fmt_data_value(v)));
             }
         }
@@ -149,35 +271,60 @@ fn format_task_data(data: &serde_yaml::Value) -> Vec<String> {
     lines
 }
 
-fn fmt_datapoint(v: &serde_yaml::Value) -> String {
+fn fmt_datapoint(v: &serde_yaml_ng::Value) -> String {
     match v {
-        serde_yaml::Value::Sequence(items) => format!("({})", items.iter().map(fmt_data_value).collect::<Vec<_>>().join(", ")),
-        serde_yaml::Value::Mapping(_) => fmt_matrix(v),
+        serde_yaml_ng::Value::Sequence(items) => format!(
+            "({})",
+            items
+                .iter()
+                .map(fmt_data_value)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        serde_yaml_ng::Value::Mapping(_) => fmt_matrix(v),
         other => fmt_data_value(other),
     }
 }
 
 fn field_labels(task: &BlitzTask) -> Vec<String> {
-    let mut labels = if !task.fields.is_empty() { task.fields.clone() }
-        else if let Some(l) = &task.answer_shape.labels { l.clone() }
-        else { Vec::new() };
+    let mut labels = if !task.fields.is_empty() {
+        task.fields.clone()
+    } else if let Some(l) = &task.answer_shape.labels {
+        l.clone()
+    } else {
+        Vec::new()
+    };
     if labels.is_empty() {
         let n = match task.answer_shape.kind.as_str() {
             "matrix" => task.answer_shape.rows.unwrap_or(2) * task.answer_shape.cols.unwrap_or(2),
-            "vector" => task.answer_shape.labels.as_ref().map(|l| l.len()).unwrap_or(2),
+            "vector" => task
+                .answer_shape
+                .labels
+                .as_ref()
+                .map(|l| l.len())
+                .unwrap_or(2),
             _ => 1,
         };
         labels = (0..n.max(1)).map(|i| format!("value {}", i + 1)).collect();
     }
-    if labels.len() == 1 && labels[0].is_empty() { labels[0] = "answer".into(); }
+    if labels.len() == 1 && labels[0].is_empty() {
+        labels[0] = "answer".into();
+    }
     labels
 }
 
+#[allow(clippy::too_many_arguments)]
 fn start_blitz(
-    mode: String, duration: u32,
-    mut session_id: Signal<Option<String>>, mut task: Signal<Option<BlitzTask>>,
-    mut remaining: Signal<f64>, loading: Signal<bool>, error: Signal<Option<String>>,
-    mut stats: Signal<StatsLite>, mut feedback: Signal<Option<FeedbackState>>, mut inputs: Signal<Vec<String>>,
+    mode: String,
+    duration: u32,
+    mut session_id: Signal<Option<String>>,
+    mut task: Signal<Option<BlitzTask>>,
+    mut remaining: Signal<f64>,
+    loading: Signal<bool>,
+    error: Signal<Option<String>>,
+    mut stats: Signal<StatsLite>,
+    mut feedback: Signal<Option<FeedbackState>>,
+    mut inputs: Signal<Vec<String>>,
 ) {
     let mut loading = loading;
     let mut error = error;
@@ -188,11 +335,14 @@ fn start_blitz(
     task.set(None);
     stats.set(StatsLite::default());
     inputs.set(Vec::new());
-    let req = StartRequest { mode, duration_secs: Some(duration) };
-    let yaml = serde_yaml::to_string(&req).unwrap_or_default();
+    let req = StartRequest {
+        mode,
+        duration_secs: Some(duration),
+    };
+    let yaml = serde_yaml_ng::to_string(&req).unwrap_or_default();
     spawn(async move {
         match api::api_post_yaml("/api/blitz/start", &yaml).await {
-            Ok(raw) => match serde_yaml::from_str::<StartResponse>(&raw) {
+            Ok(raw) => match serde_yaml_ng::from_str::<StartResponse>(&raw) {
                 Ok(resp) => {
                     session_id.set(Some(resp.session_id));
                     remaining.set(resp.duration_secs as f64);
@@ -201,48 +351,103 @@ fn start_blitz(
                     task.set(Some(resp.task));
                     loading.set(false);
                 }
-                Err(e) => { error.set(Some(format!("Invalid start YAML: {e}"))); loading.set(false); }
+                Err(e) => {
+                    error.set(Some(format!("Invalid start YAML: {e}")));
+                    loading.set(false);
+                }
             },
-            Err(e) => { error.set(Some(e)); loading.set(false); }
+            Err(e) => {
+                error.set(Some(e));
+                loading.set(false);
+            }
         }
     });
 }
 
 fn finish_blitz(
-    ctx: AppCtx, mode: String, session_id: String,
-    mut summary: Signal<Option<BlitzSummary>>, mut submitting: Signal<bool>,
+    ctx: AppCtx,
+    mode: String,
+    session_id: String,
+    mut summary: Signal<Option<BlitzSummary>>,
+    mut submitting: Signal<bool>,
 ) {
-    if submitting() { return; }
+    if submitting() {
+        return;
+    }
     submitting.set(true);
     let req = FinishRequest { session_id };
-    let yaml = serde_yaml::to_string(&req).unwrap_or_default();
+    let yaml = serde_yaml_ng::to_string(&req).unwrap_or_default();
     spawn(async move {
         match api::api_post_yaml("/api/blitz/finish", &yaml).await {
-            Ok(raw) => match serde_yaml::from_str::<BlitzSummary>(&raw) {
+            Ok(raw) => match serde_yaml_ng::from_str::<BlitzSummary>(&raw) {
                 Ok(s) => {
                     let day = ctx.day.read().clone();
                     let mode_c = mode.clone();
                     let s_save = s.clone();
                     ctx.commit(|save| {
-                        save.record_answer(&format!("marathon:{mode_c}"), s_save.solved > 0, s_save.xp, &day);
-                        save.save_blitz(&s_save.mode, s_save.solved, s_save.first_try_solved, s_save.attempts, s_save.accuracy, s_save.best_combo, s_save.xp, s_save.duration_secs, &day);
+                        save.record_answer(
+                            &format!("marathon:{mode_c}"),
+                            s_save.solved > 0,
+                            s_save.xp,
+                            &day,
+                        );
+                        save.save_blitz(
+                            &s_save.mode,
+                            s_save.solved,
+                            s_save.first_try_solved,
+                            s_save.attempts,
+                            s_save.accuracy,
+                            s_save.best_combo,
+                            s_save.xp,
+                            s_save.duration_secs,
+                            &day,
+                        );
                         save.record_session();
                     });
                     summary.set(Some(s));
                     submitting.set(false);
                 }
-                Err(e) => { ctx.notify(format!("Invalid summary YAML: {e}")); submitting.set(false); }
+                Err(e) => {
+                    ctx.notify(format!("Invalid summary YAML: {e}"));
+                    submitting.set(false);
+                }
             },
-            Err(e) => { ctx.notify(format!("Finish failed: {e}")); submitting.set(false); }
+            Err(e) => {
+                ctx.notify(format!("Finish failed: {e}"));
+                submitting.set(false);
+            }
         }
     });
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
-struct StatsLite { solved: u32, first_try: u32, attempts: u32, accuracy: f64, combo: u32, best_combo: u32, xp: u32, level: u8, level_streak: u8, time_left: u64 }
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct StatsLite {
+    solved: u32,
+    first_try: u32,
+    attempts: u32,
+    accuracy: f64,
+    combo: u32,
+    best_combo: u32,
+    xp: u32,
+    level: u8,
+    level_streak: u8,
+    time_left: u64,
+}
 
-#[derive(Clone, Debug, PartialEq, Default)]
-struct FeedbackState { correct: bool, show_solution: bool, title: String, body: String, explanation: String, expected: Vec<i64>, xp_gained: u32, next_task: Option<BlitzTask>, finished: bool }
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct FeedbackState {
+    correct: bool,
+    show_solution: bool,
+    title: String,
+    body: String,
+    explanation: String,
+    expected: Vec<i64>,
+    xp_gained: u32,
+    next_task: Option<BlitzTask>,
+    finished: bool,
+}
 
 #[component]
 pub fn MarathonHub() -> Element {
@@ -253,7 +458,13 @@ pub fn MarathonHub() -> Element {
     let dur_secs = duration();
     let runs = save.blitz.runs.len();
     let total_solved: u32 = save.blitz.bests.values().map(|b| b.solved).sum();
-    let best_combo: u32 = save.blitz.bests.values().map(|b| b.best_combo).max().unwrap_or(0);
+    let best_combo: u32 = save
+        .blitz
+        .bests
+        .values()
+        .map(|b| b.best_combo)
+        .max()
+        .unwrap_or(0);
     let total_xp: u32 = save.blitz.bests.values().map(|b| b.xp).sum();
     rsx! {
         div { class: "page marathons-page",
@@ -330,32 +541,114 @@ pub fn MarathonHub() -> Element {
 }
 
 #[component]
-pub fn BlitzRunnerView(mode: String, duration: u32) -> Element {
+pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: String) -> Element {
     let ctx = use_context::<AppCtx>();
     let meta = lattice_core::data::marathon_mode(&mode).cloned();
-    let title = meta.as_ref().map(|m| m.name.clone()).unwrap_or_else(|| mode.clone());
-    let accent = meta.as_ref().map(|m| m.color.clone()).unwrap_or_else(|| "#3B63F6".into());
-    let session_id = use_signal(|| Option::<String>::None);
-    let mut task = use_signal(|| Option::<BlitzTask>::None);
-    let mut remaining = use_signal(|| duration as f64);
-    let loading = use_signal(|| true);
+    let title = meta
+        .as_ref()
+        .map(|m| m.name.clone())
+        .unwrap_or_else(|| mode.clone());
+    let accent = meta
+        .as_ref()
+        .map(|m| m.color.clone())
+        .unwrap_or_else(|| "#3B63F6".into());
+    let session_key = persist::blitz_session_key(&mode, duration, &run);
+    let restored = use_hook(|| persist::load_blitz_snapshot(&session_key));
+    let restored_present = restored.is_some();
+    let restored_session_id = restored.as_ref().map(|s| s.session_id.clone());
+    let restored_task = restored.as_ref().map(|s| s.task.clone());
+    let restored_remaining = restored
+        .as_ref()
+        .map(|s| s.remaining_secs)
+        .unwrap_or(duration as f64);
+    let restored_stats = restored
+        .as_ref()
+        .map(|s| s.stats.clone())
+        .unwrap_or_default();
+    let restored_feedback = restored.as_ref().and_then(|s| s.feedback.clone());
+    let restored_inputs = restored
+        .as_ref()
+        .map(|s| s.inputs.clone())
+        .unwrap_or_default();
+    let session_id = use_signal(move || restored_session_id);
+    let mut task = use_signal(move || restored_task);
+    let mut remaining = use_signal(move || restored_remaining);
+    let loading = use_signal(move || !restored_present);
     let error = use_signal(|| Option::<String>::None);
-    let mut stats = use_signal(StatsLite::default);
-    let mut feedback = use_signal(|| Option::<FeedbackState>::None);
-    let mut inputs = use_signal(Vec::<String>::new);
+    let mut stats = use_signal(move || restored_stats);
+    let mut feedback = use_signal(move || restored_feedback);
+    let mut inputs = use_signal(move || restored_inputs);
     let summary = use_signal(|| Option::<BlitzSummary>::None);
     let submitting = use_signal(|| false);
-    let mut started = use_signal(|| false);
+    let mut started = use_signal(move || restored_present);
     let mut pb_idx = use_signal(|| 0usize);
     let mut checking = use_signal(|| false);
     let mut finished_once = use_signal(|| false);
+
+    // Persist in-progress blitz state for reload restoration (1 s timer buckets).
+    let persist_key = session_key.clone();
+    let persist_mode = mode.clone();
+    let last_persisted = use_hook(|| std::rc::Rc::new(std::cell::RefCell::new(None::<String>)));
+    use_effect(move || {
+        let ready = !loading();
+        let summary_val = summary.read().clone();
+        let sid = session_id.read().clone();
+        let task_val = task.read().clone();
+        let rem_val = remaining();
+        let stats_val = stats.read().clone();
+        let feedback_val = feedback.read().clone();
+        let inputs_val = inputs.read().clone();
+        if !ready {
+            return;
+        }
+        if summary_val.is_some() {
+            persist::clear_blitz_snapshot(&persist_key);
+            return;
+        }
+        let (Some(sid), Some(task_val)) = (sid, task_val) else {
+            return;
+        };
+        let bucket = rem_val.ceil() as i64;
+        let fp = format!(
+            "{sid}|{}|{}|{:?}|{:?}|{:?}",
+            task_val.id, bucket, stats_val, feedback_val, inputs_val
+        );
+        if last_persisted.borrow().as_deref() == Some(fp.as_str()) {
+            return;
+        }
+        *last_persisted.borrow_mut() = Some(fp);
+        persist::save_blitz_snapshot(&persist::BlitzSessionSnapshot {
+            schema: persist::SESSION_SCHEMA.into(),
+            version: persist::SESSION_VERSION,
+            key: persist_key.clone(),
+            mode: persist_mode.clone(),
+            duration_secs: duration,
+            session_id: sid,
+            task: task_val,
+            remaining_secs: rem_val,
+            stats: stats_val,
+            feedback: feedback_val,
+            inputs: inputs_val,
+        });
+    });
 
     // Start once.
     let mode_start = mode.clone();
     use_hook(move || {
         if !started() {
             started.set(true);
-            start_blitz(mode_start.clone(), duration, session_id, task, remaining, loading, error, stats, feedback, inputs);
+            start_blitz(
+                mode_start.clone(),
+                duration,
+                session_id,
+                task,
+                remaining,
+                loading,
+                error,
+                stats,
+                feedback,
+                inputs,
+            );
         }
     });
 
@@ -366,8 +659,12 @@ pub fn BlitzRunnerView(mode: String, duration: u32) -> Element {
         async move {
             loop {
                 TimeoutFuture::new(250).await;
-                if summary.read().is_some() { break; }
-                if session_id.read().is_none() { continue; }
+                if summary.read().is_some() {
+                    break;
+                }
+                if session_id.read().is_none() {
+                    continue;
+                }
                 let nv = (remaining() - 0.25).max(0.0);
                 remaining.set(nv);
                 if nv <= 0.0 && !finished_once() {
@@ -384,59 +681,93 @@ pub fn BlitzRunnerView(mode: String, duration: u32) -> Element {
     let mode_submit = mode.clone();
     let submit = {
         move || {
-            if checking() || summary.read().is_some() { return; }
-            let Some(t) = task.read().clone() else { return; };
-            let Some(sid) = session_id.read().clone() else { return; };
+            if checking() || summary.read().is_some() {
+                return;
+            }
+            let Some(t) = task.read().clone() else {
+                return;
+            };
+            let Some(sid) = session_id.read().clone() else {
+                return;
+            };
             let ans: Vec<String> = inputs.read().iter().map(|s| s.trim().to_string()).collect();
-            if ans.len() < 1 { return; }
-            let req = AnswerRequest { session_id: sid, task_id: t.id.clone(), answer: ans, elapsed_ms: Some(0) };
-            let yaml = serde_yaml::to_string(&req).unwrap_or_default();
+            if ans.is_empty() {
+                return;
+            }
+            let req = AnswerRequest {
+                session_id: sid,
+                task_id: t.id.clone(),
+                answer: ans,
+                elapsed_ms: Some(0),
+            };
+            let yaml = serde_yaml_ng::to_string(&req).unwrap_or_default();
             checking.set(true);
             spawn(async move {
                 match api::api_post_yaml("/api/blitz/answer", &yaml).await {
-                    Ok(raw) => match serde_yaml::from_str::<AnswerResponse>(&raw) {
+                    Ok(raw) => match serde_yaml_ng::from_str::<AnswerResponse>(&raw) {
                         Ok(resp) => {
                             stats.set(StatsLite {
-                                solved: resp.solved, first_try: resp.first_try_solved, attempts: resp.attempts,
-                                accuracy: resp.accuracy, combo: resp.combo, best_combo: resp.best_combo,
-                                xp: resp.xp_total, level: resp.level, level_streak: resp.level_streak,
+                                solved: resp.solved,
+                                first_try: resp.first_try_solved,
+                                attempts: resp.attempts,
+                                accuracy: resp.accuracy,
+                                combo: resp.combo,
+                                best_combo: resp.best_combo,
+                                xp: resp.xp_total,
+                                level: resp.level,
+                                level_streak: resp.level_streak,
                                 time_left: resp.time_left_ms,
                             });
                             remaining.set((resp.time_left_ms as f64 / 1000.0).max(remaining()));
                             if resp.correct {
                                 feedback.set(Some(FeedbackState {
-                                    correct: true, show_solution: false,
+                                    correct: true,
+                                    show_solution: false,
                                     title: "Correct".into(),
                                     body: format!("+{} XP · combo ×{}", resp.xp_gained, resp.combo),
                                     explanation: resp.explanation.clone(),
-                                    expected: resp.expected.clone(), xp_gained: resp.xp_gained,
-                                    next_task: resp.next_task.clone(), finished: resp.finished,
+                                    expected: resp.expected.clone(),
+                                    xp_gained: resp.xp_gained,
+                                    next_task: resp.next_task.clone(),
+                                    finished: resp.finished,
                                 }));
                                 // move to next task automatically after a short beat? Show Next button.
                             } else if resp.show_solution {
                                 feedback.set(Some(FeedbackState {
-                                    correct: false, show_solution: true,
+                                    correct: false,
+                                    show_solution: true,
                                     title: "Worked answer".into(),
                                     body: resp.hint.clone(),
                                     explanation: resp.explanation.clone(),
-                                    expected: resp.expected.clone(), xp_gained: 0,
-                                    next_task: None, finished: false,
+                                    expected: resp.expected.clone(),
+                                    xp_gained: 0,
+                                    next_task: None,
+                                    finished: false,
                                 }));
                             } else {
                                 feedback.set(Some(FeedbackState {
-                                    correct: false, show_solution: false,
+                                    correct: false,
+                                    show_solution: false,
                                     title: "Not quite".into(),
                                     body: resp.hint.clone(),
                                     explanation: String::new(),
-                                    expected: Vec::new(), xp_gained: 0,
-                                    next_task: None, finished: false,
+                                    expected: Vec::new(),
+                                    xp_gained: 0,
+                                    next_task: None,
+                                    finished: false,
                                 }));
                             }
                             checking.set(false);
                         }
-                        Err(e) => { ctx.notify(format!("Invalid answer YAML: {e}")); checking.set(false); }
+                        Err(e) => {
+                            ctx.notify(format!("Invalid answer YAML: {e}"));
+                            checking.set(false);
+                        }
                     },
-                    Err(e) => { ctx.notify(format!("Answer failed: {e}")); checking.set(false); }
+                    Err(e) => {
+                        ctx.notify(format!("Answer failed: {e}"));
+                        checking.set(false);
+                    }
                 }
             });
         }
@@ -445,8 +776,14 @@ pub fn BlitzRunnerView(mode: String, duration: u32) -> Element {
 
     if let Some(s) = summary.read().clone() {
         let by_kind = s.by_kind.clone();
-        let acc_pill = format!("Solved {} · first-try {} · accuracy {:.0}%", s.solved, s.first_try_solved, s.accuracy);
-        let avg_line = format!("Mode: {} · {} attempts · avg {}ms · saved to YAML profile", mode, s.attempts, s.avg_time_ms);
+        let acc_pill = format!(
+            "Solved {} · first-try {} · accuracy {:.0}%",
+            s.solved, s.first_try_solved, s.accuracy
+        );
+        let avg_line = format!(
+            "Mode: {} · {} attempts · avg {}ms · saved to YAML profile",
+            mode, s.attempts, s.avg_time_ms
+        );
         let coach = s.coach.clone();
         let sid = session_id.read().clone().unwrap_or_default();
         let _ = sid;
@@ -529,17 +866,30 @@ pub fn BlitzRunnerView(mode: String, duration: u32) -> Element {
     let rem = remaining().max(0.0);
     let clock = format!("{:02}:{:02}", rem as u32 / 60, rem as u32 % 60);
     let data_lines = format_task_data(&t.data);
-    let pages = lattice_core::data::playbooks().get(&mode).cloned().unwrap_or_default();
+    let pages = lattice_core::data::playbooks()
+        .get(&mode)
+        .cloned()
+        .unwrap_or_default();
     let pi = pb_idx().min(pages.len().saturating_sub(1));
     let page = pages.get(pi).cloned();
     let field_count = labels.len();
     let submit_btn = submit.clone();
     let is_multi = field_count > 1;
-    let tier_hint = if st.level_streak > 0 { format!("{} first-try solve(s) toward next tier", 2u32.saturating_sub(st.level_streak as u32)) } else { "Two first-try solves promote a tier; a miss drops one.".to_string() };
+    let tier_hint = if st.level_streak > 0 {
+        format!(
+            "{} first-try solve(s) toward next tier",
+            2u32.saturating_sub(st.level_streak as u32)
+        )
+    } else {
+        "Two first-try solves promote a tier; a miss drops one.".to_string()
+    };
     let submit_rc = submit.clone();
 
     // consume feedback / next task handlers
-    let has_next = fb.as_ref().map(|f| f.next_task.is_some() || f.finished).unwrap_or(false);
+    let has_next = fb
+        .as_ref()
+        .map(|f| f.next_task.is_some() || f.finished)
+        .unwrap_or(false);
 
     rsx! {
         div { class: "runner-view blitz-run", style: "--mc:{accent};",

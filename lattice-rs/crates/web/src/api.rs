@@ -38,7 +38,11 @@ pub struct HttpResponse {
 
 /// Raw YAML HTTP request: network errors are `Err`, while any HTTP status is
 /// returned in `HttpResponse` so sync callers can handle 409 conflicts.
-pub async fn api_request_yaml(method: &str, path: &str, body: Option<&str>) -> Result<HttpResponse, String> {
+pub async fn api_request_yaml(
+    method: &str,
+    path: &str,
+    body: Option<&str>,
+) -> Result<HttpResponse, String> {
     let resp = match (method.eq_ignore_ascii_case("GET"), body) {
         (true, _) => Request::get(path)
             .header("Accept", "application/yaml")
@@ -68,7 +72,11 @@ pub async fn api_request_yaml(method: &str, path: &str, body: Option<&str>) -> R
 pub async fn api_get_yaml(path: &str) -> Result<String, String> {
     let resp = api_request_yaml("GET", path, None).await?;
     if !(200..300).contains(&resp.status) {
-        return Err(format!("HTTP {}: {}", resp.status, resp.body.lines().take(3).collect::<Vec<_>>().join(" ")));
+        return Err(format!(
+            "HTTP {}: {}",
+            resp.status,
+            resp.body.lines().take(3).collect::<Vec<_>>().join(" ")
+        ));
     }
     Ok(resp.body)
 }
@@ -76,14 +84,20 @@ pub async fn api_get_yaml(path: &str) -> Result<String, String> {
 pub async fn api_post_yaml(path: &str, body: &str) -> Result<String, String> {
     let resp = api_request_yaml("POST", path, Some(body)).await?;
     if !(200..300).contains(&resp.status) {
-        return Err(format!("HTTP {}: {}", resp.status, resp.body.lines().take(3).collect::<Vec<_>>().join(" ")));
+        return Err(format!(
+            "HTTP {}: {}",
+            resp.status,
+            resp.body.lines().take(3).collect::<Vec<_>>().join(" ")
+        ));
     }
     Ok(resp.body)
 }
 
 /// Listen to cross-tab localStorage changes (used for YAML save multi-tab sync).
 pub fn on_storage_change<F: FnMut(Option<String>, Option<String>) + 'static>(mut f: F) {
-    let Some(win) = web_sys::window() else { return; };
+    let Some(win) = web_sys::window() else {
+        return;
+    };
     let closure = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::StorageEvent)>::new(
         move |event: web_sys::StorageEvent| {
             f(event.key(), event.new_value());
@@ -95,7 +109,12 @@ pub fn on_storage_change<F: FnMut(Option<String>, Option<String>) + 'static>(mut
 
 pub fn today_string() -> String {
     let d = js_sys::Date::new_0();
-    format!("{:04}-{:02}-{:02}", d.get_full_year(), d.get_month() + 1, d.get_date())
+    format!(
+        "{:04}-{:02}-{:02}",
+        d.get_full_year(),
+        d.get_month() + 1,
+        d.get_date()
+    )
 }
 
 pub fn now_ms() -> f64 {
@@ -107,7 +126,11 @@ pub fn set_focus_mode(active: bool) {
         if let Some(doc) = win.document() {
             if let Some(body) = doc.body() {
                 let cl = body.class_list();
-                if active { let _ = cl.add_1("focus-mode"); } else { let _ = cl.remove_1("focus-mode"); }
+                if active {
+                    let _ = cl.add_1("focus-mode");
+                } else {
+                    let _ = cl.remove_1("focus-mode");
+                }
             }
             if let Some(el) = doc.document_element() {
                 let _ = el.set_attribute("data-theme", &crate::state::current_theme());
@@ -118,7 +141,7 @@ pub fn set_focus_mode(active: bool) {
 
 pub fn scroll_top() {
     if let Some(win) = web_sys::window() {
-        let _ = win.scroll_to_with_x_and_y(0.0, 0.0);
+        win.scroll_to_with_x_and_y(0.0, 0.0);
     }
 }
 
@@ -133,16 +156,20 @@ pub fn set_document_theme(theme: &str) {
 }
 
 pub fn copy_to_clipboard(text: &str) -> bool {
-    let Some(win) = web_sys::window() else { return false; };
+    let Some(win) = web_sys::window() else {
+        return false;
+    };
     let nav = win.navigator();
     let clip = nav.clipboard();
     let _ = clip.write_text(text);
     true
 }
 
-pub fn on_hashchange<F: FnMut() + 'static>(mut f: F) {
-    let Some(win) = web_sys::window() else { return; };
-    let closure = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || f());
+pub fn on_hashchange<F: FnMut() + 'static>(f: F) {
+    let Some(win) = web_sys::window() else {
+        return;
+    };
+    let closure = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(f);
     let _ = win.add_event_listener_with_callback("hashchange", closure.as_ref().unchecked_ref());
     closure.forget();
 }

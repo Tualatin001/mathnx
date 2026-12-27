@@ -1,8 +1,9 @@
 //! Auto Quiz builder, focused play session and Daily Mix.
 
 use crate::api;
+use crate::persist;
 use crate::state::{fresh_seed, AppCtx, QuizSession, Route};
-use crate::ui::{AnswerEvent, SessionResult, TaskRunner};
+use crate::ui::{AnswerEvent, RunnerProgress, SessionResult, TaskRunner};
 use dioxus::prelude::*;
 use lattice_core::api::{QuizGenerateRequest, QuizGenerateResponse};
 use lattice_core::data;
@@ -12,18 +13,25 @@ use lattice_core::quiz::generate_daily_mix;
 pub fn actual_topic_count(topic: &str) -> usize {
     let templates = data::templates();
     let curated = data::curated_tasks();
-    let proc_count = templates.iter().filter(|t| match topic {
-        "mixed" => t.topic != "mental",
-        "curated" => false,
-        other => t.topic == other,
-    }).count();
-    let cur_count = curated.iter().filter(|t| match topic {
-        "curated" | "mixed" => true,
-        other => t.topic == other,
-    }).count();
+    let proc_count = templates
+        .iter()
+        .filter(|t| match topic {
+            "mixed" => t.topic != "mental",
+            "curated" => false,
+            other => t.topic == other,
+        })
+        .count();
+    let cur_count = curated
+        .iter()
+        .filter(|t| match topic {
+            "curated" | "mixed" => true,
+            other => t.topic == other,
+        })
+        .count();
     proc_count + cur_count
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn start_quiz_async(
     ctx: AppCtx,
     req: QuizGenerateRequest,
@@ -39,15 +47,24 @@ pub fn start_quiz_async(
     let mut error = error;
     loading.set(true);
     error.set(None);
-    let yaml = serde_yaml::to_string(&req).unwrap_or_default();
+    let yaml = serde_yaml_ng::to_string(&req).unwrap_or_default();
     spawn(async move {
-        let (tasks, source): (Vec<Task>, String) = match api::api_post_yaml("/api/quiz/generate", &yaml).await {
-            Ok(raw) => match serde_yaml::from_str::<QuizGenerateResponse>(&raw) {
-                Ok(resp) if !resp.tasks.is_empty() => (resp.tasks, "tasks from YAML API".into()),
-                _ => (req.clone().generate(), "tasks generated locally (API response invalid)".into()),
-            },
-            Err(_) => (req.clone().generate(), "tasks generated locally (YAML API offline)".into()),
-        };
+        let (tasks, source): (Vec<Task>, String) =
+            match api::api_post_yaml("/api/quiz/generate", &yaml).await {
+                Ok(raw) => match serde_yaml_ng::from_str::<QuizGenerateResponse>(&raw) {
+                    Ok(resp) if !resp.tasks.is_empty() => {
+                        (resp.tasks, "tasks from YAML API".into())
+                    }
+                    _ => (
+                        req.clone().generate(),
+                        "tasks generated locally (API response invalid)".into(),
+                    ),
+                },
+                Err(_) => (
+                    req.clone().generate(),
+                    "tasks generated locally (YAML API offline)".into(),
+                ),
+            };
         let seed = req.seed.clone().unwrap_or_default();
         let topic = req.topic.clone().unwrap_or_else(|| "mixed".into());
         let level = req.level.unwrap_or(2);
@@ -64,9 +81,11 @@ pub fn start_quiz_async(
         };
         loading.set(false);
         if session.tasks.is_empty() {
+            persist::clear_session(persist::QUIZ_KEY);
             error.set(Some("No tasks generated for this topic.".into()));
             return;
         }
+        persist::save_quiz(&session, None);
         ctx.set_quiz_play(Some(session));
         if ctx.route.read().clone() != Route::QuizPlay {
             ctx.navigate("#/practice/quiz/play");
@@ -94,7 +113,9 @@ fn record_session_answer(ctx: AppCtx, mode: &str, ev: &AnswerEvent, extra: Optio
 }
 
 pub fn topic_accent(topic: &str) -> String {
-    data::topic(topic).map(|t| t.color.clone()).unwrap_or_else(|| "#2F5D50".into())
+    data::topic(topic)
+        .map(|t| t.color.clone())
+        .unwrap_or_else(|| "#2F5D50".into())
 }
 
 #[component]
@@ -109,10 +130,21 @@ pub fn QuizBuilder() -> Element {
     let loading = use_signal(|| false);
     let error = use_signal(|| Option::<String>::None);
     let topics = data::topics();
-    let primary_ids = ["mixed", "calculus", "curated", "linearalgebra", "probability", "numbertheory"];
+    let primary_ids = [
+        "mixed",
+        "calculus",
+        "curated",
+        "linearalgebra",
+        "probability",
+        "numbertheory",
+    ];
     let sel_topic = topic.read().clone();
     let sel_name = data::topic_name(&sel_topic);
-    let lvl_name = match level() { 1 => "Guided", 3 => "Challenge", _ => "Standard" };
+    let lvl_name = match level() {
+        1 => "Guided",
+        3 => "Challenge",
+        _ => "Standard",
+    };
     let summary_line = format!("{} tasks · {} · {}", count(), sel_name, lvl_name);
     let accent = topic_accent(&sel_topic);
 
@@ -122,7 +154,11 @@ pub fn QuizBuilder() -> Element {
         let cnt = count();
         let sd = {
             let v = seed.read().trim().to_string();
-            if v.is_empty() { fresh_seed() } else { v }
+            if v.is_empty() {
+                fresh_seed()
+            } else {
+                v
+            }
         };
         let req = QuizGenerateRequest {
             topic: Some(topic_val.clone()),
@@ -133,7 +169,17 @@ pub fn QuizBuilder() -> Element {
         };
         let title = data::topic_name(&topic_val);
         let mode = format!("autoquiz:{topic_val}");
-        start_quiz_async(ctx, req, title, mode, None, Some("#/practice/quiz".into()), None, loading, error);
+        start_quiz_async(
+            ctx,
+            req,
+            title,
+            mode,
+            None,
+            Some("#/practice/quiz".into()),
+            None,
+            loading,
+            error,
+        );
     };
 
     rsx! {
@@ -287,8 +333,20 @@ pub fn QuizPlay() -> Element {
     let mode_answer = session.mode.clone();
     let mode_finish = session.mode.clone();
     let retry_session = session.clone();
-    let back_hash = session.retry_hash.clone().unwrap_or_else(|| "#/practice/quiz".into());
-    let notice = session.notice.clone().unwrap_or_else(|| "YAML-seeded procedural set".into());
+    let back_hash = session
+        .retry_hash
+        .clone()
+        .unwrap_or_else(|| "#/practice/quiz".into());
+    let notice = session
+        .notice
+        .clone()
+        .unwrap_or_else(|| "YAML-seeded procedural set".into());
+    let progress_session = session.clone();
+    let progress_seed = session.seed.clone();
+    let back_seed = session.seed.clone();
+    let retry_seed = session.seed.clone();
+    let finish_seed = session.seed.clone();
+    let initial_progress = persist::quiz_for_seed(&session.seed).and_then(|(_, p)| p);
     rsx! {
         TaskRunner {
             key: "{session.seed}",
@@ -301,11 +359,24 @@ pub fn QuizPlay() -> Element {
             pass_mark: None,
             retry_label: Some("Fresh set".to_string()),
             summary_note: Some(notice),
+            initial: initial_progress,
+            on_progress: move |prog: RunnerProgress| {
+                if prog.finished {
+                    persist::clear_quiz_for(&progress_seed);
+                } else {
+                    persist::save_quiz(&progress_session, Some(&prog));
+                }
+            },
             on_back: {
                 let hash = back_hash.clone();
-                move |_| ctx.navigate(&hash)
+                move |_| {
+                    persist::clear_quiz_for(&back_seed);
+                    ctx.set_quiz_play(None);
+                    ctx.navigate(&hash);
+                }
             },
             on_retry: move |_| {
+                persist::clear_quiz_for(&retry_seed);
                 let req = QuizGenerateRequest {
                     topic: Some(retry_session.topic.clone()),
                     unit: None,
@@ -317,6 +388,7 @@ pub fn QuizPlay() -> Element {
             },
             on_answer: move |ev: AnswerEvent| record_session_answer(ctx, &mode_answer, &ev, None),
             on_finish: move |_res: SessionResult| {
+                persist::clear_quiz_for(&finish_seed);
                 ctx.commit(|s| s.record_session());
                 let _ = &mode_finish;
             },
@@ -336,7 +408,10 @@ fn daily_session(day: &str, attempt: u32) -> QuizSession {
         tasks,
         timer_seconds: None,
         retry_hash: Some("#/practice".into()),
-        notice: Some(format!("8 procedural + 2 curated YAML tasks · {day} · set {}", attempt + 1)),
+        notice: Some(format!(
+            "8 procedural + 2 curated YAML tasks · {day} · set {}",
+            attempt + 1
+        )),
     }
 }
 
@@ -345,11 +420,19 @@ pub fn DailyMix() -> Element {
     let ctx = use_context::<AppCtx>();
     let day = ctx.day.read().clone();
     let attempt0 = ctx.save.read().daily_attempt;
-    let mut session = use_signal(|| daily_session(&day, attempt0));
+    let first_session = daily_session(&day, attempt0);
+    let first_progress = persist::quiz_for_seed(&first_session.seed).and_then(|(_, p)| p);
+    let mut session = use_signal(move || first_session);
+    let mut initial_progress = use_signal(move || first_progress);
     let mut loading = use_signal(|| false);
     let mut error = use_signal(|| Option::<String>::None);
     let sess = session();
     let mode_answer = sess.mode.clone();
+    let progress_session = sess.clone();
+    let progress_seed = sess.seed.clone();
+    let finish_seed = sess.seed.clone();
+    let back_seed = sess.seed.clone();
+    let retry_seed = sess.seed.clone();
     let accent = "#3B63F6".to_string();
     rsx! {
         TaskRunner {
@@ -363,8 +446,21 @@ pub fn DailyMix() -> Element {
             pass_mark: None,
             retry_label: Some("Fresh mix".to_string()),
             summary_note: sess.notice.clone(),
-            on_back: move |_| ctx.navigate("#/practice"),
+            initial: initial_progress(),
+            on_progress: move |prog: RunnerProgress| {
+                if prog.finished {
+                    persist::clear_quiz_for(&progress_seed);
+                } else {
+                    persist::save_quiz(&progress_session, Some(&prog));
+                }
+            },
+            on_back: move |_| {
+                persist::clear_quiz_for(&back_seed);
+                ctx.navigate("#/practice");
+            },
             on_retry: move |_| {
+                persist::clear_quiz_for(&retry_seed);
+                initial_progress.set(None);
                 let mut next_attempt = 0u32;
                 ctx.commit(|s| { s.daily_attempt = s.daily_attempt.saturating_add(1); next_attempt = s.daily_attempt; });
                 let d = ctx.day.read().clone();
@@ -374,7 +470,10 @@ pub fn DailyMix() -> Element {
                 ctx.notify("Fresh Daily Mix generated from YAML templates");
             },
             on_answer: move |ev: AnswerEvent| record_session_answer(ctx, &mode_answer, &ev, None),
-            on_finish: move |_res: SessionResult| { ctx.commit(|s| s.record_session()); },
+            on_finish: move |_res: SessionResult| {
+                persist::clear_quiz_for(&finish_seed);
+                ctx.commit(|s| s.record_session());
+            },
         }
     }
 }

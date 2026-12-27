@@ -41,6 +41,10 @@ export function mountAutoQuiz(root, ctx) {
       topic: settings.topic, count: settings.count, level: settings.level, seed: useSeed,
     });
     const levelLabel = settings.level === 1 ? 'Guided' : settings.level === 3 ? 'Challenge' : 'Standard';
+    const persistSignature = `autoquiz:${settings.topic}:${settings.level}:${settings.count}:${useSeed}`;
+    ctx.replaceHash?.('practice/quiz', {
+      start: '1', topic: settings.topic, level: settings.level, count: settings.count, seed: useSeed,
+    });
     runner = new QuizRunner(root, {
       questions,
       meta: {
@@ -50,8 +54,10 @@ export function mountAutoQuiz(root, ctx) {
         icon: topicMeta.icon,
         color: topicMeta.color,
       },
+      persistKey: 'autoquiz',
+      persistSignature,
       backLabel: 'New set',
-      onBack: () => { cleanupRunner(); renderBuilder(); },
+      onBack: () => { cleanupRunner(); ctx.replaceHash?.('practice/quiz', {}); renderBuilder(); },
       onRetry: () => { cleanupRunner(); seed = randomSeed(); startQuiz({ customSeed: seed }); },
       retryLabel: 'Fresh set',
       onFinish: (result) => {
@@ -79,6 +85,8 @@ export function mountAutoQuiz(root, ctx) {
         icon: 'star',
         color: '#E44C8C',
       },
+      persistKey: 'potd',
+      persistSignature: `potd:${q.generatorId}:${dayStamp()}`,
       backLabel: 'Practice',
       onBack: () => ctx.navigate('practice'),
       onRetry: () => ctx.navigate('practice', { mode: 'quiz', topic: 'curated' }),
@@ -262,7 +270,7 @@ function dayStamp() {
 export function mountDailyMix(root, ctx) {
   root.dataset.ownKeys = 'true';
   let runner = null;
-  let attempt = bumpDailyAttempt();
+  let attempt = dailyAttempt();
   const DATE = dayStamp();
 
   function startDaily(tryIndex) {
@@ -278,17 +286,23 @@ export function mountDailyMix(root, ctx) {
         icon: 'spark',
         color: '#3B63F6',
       },
+      persistKey: 'daily',
+      persistSignature: `daily:${DATE}:${tryIndex}`,
       backLabel: 'Practice',
       onBack: () => ctx.navigate('practice'),
       onRetry: () => {
-        attempt = bumpDailyAttempt();
+        const stored = dailyAttempt();
+        attempt = stored > attempt ? stored : bumpDailyAttempt();
         startDaily(attempt);
       },
       retryLabel: 'Fresh mix',
-      onFinish: (result) => ({
-        headline: result.firstTryCount >= 8 ? 'Daily mix mastered.' : result.firstTryCount >= 5 ? 'Strong mixed session.' : 'Mixed reps are the ones that stick.',
-        subline: `${result.firstTryCount} of ${result.total} solved first try across mixed domains. Review the slips, then try a fresh mix.`,
-      }),
+      onFinish: (result) => {
+        if (dailyAttempt() <= attempt) bumpDailyAttempt();
+        return {
+          headline: result.firstTryCount >= 8 ? 'Daily mix mastered.' : result.firstTryCount >= 5 ? 'Strong mixed session.' : 'Mixed reps are the ones that stick.',
+          subline: `${result.firstTryCount} of ${result.total} solved first try across mixed domains. Review the slips, then try a fresh mix.`,
+        };
+      },
     });
     runner.start();
     window.scrollTo(0, 0);

@@ -1,7 +1,7 @@
 # API & contracts — Lattice
 
-Base URL: `http://127.0.0.1:4173` (override: `python3 serve.py <port>` / `cargo run ... -- <port>`).  
-Errors: HTTP `4xx/5xx` + `{"error":"message"}`.  
+Base URL: `http://127.0.0.1:4173` (override: `python3 serve.py <port>` / `cargo run ... -- <port>`).
+Errors: HTTP `4xx/5xx` + structured JSON `{"error":"message","code":"…","status":…}` (API errors always include `error`; `code`/`status` are included for extractor and static failures). Requests require `Content-Type: application/json`; bodies over 64 KiB return 413.
 Frontend wrapper: `js/api.js` — `apiGet(path)`, `apiPost(path, body)`, `ApiUnavailableError`, `backendHintHTML()`.
 
 ---
@@ -20,13 +20,13 @@ Frontend wrapper: `js/api.js` — `apiGet(path)`, `apiPost(path, body)`, `ApiUna
 | `POST /api/exams/{id}/submit` | `{answers:{[qid]:string}, elapsed_secs?}` | `ExamReport` |
 | `GET /*` | — | static file from repo root; cache-control `no-store` |
 
-Static host blocks first path segment: `server`, `src`, `target`, `tools`, `aux`, dotfiles. Root: `LATTICE_STATIC` env → cwd with `index.html` → parent of `server/`.
+Static host is an explicit allow-list: `index.html` plus `js/`, `css/`, `assets/` only. Everything else — including `lattice-rs/`, `server/`, `target/`, `tools/`, `aux/`, `tests/`, `docs/`, dotfiles, traversal segments and symlink escapes — returns a structured JSON 404 after canonicalization (`canonicalize` + root containment check). All responses carry CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP/CORP and a minimal Permissions-Policy. Root: `LATTICE_STATIC` env → cwd with `index.html` → parent of `server/`. Startup validates canonical YAML assets and requires `index.html`.
 
 ---
 
 ## 2 · Blitz
 
-**Modes** (`blitz_modes`): `gauss`, `det`, `products`, `gauntlet`, `trig`, `complex`, `quaternion`, `geometry`, `graphs`.  
+**Modes** (`blitz_modes`): `gauss`, `det`, `products`, `gauntlet`, `trig`, `complex`, `quaternion`, `geometry`, `graphs`.
 **Duration**: UI 180 / 300 / 600 s; API accepts 10–1800 s (default 300).
 
 ### Task
@@ -58,8 +58,8 @@ Static host blocks first path segment: `server`, `src`, `target`, `tools`, `aux`
   "finished": false, "late": false, "time_left_ms": 299000
 }
 ```
-- First miss: `expected: []`, task stays open; hint + retry.  
-- Second miss: `show_solution: true` with expected + explanation; task still active.  
+- First miss: `expected: []`, task stays open; hint + retry.
+- Second miss: `show_solution: true` with expected + explanation; task still active.
 - Correct: `next_task` provided; adaptive tier ± on combo/streak.
 
 ### `BlitzSummary`
@@ -116,8 +116,8 @@ numericQuestion({ subtopic, title, difficulty, prompt, answer, answerDisplay, to
 
 choiceQuestion({ …, options[{text|source, correct, reason}], correctIndex, rng })
 ```
-Runner fields: `type` (`numeric|choice`) · `prompt` · `hints[]` · `solution` · `explain` · `concept{label,formula}` · `answer` · `answerDisplay`.  
-Diagnosis: `mistakes[].value` → `diagnoseMistake`; choice `options[].reason`.  
+Runner fields: `type` (`numeric|choice`) · `prompt` · `hints[]` · `solution` · `explain` · `concept{label,formula}` · `answer` · `answerDisplay`.
+Diagnosis: `mistakes[].value` → `diagnoseMistake`; choice `options[].reason`.
 Curated defs: `gen(rng, level) → task`; `getCuratedProblem(id, seed)` wraps with id/topic/meta.
 
 ### Runner callbacks (`QuizRunner`)
@@ -138,7 +138,7 @@ new QuizRunner(container, {
 - Guard: tests forbid double-sign artifacts (`--`, `+-`, `\cdot-`)
 
 ### Persistence keys
-`lattice.progress.v2`, `lattice.course.v1`, `lattice.blitz.v1`, `lattice.exams.v1`, `lattice.theme`, `lattice.arena.duration`, `lattice.arena.playbook.*`, `lattice.daily.attempt.v1`.  
+`lattice.progress.v2`, `lattice.course.v1`, `lattice.blitz.v1`, `lattice.exams.v1`, `lattice.theme`, `lattice.arena.duration`, `lattice.arena.playbook.*`, `lattice.daily.attempt.v1`.
 See `docs/ARCHITECTURE.md` §4 for shapes. The Rust + Dioxus edition migrates these keys automatically into its versioned YAML save (`lattice.rs.save.v1.<profile>`); see `lattice-rs/README.md`.
 
 ---

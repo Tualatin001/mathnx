@@ -1,7 +1,7 @@
 # Lattice
 
-Visual math studio · procedural trainer · calculus course · labs · blitz · exams.  
-Zero-build ESM frontend + Rust `axum` API/static host. State in `localStorage` + Rust memory.
+Visual math studio · procedural trainer · calculus course · labs · blitz · exams.
+Zero-build ESM frontend + Rust `axum` API/static host. State and in-progress sessions persist in versioned `localStorage` snapshots.
 
 ---
 
@@ -12,8 +12,8 @@ cd /opt/goinfre/julianal/math
 python3 serve.py                 # build-if-needed + serve → http://127.0.0.1:4173
 python3 serve.py 8080            # custom port
 
-cargo run --manifest-path server/Cargo.toml --release --offline             # direct
-cargo run --manifest-path server/Cargo.toml --release --offline -- 8080
+cargo run --manifest-path server/Cargo.toml --release --locked             # direct
+cargo run --manifest-path server/Cargo.toml --release --locked -- 8080
 ```
 
 Backend offline → Marathons, Labs and Exam Hall show an offline panel; other routes work.
@@ -21,12 +21,19 @@ Backend offline → Marathons, Labs and Exam Hall show an offline panel; other r
 ## Verify
 
 ```bash
-node --test tests/quiz.test.mjs                               # 20 tests
-cargo test --offline --manifest-path server/Cargo.toml        # 13 tests
-node aux/polish/audit_content.mjs                             # content audit
+cargo fmt --manifest-path server/Cargo.toml --all -- --check
+cargo fmt --manifest-path tools/lattice-tui/Cargo.toml --all -- --check
+cargo clippy --manifest-path server/Cargo.toml --all-targets --locked -- -D warnings
+cargo clippy --manifest-path tools/lattice-tui/Cargo.toml --all-targets --locked -- -D warnings
+node --test tests/*.test.mjs                                  # 23 tests: engine + session/SVG/copy
+cargo test --manifest-path server/Cargo.toml --locked
+cargo test --manifest-path tools/lattice-tui/Cargo.toml --locked
+(cd lattice-rs && cargo xtask build && python3 scripts/check_drift.py)
+node tests/e2e.mjs                                            # Chromium E2E (both editions)
+# optional content audits
+node aux/polish/audit_content.mjs
 node aux/newversion/generators/selftest.mjs
 node aux/newversion/integrations/selftest_integrations.mjs
-(cd tools/lattice-tui && cargo test --offline)                # debug TUI/CLI
 ```
 
 ---
@@ -47,7 +54,7 @@ Browser                                    Rust server (server/)
 │  ├─ graph/*  canvas stages    │                        ▲
 │  └─ store.js · arena-store.js │                        │ static files
 │     course-store.js · theme   │          repo root: index.html · css/ · js/
-└───────────────────────────────┘          assets/ · blocked: server/src/target/tools/aux
+└───────────────────────────────┘          assets/ · allow-listed static root
 ```
 
 ```text
@@ -72,7 +79,7 @@ Focus shell (js/focus.js) ─▶ body.focus-mode during active sessions (hides t
 | `#/labs` | 7 interactive labs · 161 drills | `views/labs.js`, `labs/*` |
 | `#/exams` | 7 mock papers · instant reports | `views/exams.js`, `/api/exams/*` |
 
-Nested: `#/practice/quiz`, `#/practice/daily`, `#/practice/paths/:id`, `#/practice/:mode`,  
+Nested: `#/practice/quiz`, `#/practice/daily`, `#/practice/paths/:id`, `#/practice/:mode`,
 `#/calculus/lessons/:id`, `#/calculus/:unit`, `#/calculus/:unit/practice|test`, `#/calculus/final`, `#/labs/:id`, `#/exams/:id`.
 
 ---
@@ -92,7 +99,7 @@ Nested: `#/practice/quiz`, `#/practice/daily`, `#/practice/paths/:id`, `#/practi
 | Studio | 11 recipes · functions/implicit/inequalities/parametric/polar/geometry/transforms |
 | Trainers | 6 visual grounds: Forge · Systems · Matrix · Number Line · Mental · Number Theory |
 
-Task engine: auto-check first try → miss pauses auto-check + one diagnosis/hint → 2nd miss unlocks worked answer (Continue or retype) → summary with mistake review.  
+Task engine: auto-check first try → miss pauses auto-check + one diagnosis/hint → 2nd miss unlocks worked answer (Continue or retype) → summary with mistake review.
 Keyboard: `1–8` routes · `?` field guide · `Enter` check/next · `H` hint · `A–D/1–4` choices · `Esc` leave.
 
 ---
@@ -107,14 +114,14 @@ Keyboard: `1–8` routes · `?` field guide · `Enter` check/next · `H` hint ·
 
 Tertiary: `aux/` (research, content packs, audits, prototypes) · `tools/lattice-tui/README.md` (debug TUI).
 
-Pure Rust + Dioxus + YAML edition: [`lattice-rs/README.md`](lattice-rs/README.md).  
+Pure Rust + Dioxus + YAML edition: [`lattice-rs/README.md`](lattice-rs/README.md).
 Shared Rust engines: `lattice-rs/crates/engine` (`blitz`, `exams`, `linalg`, `tex`) consumed by this server, the TUI and the Dioxus server. Canonical content YAML + schemas + explicit scope: `lattice-rs/data/`, `lattice-rs/schemas/`, drift check `python3 lattice-rs/scripts/check_drift.py`. The Rust edition can import legacy JS localStorage progress into its versioned YAML save.
 
 ---
 
 ## Persistence keys
 
-`lattice.progress.v2` · `lattice.course.v1` · `lattice.blitz.v1` · `lattice.exams.v1` · `lattice.theme` · `lattice.arena.duration` · `lattice.arena.playbook.*` · `lattice.daily.attempt.v1`.  
+`lattice.progress.v2` · `lattice.course.v1` · `lattice.blitz.v1` · `lattice.exams.v1` · `lattice.theme` · `lattice.arena.duration` · `lattice.arena.playbook.*` · `lattice.daily.attempt.v1` · in-progress sessions under `lattice.session.v1.*` (auto quiz, Daily Mix, exam papers, blitz runs).
 Shapes: `docs/ARCHITECTURE.md` §4. Reset: clear site data.
 
 ## Layout
@@ -137,6 +144,6 @@ tests/quiz.test.mjs · tools/lattice-tui/ · aux/ · docs/
 
 ## Credits
 
-Original content + curated variants styled after standard courses (Strang/Lay/OpenStax, AMC/AIME & olympiad NT, AP Calculus BC, Rosen/AoPS).  
-Reference-only: CLP-1 (UBC, CC BY-NC-SA 4.0), Active Calculus, MIT OCW 18.01SC. MATH Level 4–5 paper: MIT-licensed dataset — see `aux/extensions/NOTICE.md`.  
+Original content + curated variants styled after standard courses (Strang/Lay/OpenStax, AMC/AIME & olympiad NT, AP Calculus BC, Rosen/AoPS).
+Reference-only: CLP-1 (UBC, CC BY-NC-SA 4.0), Active Calculus, MIT OCW 18.01SC. MATH Level 4–5 paper: MIT-licensed dataset — see `aux/extensions/NOTICE.md`.
 Fonts: Fraunces, Manrope, JetBrains Mono (SIL OFL), self-hosted in `assets/fonts/`.

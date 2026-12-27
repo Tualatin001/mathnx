@@ -6,7 +6,11 @@ pub fn hash_seed(input: &str) -> u64 {
         h ^= *b as u64;
         h = h.wrapping_mul(0x0000_0100_0000_01b3);
     }
-    if h == 0 { 0x9e37_79b9_7f4a_7c15 } else { h }
+    if h == 0 {
+        0x9e37_79b9_7f4a_7c15
+    } else {
+        h
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -16,8 +20,15 @@ pub struct Rng {
 
 impl Rng {
     pub fn new(seed: u64) -> Self {
-        Self { state: if seed == 0 { 0x9e37_79b9_7f4a_7c15 } else { seed } }
+        Self {
+            state: if seed == 0 {
+                0x9e37_79b9_7f4a_7c15
+            } else {
+                seed
+            },
+        }
     }
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(seed: &str) -> Self {
         Self::new(hash_seed(seed))
     }
@@ -33,18 +44,26 @@ impl Rng {
     }
     /// Inclusive integer range [lo, hi].
     pub fn int(&mut self, lo: i64, hi: i64) -> i64 {
-        if hi <= lo { return lo; }
+        if hi <= lo {
+            return lo;
+        }
         let span = (hi - lo + 1) as u64;
         lo + (self.next_u64() % span) as i64
     }
     pub fn int_step(&mut self, lo: i64, hi: i64, step: i64) -> i64 {
         let step = step.max(1);
-        if hi <= lo { return lo; }
+        if hi <= lo {
+            return lo;
+        }
         let count = ((hi - lo) / step) + 1;
         lo + ((self.next_u64() % count as u64) as i64) * step
     }
     pub fn f64_range(&mut self, lo: f64, hi: f64) -> f64 {
-        if hi <= lo { lo } else { lo + self.next_f64() * (hi - lo) }
+        if hi <= lo {
+            lo
+        } else {
+            lo + self.next_f64() * (hi - lo)
+        }
     }
     pub fn chance(&mut self, p: f64) -> bool {
         self.next_f64() < p
@@ -56,7 +75,11 @@ impl Rng {
         }
     }
     pub fn pick<'a, T>(&mut self, items: &'a [T]) -> Option<&'a T> {
-        if items.is_empty() { None } else { Some(&items[(self.next_u64() as usize) % items.len()]) }
+        if items.is_empty() {
+            None
+        } else {
+            Some(&items[(self.next_u64() as usize) % items.len()])
+        }
     }
 }
 

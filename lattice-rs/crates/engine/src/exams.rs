@@ -105,6 +105,7 @@ pub struct PublicExam {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CheckRequest {
     pub question_id: String,
     #[serde(default)]
@@ -125,6 +126,7 @@ pub struct CheckResponse {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SubmitRequest {
     #[serde(default)]
     pub answers: HashMap<String, String>,
@@ -195,15 +197,24 @@ impl ExamBank {
     /// Parse the canonical versioned YAML exam bank. Requires the
     /// `lattice.exams` schema header and a supported version.
     pub fn from_yaml(raw: &str) -> Result<Self, String> {
-        let file: ExamsFile = serde_yaml::from_str(raw).map_err(|e| format!("exams.yaml: {e}"))?;
+        let file: ExamsFile =
+            serde_yaml_ng::from_str(raw).map_err(|e| format!("exams.yaml: {e}"))?;
         match file.schema.as_deref() {
             Some(EXAMS_SCHEMA) => {}
-            Some(other) => return Err(format!("exams.yaml: unsupported schema '{other}' (expected '{EXAMS_SCHEMA}')")),
+            Some(other) => {
+                return Err(format!(
+                    "exams.yaml: unsupported schema '{other}' (expected '{EXAMS_SCHEMA}')"
+                ))
+            }
             None => return Err("exams.yaml: missing schema header".into()),
         }
         match file.version {
             Some(v) if v == EXAMS_SCHEMA_VERSION => {}
-            Some(v) => return Err(format!("exams.yaml: unsupported version {v} (supported: {EXAMS_SCHEMA_VERSION})")),
+            Some(v) => {
+                return Err(format!(
+                    "exams.yaml: unsupported version {v} (supported: {EXAMS_SCHEMA_VERSION})"
+                ))
+            }
             None => return Err("exams.yaml: missing schema version".into()),
         }
         Self::validate(file)
@@ -253,13 +264,20 @@ impl ExamBank {
                             if let Some(v) = parse_number(&q.display) {
                                 let tol = q.tolerance.unwrap_or(1e-6);
                                 if (v - a).abs() > tol.max(1e-9) {
-                                    errors.push(format!("{where_}: display '{v}' disagrees with answer {a}"));
+                                    errors.push(format!(
+                                        "{where_}: display '{v}' disagrees with answer {a}"
+                                    ));
                                 }
                             } else {
-                                errors.push(format!("{where_}: numeric display '{}' is not parseable", q.display));
+                                errors.push(format!(
+                                    "{where_}: numeric display '{}' is not parseable",
+                                    q.display
+                                ));
                             }
                         }
-                        _ => errors.push(format!("{where_}: numeric question needs a finite answer")),
+                        _ => {
+                            errors.push(format!("{where_}: numeric question needs a finite answer"))
+                        }
                     },
                     "choice" => {
                         let options = q.options.as_ref().map(|o| o.len()).unwrap_or(0);
@@ -268,8 +286,12 @@ impl ExamBank {
                         }
                         match q.answer_index {
                             Some(idx) if idx < options => {}
-                            Some(idx) => errors.push(format!("{where_}: answer_index {idx} out of range (options {options})")),
-                            None => errors.push(format!("{where_}: choice question needs answer_index")),
+                            Some(idx) => errors.push(format!(
+                                "{where_}: answer_index {idx} out of range (options {options})"
+                            )),
+                            None => {
+                                errors.push(format!("{where_}: choice question needs answer_index"))
+                            }
                         }
                     }
                     other => errors.push(format!("{where_}: unsupported question type '{other}'")),
@@ -357,7 +379,10 @@ fn grade_question(q: &Question, raw: &str) -> (bool, String, String) {
         let options = q.options.clone().unwrap_or_default();
         let correct_idx = q.answer_index.unwrap_or(usize::MAX);
         let your_display = match picked {
-            Some(i) => options.get(i).map(|o| format!("{} — {}", (b'A' + i as u8) as char, o)).unwrap_or_else(|| "(blank)".into()),
+            Some(i) => options
+                .get(i)
+                .map(|o| format!("{} — {}", (b'A' + i as u8) as char, o))
+                .unwrap_or_else(|| "(blank)".into()),
             None => "(blank)".into(),
         };
         (picked == Some(correct_idx), your_display, String::new())
@@ -366,7 +391,11 @@ fn grade_question(q: &Question, raw: &str) -> (bool, String, String) {
         let tol = q.tolerance.unwrap_or(1e-6);
         let parsed = parse_number(raw);
         let correct = parsed.map(|v| (v - expected).abs() <= tol).unwrap_or(false);
-        let your_display = if raw.trim().is_empty() { "(blank)".into() } else { raw.trim().to_string() };
+        let your_display = if raw.trim().is_empty() {
+            "(blank)".into()
+        } else {
+            raw.trim().to_string()
+        };
         (correct, your_display, String::new())
     }
 }
@@ -378,7 +407,12 @@ pub fn check_question(exam: &Exam, req: CheckRequest) -> Result<CheckResponse, (
         .find(|q| q.id == req.question_id)
         .ok_or_else(|| (404u16, "Question not found in this exam.".to_string()))?;
     let (correct, your_display, _) = grade_question(q, &req.answer);
-    let suggestion = if correct { &q.suggestion_right } else { &q.suggestion_wrong }.clone();
+    let suggestion = if correct {
+        &q.suggestion_right
+    } else {
+        &q.suggestion_wrong
+    }
+    .clone();
     Ok(CheckResponse {
         question_id: q.id.clone(),
         correct,
@@ -490,19 +524,29 @@ pub fn build_report(exam: &Exam, req: SubmitRequest) -> ExamReport {
         }
         let raw = req.answers.get(&q.id).cloned().unwrap_or_default();
         let answered = !raw.trim().is_empty();
-        let (correct, your_display, _) = if answered { grade_question(q, &raw) } else { (false, "(blank)".into(), String::new()) };
+        let (correct, your_display, _) = if answered {
+            grade_question(q, &raw)
+        } else {
+            (false, "(blank)".into(), String::new())
+        };
         if answered {
             answered_count += 1;
         }
         if correct {
             correct_count += 1;
         }
-        let entry = topic_stats.get_mut(&q.topic).unwrap();
-        entry.1 += 1;
-        if correct {
-            entry.0 += 1;
+        if let Some(entry) = topic_stats.get_mut(&q.topic) {
+            entry.1 += 1;
+            if correct {
+                entry.0 += 1;
+            }
         }
-        let suggestion = if correct { &q.suggestion_right } else { &q.suggestion_wrong }.clone();
+        let suggestion = if correct {
+            &q.suggestion_right
+        } else {
+            &q.suggestion_wrong
+        }
+        .clone();
         report_questions.push(ReportQuestion {
             id: q.id.clone(),
             topic: q.topic.clone(),
@@ -528,11 +572,19 @@ pub fn build_report(exam: &Exam, req: SubmitRequest) -> ExamReport {
                 topic: t.clone(),
                 correct: c,
                 total: n,
-                pct: if n == 0 { 0.0 } else { (c as f64 / n as f64 * 1000.0).round() / 10.0 },
+                pct: if n == 0 {
+                    0.0
+                } else {
+                    (c as f64 / n as f64 * 1000.0).round() / 10.0
+                },
             })
         })
         .collect();
-    let score_pct = if total == 0 { 0.0 } else { (correct_count as f64 / total as f64 * 1000.0).round() / 10.0 };
+    let score_pct = if total == 0 {
+        0.0
+    } else {
+        (correct_count as f64 / total as f64 * 1000.0).round() / 10.0
+    };
     let (rank, rank_tier) = rank_exam(score_pct);
     let duration_secs = exam.duration_minutes as u64 * 60;
     let elapsed_secs = req.elapsed_secs.unwrap_or(0).min(duration_secs);
@@ -554,11 +606,12 @@ pub fn build_report(exam: &Exam, req: SubmitRequest) -> ExamReport {
     }
 
     // Weakest topic → targeted drill.
-    if let Some(weakest) = by_topic
-        .iter()
-        .filter(|t| t.pct < 100.0)
-        .min_by(|a, b| a.pct.partial_cmp(&b.pct).unwrap_or(std::cmp::Ordering::Equal).then(a.total.cmp(&b.total)))
-    {
+    if let Some(weakest) = by_topic.iter().filter(|t| t.pct < 100.0).min_by(|a, b| {
+        a.pct
+            .partial_cmp(&b.pct)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.total.cmp(&b.total))
+    }) {
         let related_skill = wrong
             .iter()
             .find(|r| r.topic == weakest.topic)
@@ -656,18 +709,41 @@ mod tests {
         // Build a perfect submission and a blank one.
         let mut answers = HashMap::new();
         for q in &exam.questions {
-            let a = if q.qtype == "choice" { q.answer_index.unwrap().to_string() } else { format!("{}", q.answer.unwrap()) };
+            let a = if q.qtype == "choice" {
+                q.answer_index.unwrap().to_string()
+            } else {
+                format!("{}", q.answer.unwrap())
+            };
             answers.insert(q.id.clone(), a);
         }
-        let perfect = build_report(exam, SubmitRequest { answers, elapsed_secs: Some(120) });
+        let perfect = build_report(
+            exam,
+            SubmitRequest {
+                answers,
+                elapsed_secs: Some(120),
+            },
+        );
         assert_eq!(perfect.correct_count as usize, exam.questions.len());
         assert_eq!(perfect.score_pct, 100.0);
-        let blank = build_report(exam, SubmitRequest { answers: HashMap::new(), elapsed_secs: Some(0) });
+        let blank = build_report(
+            exam,
+            SubmitRequest {
+                answers: HashMap::new(),
+                elapsed_secs: Some(0),
+            },
+        );
         assert_eq!(blank.correct_count, 0);
         assert_eq!(blank.skipped_count as usize, exam.questions.len());
         assert!(!blank.suggestions.is_empty());
         let q = &exam.questions[0];
-        let resp = check_question(exam, CheckRequest { question_id: q.id.clone(), answer: String::new() }).unwrap();
+        let resp = check_question(
+            exam,
+            CheckRequest {
+                question_id: q.id.clone(),
+                answer: String::new(),
+            },
+        )
+        .unwrap();
         assert!(!resp.correct);
         assert!(!resp.solution.is_empty());
     }
@@ -677,9 +753,23 @@ mod tests {
         let bank = bank();
         let exam = bank.get("amc-aime-sprint").unwrap();
         let q = exam.questions.iter().find(|q| q.id == "amc6").unwrap();
-        let ok = check_question(exam, CheckRequest { question_id: q.id.clone(), answer: "2/9".into() }).unwrap();
+        let ok = check_question(
+            exam,
+            CheckRequest {
+                question_id: q.id.clone(),
+                answer: "2/9".into(),
+            },
+        )
+        .unwrap();
         assert!(ok.correct, "2/9 should be accepted");
-        let no = check_question(exam, CheckRequest { question_id: q.id.clone(), answer: "1/4".into() }).unwrap();
+        let no = check_question(
+            exam,
+            CheckRequest {
+                question_id: q.id.clone(),
+                answer: "1/4".into(),
+            },
+        )
+        .unwrap();
         assert!(!no.correct);
     }
 }

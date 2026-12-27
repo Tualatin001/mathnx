@@ -10,7 +10,10 @@ use lattice_core::model::DeepLesson;
 use lattice_core::quiz::{generate_final_tasks, generate_unit_tasks, inline_check_tasks};
 
 fn unit_templates(unit_id: &str) -> Vec<&'static lattice_core::model::TaskTemplate> {
-    data::templates().iter().filter(|t| t.unit.as_deref() == Some(unit_id)).collect()
+    data::templates()
+        .iter()
+        .filter(|t| t.unit.as_deref() == Some(unit_id))
+        .collect()
 }
 
 #[component]
@@ -19,16 +22,30 @@ pub fn CalculusHub() -> Element {
     let save = ctx.save.read().clone();
     let units = data::calculus_units();
     let fin = &data::calculus_file().final_exam;
-    let first_open = units.iter().find(|u| !save.unit_test_passed(&u.id)).unwrap_or(&units[0]);
-    let passed = units.iter().filter(|u| save.unit_test_passed(&u.id)).count();
+    let first_open = units
+        .iter()
+        .find(|u| !save.unit_test_passed(&u.id))
+        .unwrap_or(&units[0]);
+    let passed = units
+        .iter()
+        .filter(|u| save.unit_test_passed(&u.id))
+        .count();
     let practice_solves: u64 = units.iter().map(|u| save.unit_save(&u.id).solved).sum();
     let deep_ids: Vec<String> = data::deep_lessons().iter().map(|l| l.id.clone()).collect();
     let (deep_done, deep_total) = save.deep_progress(&deep_ids);
     let complete = passed == units.len() && save.final_passed();
-    let final_best_text = if save.course.final_exam.best_pct > 0 { format!("{}%", save.course.final_exam.best_pct) } else { "—".to_string() };
+    let final_best_text = if save.course.final_exam.best_pct > 0 {
+        format!("{}%", save.course.final_exam.best_pct)
+    } else {
+        "—".to_string()
+    };
     let final_row_width = format!("width:{}%;", save.course.final_exam.best_pct);
     let continue_id = first_open.id.clone();
-    let continue_label = if passed > 0 { "Continue" } else { "Start Unit 1" };
+    let continue_label = if passed > 0 {
+        "Continue"
+    } else {
+        "Start Unit 1"
+    };
     let continue_title = first_open.title.clone();
     rsx! {
         div { class: "page calc-hub", style: "--uc:#7A54E8;",
@@ -132,16 +149,31 @@ pub fn UnitLessonView(id: String) -> Element {
     let passed = save.unit_test_passed(&unit.id);
     let mastery = save.unit_mastery(&unit.id);
     let us = save.unit_save(&unit.id);
-    let pct = if passed { 100 } else { (mastery * 100.0).round() as u32 };
+    let pct = if passed {
+        100
+    } else {
+        (mastery * 100.0).round() as u32
+    };
     let weak: Vec<(String, u32)> = {
-        let mut v: Vec<(String, u32)> = us.subtopics.iter().filter(|(_, s)| s.misses > 0).map(|(k, s)| (k.clone(), s.misses)).collect();
-        v.sort_by(|a, b| b.1.cmp(&a.1));
+        let mut v: Vec<(String, u32)> = us
+            .subtopics
+            .iter()
+            .filter(|(_, s)| s.misses > 0)
+            .map(|(k, s)| (k.clone(), s.misses))
+            .collect();
+        v.sort_by_key(|a| std::cmp::Reverse(a.1));
         v.truncate(4);
         v
     };
     let gens = unit_templates(&unit.id);
-    let unit_id_prev = data::calculus_units().iter().find(|u| u.n == unit.n - 1).map(|u| u.id.clone());
-    let unit_id_next = data::calculus_units().iter().find(|u| u.n == unit.n + 1).map(|u| (u.id.clone(), u.n, u.title.clone()));
+    let unit_id_prev = data::calculus_units()
+        .iter()
+        .find(|u| u.n == unit.n - 1)
+        .map(|u| u.id.clone());
+    let unit_id_next = data::calculus_units()
+        .iter()
+        .find(|u| u.n == unit.n + 1)
+        .map(|u| (u.id.clone(), u.n, u.title.clone()));
     let accent = unit.color.clone();
     let unit_num = format!("{:02}", unit.n);
     let unit_id_practice = unit.id.clone();
@@ -289,18 +321,31 @@ pub fn CourseRunnerView(unit: String, test: bool) -> Element {
     let Some(meta) = data::calculus_unit(&unit).cloned() else {
         return rsx! { div { class: "page", div { class: "empty-panel", h2 { "Unit not found" } } } };
     };
-    let seed0 = use_hook(|| fresh_seed());
+    let seed0 = use_hook(fresh_seed);
     let count = if test { 12 } else { 10 };
     let mut seed = use_signal(|| seed0.clone());
     let mut tasks = use_signal(|| generate_unit_tasks(&unit, count, &seed0, test));
     let accent = meta.color.clone();
-    let title = if test { format!("{} · Unit Test", meta.title) } else { format!("{} · Practice", meta.title) };
-    let mode = if test { format!("course-test:{unit}") } else { format!("course:{unit}") };
+    let title = if test {
+        format!("{} · Unit Test", meta.title)
+    } else {
+        format!("{} · Practice", meta.title)
+    };
+    let mode = if test {
+        format!("course-test:{unit}")
+    } else {
+        format!("course:{unit}")
+    };
     let unit_ans = unit.clone();
     let unit_retry = unit.clone();
     let unit_fin = unit.clone();
     let unit_back = unit.clone();
-    let retry_label = if test { "Fresh unit test" } else { "New practice set" }.to_string();
+    let retry_label = if test {
+        "Fresh unit test"
+    } else {
+        "New practice set"
+    }
+    .to_string();
     rsx! {
         TaskRunner {
             key: "{seed()}",
@@ -363,9 +408,16 @@ pub fn FinalOverviewView() -> Element {
     let save = ctx.save.read().clone();
     let fin = data::calculus_file().final_exam.clone();
     let units = data::calculus_units();
-    let passed_units = units.iter().filter(|u| save.unit_test_passed(&u.id)).count();
+    let passed_units = units
+        .iter()
+        .filter(|u| save.unit_test_passed(&u.id))
+        .count();
     let final_width = format!("width:{}%;", save.course.final_exam.best_pct);
-    let final_best = if save.course.final_exam.best_pct > 0 { format!("{}%", save.course.final_exam.best_pct) } else { "—".to_string() };
+    let final_best = if save.course.final_exam.best_pct > 0 {
+        format!("{}%", save.course.final_exam.best_pct)
+    } else {
+        "—".to_string()
+    };
     rsx! {
         div { class: "page final-page", style: "--uc:#C0266D;",
             header { class: "lesson-top",
@@ -420,7 +472,7 @@ pub fn FinalOverviewView() -> Element {
 pub fn FinalRunnerView() -> Element {
     let ctx = use_context::<AppCtx>();
     let fin = data::calculus_file().final_exam.clone();
-    let seed0 = use_hook(|| fresh_seed());
+    let seed0 = use_hook(fresh_seed);
     let mut seed = use_signal(|| seed0.clone());
     let mut tasks = use_signal(|| generate_final_tasks(&seed0));
     let title = fin.title.clone();
@@ -466,10 +518,18 @@ pub fn DeepLibraryView() -> Element {
     let all: Vec<&DeepLesson> = data::deep_lessons();
     let ids: Vec<String> = all.iter().map(|l| l.id.clone()).collect();
     let (done, total) = save.deep_progress(&ids);
-    let pct = if total == 0 { 0 } else { (done * 100 / total) as u32 };
-    let first_incomplete = all.iter().find(|l| !save.deep_done(&l.id)).copied().unwrap_or(all[0]);
+    let pct = (done * 100).checked_div(total).unwrap_or(0) as u32;
+    let first_incomplete = all
+        .iter()
+        .find(|l| !save.deep_done(&l.id))
+        .copied()
+        .unwrap_or(all[0]);
     let continue_id = first_incomplete.id.clone();
-    let continue_label = if done > 0 { format!("Continue: {}", first_incomplete.title) } else { format!("Start with {}", all[0].title) };
+    let continue_label = if done > 0 {
+        format!("Continue: {}", first_incomplete.title)
+    } else {
+        format!("Start with {}", all[0].title)
+    };
     rsx! {
         div { class: "page deep-index", style: "--uc:#7A54E8;",
             header { class: "lesson-top",
@@ -558,8 +618,19 @@ pub fn DeepLessonView(id: String) -> Element {
         return rsx! { div { class: "page", div { class: "empty-panel", h2 { "Lesson not found" } button { class: "btn btn-primary", onclick: move |_| ctx.navigate("#/calculus/lessons"), "Lesson library" } } } };
     };
     let group = data::deep_group_for_lesson(&id).cloned();
-    let accent = group.as_ref().map(|g| g.accent.clone()).unwrap_or_else(|| "#7A54E8".into());
-    let module_title = group.as_ref().and_then(|g| g.modules.iter().find(|m| m.id == lesson.module).map(|m| m.title.clone())).unwrap_or_default();
+    let accent = group
+        .as_ref()
+        .map(|g| g.accent.clone())
+        .unwrap_or_else(|| "#7A54E8".into());
+    let module_title = group
+        .as_ref()
+        .and_then(|g| {
+            g.modules
+                .iter()
+                .find(|m| m.id == lesson.module)
+                .map(|m| m.title.clone())
+        })
+        .unwrap_or_default();
     let done = save.deep_done(&lesson.id);
     let checked_done = save.deep_done(&lesson.id);
     let seed = use_hook(|| format!("inline:{}", fresh_seed()));
@@ -571,25 +642,40 @@ pub fn DeepLessonView(id: String) -> Element {
     let rest_examples: Vec<_> = lesson.examples.iter().skip(1).cloned().collect();
     // unit/lab links by curated mapping
     let unit_link = match lesson.id.as_str() {
-        "calc-limits" => Some("limits"), "calc-derivatives" | "calc-rules" => Some("derivatives"),
+        "calc-limits" => Some("limits"),
+        "calc-derivatives" | "calc-rules" => Some("derivatives"),
         "calc-applications" | "calc-curve-analysis" => Some("applications"),
         "calc-integrals" | "calc-ftc" => Some("integrals"),
         "calc-techniques" | "calc-integration-apps" => Some("techniques"),
-        "calc-series" => Some("series"), "calc-diffeq" | "calc-capstone" => Some("odes"),
+        "calc-series" => Some("series"),
+        "calc-diffeq" | "calc-capstone" => Some("odes"),
         _ => None,
     };
     let lab_link = match lesson.id.as_str() {
-        "nt-modular" => Some("numbertheory"), "complex-euler" => Some("complex"), "quaternion-rotation" => Some("quaternion"),
-        "geometry-pythagoras" => Some("geometry"), "graphs-euler" => Some("graphs"), "la-eigen" => Some("linearalgebra"),
+        "nt-modular" => Some("numbertheory"),
+        "complex-euler" => Some("complex"),
+        "quaternion-rotation" => Some("quaternion"),
+        "geometry-pythagoras" => Some("geometry"),
+        "graphs-euler" => Some("graphs"),
+        "la-eigen" => Some("linearalgebra"),
         _ => None,
     };
     let quiz_topic = match lesson.id.as_str() {
-        "nt-modular" => "numbertheory", "complex-euler" => "complex", "quaternion-rotation" => "quaternion",
-        "geometry-pythagoras" => "geometry", "graphs-euler" => "graphs", "la-eigen" => "linearalgebra", "calc-capstone" => "curated",
+        "nt-modular" => "numbertheory",
+        "complex-euler" => "complex",
+        "quaternion-rotation" => "quaternion",
+        "geometry-pythagoras" => "geometry",
+        "graphs-euler" => "graphs",
+        "la-eigen" => "linearalgebra",
+        "calc-capstone" => "curated",
         _ => "calculus",
     };
     let anim_id = lesson.animation.as_ref().map(|a| a.id.clone());
-    let anim_note = lesson.animation.as_ref().map(|a| a.note.clone()).unwrap_or_default();
+    let anim_note = lesson
+        .animation
+        .as_ref()
+        .map(|a| a.note.clone())
+        .unwrap_or_default();
     let lesson_order = format!("{:02}", lesson.order);
     let objectives = lesson.objectives.clone();
     let sections = lesson.sections.clone();

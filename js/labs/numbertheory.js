@@ -435,6 +435,8 @@ const NT_FACTS = [
   }
 ];
 
+let ntSvgSeq = 0;
+
 export function mountNumberTheoryLab(root, ctx, lab) {
   let destroyed = false;
   let category = NT_TASKS[0].id;
@@ -533,6 +535,8 @@ export function mountNumberTheoryLab(root, ctx, lab) {
     };
     const colors = ['#3B63F6', '#0E9E7B', '#E29212', '#FF6B4A', '#855CF8', '#0D9FBD'];
     const visited = new Set(seq);
+    const uid = ++ntSvgSeq;
+    const markerIds = [0, 1, 2].map((i) => `nt-arrow-${i}-${uid}`);
     let gfx = '';
     // subtle ticks and orbit polygon
     gfx += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--line-strong)" stroke-width="2"/>`;
@@ -551,10 +555,10 @@ export function mountNumberTheoryLab(root, ctx, lab) {
       const nl = Math.hypot(nx, ny) || 1;
       const bend = isCycleEdge ? 26 : 10;
       const cxx = mx + (nx / nl) * bend, cyy = my + (ny / nl) * bend;
-      gfx += `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cxx.toFixed(1)} ${cyy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${isCycleEdge ? 2.4 : 1.4}" opacity="${isCycleEdge ? 0.86 : 0.35}" marker-end="url(#nt-arrow-${i % 3})"/>`;
+      gfx += `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cxx.toFixed(1)} ${cyy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${isCycleEdge ? 2.4 : 1.4}" opacity="${isCycleEdge ? 0.86 : 0.35}" marker-end="url(#${markerIds[i % 3]})"/>`;
     }
     // arrowhead defs
-    gfx += `<defs>${colors.slice(0, 3).map((c, i) => `<marker id="nt-arrow-${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${c}"/></marker>`).join('')}</defs>`;
+    gfx += `<defs>${colors.slice(0, 3).map((c, i) => `<marker id="${markerIds[i]}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${c}"/></marker>`).join('')}</defs>`;
     // nodes
     for (let v = 0; v < m; v++) {
       const [x, y] = P(v);

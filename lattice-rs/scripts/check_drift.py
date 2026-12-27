@@ -87,6 +87,24 @@ def check_headers():
             fail(f"{rel}: version is {doc.get('version')!r}, expected {CURRENT_VERSION}")
 
 
+def check_support_yaml():
+    """Parse every API example, schema and OpenAPI document as YAML."""
+    files = sorted(list((ROOT / 'api').rglob('*.yaml')) + list((ROOT / 'schemas').rglob('*.yaml')))
+    if not files:
+        fail('no API/schema YAML files found')
+        return 0
+    for path in files:
+        rel = path.relative_to(ROOT)
+        try:
+            doc = yaml.safe_load(path.read_text())
+        except Exception as exc:  # noqa: BLE001
+            fail(f'{rel}: invalid YAML: {exc}')
+            continue
+        if not isinstance(doc, dict) or not doc:
+            fail(f'{rel}: expected a non-empty YAML mapping')
+    return len(files)
+
+
 def dump_js():
     tmp = tempfile.NamedTemporaryFile(prefix='lattice-drift-', suffix='.json', delete=False)
     tmp.close()
@@ -293,6 +311,7 @@ def check_legacy_drift(canon):
 
 def main():
     check_headers()
+    support_yaml = check_support_yaml()
     canon = check_canonical() if not any('missing canonical YAML' in e for e in errors) else None
     summary = {}
     if canon is not None:
@@ -306,6 +325,7 @@ def main():
         print('warning:', w)
     print('DRIFT CHECK OK')
     print(f"  canonical YAML assets checked: {len(SCHEMAS)}")
+    print(f"  API/schema YAML documents checked: {support_yaml}")
     print(f"  templates: {len(canon['templates'])} · curated: {len(canon['curated'])} · deep lessons: {len(canon['lessons'])}")
     print(f"  JS procedural families: {summary.get('js_procedural_families')} · mapped: {summary.get('mapped_families')} · explicitly scoped out: {summary.get('scoped_out_families')}")
     print(f"  labs: {len(canon['labs'].get('labs', []))} · exams: {len((load('data/exams.yaml') or {}).get('exams', []))}")

@@ -75,6 +75,9 @@ mod tests {
     fn wraps_words() {
         let lines = wrap_plain("the quick brown fox jumps over the lazy dog", 16);
         assert!(lines.iter().all(|l| l.chars().count() <= 16));
-        assert_eq!(lines.join(" "), "the quick brown fox jumps over the lazy dog");
+        assert_eq!(
+            lines.join(" "),
+            "the quick brown fox jumps over the lazy dog"
+        );
     }
 }

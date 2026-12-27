@@ -33,13 +33,25 @@ pub struct GradeOutcome {
 }
 
 pub fn parse_numeric(raw: &str) -> Option<f64> {
-    if let Some(v) = crate::linalg::parse_number(raw) { return Some(v); }
-    let s = raw.trim().replace(['−', '–', '—'], "-").replace(',', "").replace(' ', "");
+    if let Some(v) = crate::linalg::parse_number(raw) {
+        return Some(v);
+    }
+    let s: String = raw
+        .trim()
+        .chars()
+        .filter_map(|c| match c {
+            '−' | '–' | '—' => Some('-'),
+            ',' | ' ' => None,
+            other => Some(other),
+        })
+        .collect();
     let s = s.strip_prefix('=').unwrap_or(&s);
     if let Some((a, b)) = s.split_once('/') {
         let n: f64 = a.parse().ok()?;
         let d: f64 = b.parse().ok()?;
-        if d == 0.0 { return None; }
+        if d == 0.0 {
+            return None;
+        }
         return Some(n / d);
     }
     s.parse().ok()
@@ -52,14 +64,26 @@ fn approx(a: f64, b: f64, tol: f64) -> bool {
 pub fn grade_numeric(task: &Task, raw: &str) -> GradeOutcome {
     let expected_display = task.display_answer();
     let Some(ans) = task.answer else {
-        return GradeOutcome { correct: false, diagnosis: None, expected_display };
+        return GradeOutcome {
+            correct: false,
+            diagnosis: None,
+            expected_display,
+        };
     };
     let Some(parsed) = parse_numeric(raw) else {
-        return GradeOutcome { correct: false, diagnosis: None, expected_display };
+        return GradeOutcome {
+            correct: false,
+            diagnosis: None,
+            expected_display,
+        };
     };
     let tol = task.tolerance().max(1e-9);
     if approx(parsed, ans, tol) {
-        return GradeOutcome { correct: true, diagnosis: None, expected_display };
+        return GradeOutcome {
+            correct: true,
+            diagnosis: None,
+            expected_display,
+        };
     }
     for m in &task.mistakes {
         let mtol = (tol * 2.0).max(0.000_5);
@@ -67,31 +91,55 @@ pub fn grade_numeric(task: &Task, raw: &str) -> GradeOutcome {
             return GradeOutcome {
                 correct: false,
                 diagnosis: Some(Diagnosis {
-                    title: if m.tag.is_empty() { "Close — specific slip spotted".into() } else { format!("Looks like: {}", m.tag) },
+                    title: if m.tag.is_empty() {
+                        "Close — specific slip spotted".into()
+                    } else {
+                        format!("Looks like: {}", m.tag)
+                    },
                     reason: m.reason.clone(),
-                    hint: if m.hint.is_empty() { None } else { Some(m.hint.clone()) },
+                    hint: if m.hint.is_empty() {
+                        None
+                    } else {
+                        Some(m.hint.clone())
+                    },
                     specific: true,
                 }),
                 expected_display,
             };
         }
     }
-    GradeOutcome { correct: false, diagnosis: None, expected_display }
+    GradeOutcome {
+        correct: false,
+        diagnosis: None,
+        expected_display,
+    }
 }
 
 pub fn grade_choice(task: &Task, chosen: usize) -> GradeOutcome {
     let correct_idx = task.correct_index.unwrap_or(0);
     let expected_display = task.display_answer();
     if chosen == correct_idx {
-        return GradeOutcome { correct: true, diagnosis: None, expected_display };
+        return GradeOutcome {
+            correct: true,
+            diagnosis: None,
+            expected_display,
+        };
     }
     let diag = task.options.get(chosen).map(|o| Diagnosis {
         title: "Not this one — this trap has a name".into(),
-        reason: if o.reason.is_empty() { "That option does not match the condition.".into() } else { o.reason.clone() },
+        reason: if o.reason.is_empty() {
+            "That option does not match the condition.".into()
+        } else {
+            o.reason.clone()
+        },
         hint: None,
         specific: true,
     });
-    GradeOutcome { correct: false, diagnosis: diag, expected_display }
+    GradeOutcome {
+        correct: false,
+        diagnosis: diag,
+        expected_display,
+    }
 }
 
 /// Expand one YAML template with a deterministic seed.
@@ -102,7 +150,9 @@ pub fn expand_template(tpl: &TaskTemplate, level: u8, seed: &str) -> Task {
     for v in &tpl.variables {
         let val = match v.kind.as_str() {
             "choice" => {
-                if v.choices.is_empty() { 0.0 } else {
+                if v.choices.is_empty() {
+                    0.0
+                } else {
                     let idx = (rng.next_u64() as usize) % v.choices.len();
                     v.choices[idx]
                 }
@@ -128,12 +178,20 @@ pub fn expand_template(tpl: &TaskTemplate, level: u8, seed: &str) -> Task {
     }
     let render = |s: &str| render_template(s, &vars).unwrap_or_else(|_| s.to_string());
     let answer = eval_expr(&tpl.answer, &vars).unwrap_or(f64::NAN);
-    let answer_display = tpl.answer_display.as_deref().map(&render).filter(|s| !s.is_empty());
+    let answer_display = tpl
+        .answer_display
+        .as_deref()
+        .map(&render)
+        .filter(|s| !s.is_empty());
     let mut mistakes: Vec<Mistake> = Vec::new();
     for m in &tpl.mistakes {
         if let Ok(value) = eval_expr(&m.value, &vars) {
-            if !value.is_finite() || approx(value, answer, 1e-7) { continue; }
-            if mistakes.iter().any(|x| approx(x.value, value, 1e-7)) { continue; }
+            if !value.is_finite() || approx(value, answer, 1e-7) {
+                continue;
+            }
+            if mistakes.iter().any(|x| approx(x.value, value, 1e-7)) {
+                continue;
+            }
             mistakes.push(Mistake {
                 value,
                 tag: render(&m.tag),
@@ -147,7 +205,11 @@ pub fn expand_template(tpl: &TaskTemplate, level: u8, seed: &str) -> Task {
         formula: render(&c.formula),
     });
     let solution = render(&tpl.solution);
-    let explain = if tpl.explain.is_empty() { solution.clone() } else { render(&tpl.explain) };
+    let explain = if tpl.explain.is_empty() {
+        solution.clone()
+    } else {
+        render(&tpl.explain)
+    };
     Task {
         id: format!("{}#{}", tpl.id, hash_seed(&token) % 1_000_000),
         qtype: "numeric".into(),
@@ -179,36 +241,48 @@ pub fn template_by_id(id: &str) -> Option<&'static TaskTemplate> {
 pub fn curated_task_by_id(id: &str) -> Option<&'static Task> {
     let slug = id.strip_prefix("curated-").unwrap_or(id);
     data::curated_tasks().iter().find(|t| {
-        t.id == id || t.meta.as_ref().and_then(|m| m.problem_id.as_deref()) == Some(slug) || t.subtopic == slug
+        t.id == id
+            || t.meta.as_ref().and_then(|m| m.problem_id.as_deref()) == Some(slug)
+            || t.subtopic == slug
     })
 }
 
 fn templates_for(topic: &str, unit: Option<&str>) -> Vec<&'static TaskTemplate> {
-    data::templates().iter().filter(|t| {
-        if let Some(u) = unit {
-            t.unit.as_deref() == Some(u)
-        } else {
-            match topic {
-                "mixed" => t.topic != "mental",
-                "curated" => false,
-                other => t.topic == other,
+    data::templates()
+        .iter()
+        .filter(|t| {
+            if let Some(u) = unit {
+                t.unit.as_deref() == Some(u)
+            } else {
+                match topic {
+                    "mixed" => t.topic != "mental",
+                    "curated" => false,
+                    other => t.topic == other,
+                }
             }
-        }
-    }).collect()
+        })
+        .collect()
 }
 
 fn curated_for(topic: &str, unit: Option<&str>) -> Vec<&'static Task> {
-    if unit.is_some() { return Vec::new(); }
-    data::curated_tasks().iter().filter(|t| match topic {
-        "curated" | "mixed" => true,
-        other => t.topic == other,
-    }).collect()
+    if unit.is_some() {
+        return Vec::new();
+    }
+    data::curated_tasks()
+        .iter()
+        .filter(|t| match topic {
+            "curated" | "mixed" => true,
+            other => t.topic == other,
+        })
+        .collect()
 }
 
 /// Pick `n` tasks from a pool (without replacement, wrapping when pool is small)
 /// using distinct generation seeds so repeated templates vary.
 fn sample_templates(pool: &[&'static TaskTemplate], n: usize, level: u8, seed: &str) -> Vec<Task> {
-    if pool.is_empty() || n == 0 { return Vec::new(); }
+    if pool.is_empty() || n == 0 {
+        return Vec::new();
+    }
     let mut rng = Rng::from_str(&format!("sample:{seed}:{n}:{level}"));
     let mut out = Vec::with_capacity(n);
     let mut bag: Vec<&'static TaskTemplate> = Vec::new();
@@ -218,21 +292,32 @@ fn sample_templates(pool: &[&'static TaskTemplate], n: usize, level: u8, seed: &
             rng.shuffle(&mut bag);
         }
         let tpl = bag.pop().unwrap();
-        out.push(expand_template(tpl, level, &format!("{seed}:{i}:{}", tpl.id)));
+        out.push(expand_template(
+            tpl,
+            level,
+            &format!("{seed}:{i}:{}", tpl.id),
+        ));
     }
     out
 }
 
 fn sample_curated(pool: &[&'static Task], n: usize, seed: &str) -> Vec<Task> {
-    if pool.is_empty() || n == 0 { return Vec::new(); }
+    if pool.is_empty() || n == 0 {
+        return Vec::new();
+    }
     let mut rng = Rng::from_str(&format!("curated:{seed}:{n}"));
     let mut bag = pool.to_vec();
     rng.shuffle(&mut bag);
     let mut out = Vec::new();
     for i in 0..n {
-        if bag.is_empty() { bag = pool.to_vec(); rng.shuffle(&mut bag); }
+        if bag.is_empty() {
+            bag = pool.to_vec();
+            rng.shuffle(&mut bag);
+        }
         let mut t = bag.pop().unwrap().clone();
-        if i >= pool.len() { t.id = format!("{}#v{i}", t.id); }
+        if i >= pool.len() {
+            t.id = format!("{}#v{i}", t.id);
+        }
         out.push(t);
     }
     out
@@ -253,15 +338,19 @@ pub fn generate_quiz(req: &GenerateRequest) -> Vec<Task> {
         let tpls = templates_for(&topic, None);
         let cur = curated_for(&topic, None);
         if topic == "mixed" {
-            let curated_n = ((count as f32) * 0.2).round().max(if count >= 5 { 1.0 } else { 0.0 }) as usize;
+            let curated_n = ((count as f32) * 0.2)
+                .round()
+                .max(if count >= 5 { 1.0 } else { 0.0 }) as usize;
             let curated_n = curated_n.min(count / 2).min(cur.len());
-            let mut out = sample_templates(&tpls, count - curated_n, level, &format!("{seed}:proc"));
+            let mut out =
+                sample_templates(&tpls, count - curated_n, level, &format!("{seed}:proc"));
             out.extend(sample_curated(&cur, curated_n, &seed));
             out
         } else {
             let curated_n = ((count as f32) * 0.2).floor() as usize;
             let curated_n = curated_n.min(count / 2).min(cur.len());
-            let mut out = sample_templates(&tpls, count - curated_n, level, &format!("{seed}:proc"));
+            let mut out =
+                sample_templates(&tpls, count - curated_n, level, &format!("{seed}:proc"));
             out.extend(sample_curated(&cur, curated_n, &seed));
             out
         }
@@ -284,14 +373,34 @@ pub fn generate_daily_mix(seed: &str, count: usize) -> Vec<Task> {
     let count = count.max(4);
     let curated_n = 2usize.min(count / 3).max(1);
     let mut rng = Rng::from_str(&format!("daily-topics:{seed}"));
-    let topics = ["calculus", "linearalgebra", "probability", "numbertheory", "trig", "complex", "quaternion", "geometry", "graphs", "patterns"];
-    let mut pool: Vec<&'static TaskTemplate> = data::templates().iter().filter(|t| topics.contains(&t.topic.as_str())).collect();
+    let topics = [
+        "calculus",
+        "linearalgebra",
+        "probability",
+        "numbertheory",
+        "trig",
+        "complex",
+        "quaternion",
+        "geometry",
+        "graphs",
+        "patterns",
+    ];
+    let mut pool: Vec<&'static TaskTemplate> = data::templates()
+        .iter()
+        .filter(|t| topics.contains(&t.topic.as_str()))
+        .collect();
     rng.shuffle(&mut pool);
     let mut tasks = sample_templates(&pool, count - curated_n, 2, &format!("{seed}:proc"));
-    tasks.extend(sample_curated(&curated_for("curated", None), curated_n, seed));
+    tasks.extend(sample_curated(
+        &curated_for("curated", None),
+        curated_n,
+        seed,
+    ));
     rng.shuffle(&mut tasks);
     for (i, t) in tasks.iter_mut().enumerate() {
-        if t.id.is_empty() { t.id = format!("daily-{i}"); }
+        if t.id.is_empty() {
+            t.id = format!("daily-{i}");
+        }
     }
     tasks
 }
@@ -309,26 +418,56 @@ pub fn generate_unit_tasks(unit_id: &str, count: usize, seed: &str, test: bool) 
     rng.shuffle(&mut bag);
     let mut out = Vec::with_capacity(count);
     for i in 0..count {
-        if bag.is_empty() { bag = pool.clone(); rng.shuffle(&mut bag); }
+        if bag.is_empty() {
+            bag = pool.clone();
+            rng.shuffle(&mut bag);
+        }
         let tpl = bag.pop().unwrap();
-        let level = if test { if i % 4 == 0 { 3 } else { 2 } } else { match i % 4 { 0 => 1, 3 => 3, _ => 2 } };
-        out.push(expand_template(tpl, level, &format!("{seed}:{unit_id}:{i}")));
+        let level = if test {
+            if i % 4 == 0 {
+                3
+            } else {
+                2
+            }
+        } else {
+            match i % 4 {
+                0 => 1,
+                3 => 3,
+                _ => 2,
+            }
+        };
+        out.push(expand_template(
+            tpl,
+            level,
+            &format!("{seed}:{unit_id}:{i}"),
+        ));
     }
     out
 }
 
 pub fn generate_final_tasks(seed: &str) -> Vec<Task> {
     let counts: &[(&str, usize)] = &[
-        ("limits", 2), ("derivatives", 3), ("applications", 2), ("integrals", 2),
-        ("techniques", 2), ("series", 2), ("odes", 3),
+        ("limits", 2),
+        ("derivatives", 3),
+        ("applications", 2),
+        ("integrals", 2),
+        ("techniques", 2),
+        ("series", 2),
+        ("odes", 3),
     ];
     let mut all = Vec::new();
     for (unit, n) in counts {
         let pool = templates_for("calculus", Some(unit));
         let mut tasks = sample_templates(&pool, *n, 3, &format!("{seed}:{unit}"));
-        if tasks.len() < *n { // pool fallback unlikely
+        if tasks.len() < *n {
+            // pool fallback unlikely
             let pool2 = templates_for("calculus", None);
-            tasks.extend(sample_templates(&pool2, *n - tasks.len(), 3, &format!("{seed}:{unit}:fb")));
+            tasks.extend(sample_templates(
+                &pool2,
+                *n - tasks.len(),
+                3,
+                &format!("{seed}:{unit}:fb"),
+            ));
         }
         all.extend(tasks);
     }
@@ -352,7 +491,11 @@ pub fn inline_check_tasks(lesson_id: &str, seed: &str) -> Vec<Task> {
     if out.is_empty() {
         let all = data::templates();
         if let Some(tpl) = all.first() {
-            out.push(expand_template(tpl, 2, &format!("{seed}:{lesson_id}:fallback")));
+            out.push(expand_template(
+                tpl,
+                2,
+                &format!("{seed}:{lesson_id}:fallback"),
+            ));
         }
     }
     out
@@ -374,18 +517,33 @@ pub struct PathProgress {
 }
 
 pub fn path_progress(path: &PathDef, save: &SaveData) -> PathProgress {
-    let done: Vec<bool> = path.steps.iter().map(|s| save.step_done(&s.kind, &s.id)).collect();
+    let done: Vec<bool> = path
+        .steps
+        .iter()
+        .map(|s| save.step_done(&s.kind, &s.id))
+        .collect();
     let done_count = done.iter().filter(|d| **d).count();
     let total = path.steps.len();
-    let pct = if total == 0 { 0 } else { ((done_count * 100) / total) as u32 };
+    let pct = (done_count * 100).checked_div(total).unwrap_or(0) as u32;
     let next_index = done.iter().position(|d| !*d);
-    PathProgress { done, done_count, total, pct, next_index, complete: done_count == total && total > 0 }
+    PathProgress {
+        done,
+        done_count,
+        total,
+        pct,
+        next_index,
+        complete: done_count == total && total > 0,
+    }
 }
 
 /// Topic display name for a task.
 pub fn topic_of(task: &Task) -> String {
     if task.meta.as_ref().map(|m| m.curated).unwrap_or(false) {
-        if task.topic == "calculus" || task.topic.is_empty() { "Interesting Problems".into() } else { data::topic_name(&task.topic) }
+        if task.topic == "calculus" || task.topic.is_empty() {
+            "Interesting Problems".into()
+        } else {
+            data::topic_name(&task.topic)
+        }
     } else {
         data::topic_name(&task.topic)
     }
@@ -408,10 +566,23 @@ mod tests {
             assert!(!task.solution.is_empty(), "solution for {}", tpl.id);
             let ans = task.answer.expect("answer");
             assert!(ans.is_finite(), "finite answer for {}: {ans}", tpl.id);
-            assert!(!task.prompt.contains("{{"), "unrendered placeholder in {}: {}", tpl.id, task.prompt);
-            assert!(!task.solution.contains("{{"), "unrendered placeholder in solution for {}", tpl.id);
+            assert!(
+                !task.prompt.contains("{{"),
+                "unrendered placeholder in {}: {}",
+                tpl.id,
+                task.prompt
+            );
+            assert!(
+                !task.solution.contains("{{"),
+                "unrendered placeholder in solution for {}",
+                tpl.id
+            );
             let correct = grade_numeric(&task, &fmt_num(ans));
-            assert!(correct.correct, "canonical answer rejected for {} ({ans})", tpl.id);
+            assert!(
+                correct.correct,
+                "canonical answer rejected for {} ({ans})",
+                tpl.id
+            );
             for m in &task.mistakes {
                 assert!(m.reason.len() > 3, "reason {}", tpl.id);
                 let out = grade_numeric(&task, &fmt_num(m.value));
@@ -424,25 +595,55 @@ mod tests {
 
     #[test]
     fn quiz_generation_is_deterministic_and_varied() {
-        let req = GenerateRequest { topic: Some("mixed".into()), level: Some(2), count: Some(10), seed: Some("abc".into()), unit: None };
+        let req = GenerateRequest {
+            topic: Some("mixed".into()),
+            level: Some(2),
+            count: Some(10),
+            seed: Some("abc".into()),
+            unit: None,
+        };
         let a = generate_quiz(&req);
         let b = generate_quiz(&req);
         assert_eq!(a.len(), 10);
-        assert_eq!(a.iter().map(|t| t.id.clone()).collect::<Vec<_>>(), b.iter().map(|t| t.id.clone()).collect::<Vec<_>>());
-        let c = generate_quiz(&GenerateRequest { seed: Some("xyz".into()), ..req.clone() });
-        assert_ne!(a.iter().map(|t| t.prompt.clone()).collect::<Vec<_>>(), c.iter().map(|t| t.prompt.clone()).collect::<Vec<_>>());
-        assert!(a.iter().any(|t| t.meta.as_ref().map(|m| m.curated).unwrap_or(false)), "mixed includes curated");
+        assert_eq!(
+            a.iter().map(|t| t.id.clone()).collect::<Vec<_>>(),
+            b.iter().map(|t| t.id.clone()).collect::<Vec<_>>()
+        );
+        let c = generate_quiz(&GenerateRequest {
+            seed: Some("xyz".into()),
+            ..req.clone()
+        });
+        assert_ne!(
+            a.iter().map(|t| t.prompt.clone()).collect::<Vec<_>>(),
+            c.iter().map(|t| t.prompt.clone()).collect::<Vec<_>>()
+        );
+        assert!(
+            a.iter()
+                .any(|t| t.meta.as_ref().map(|m| m.curated).unwrap_or(false)),
+            "mixed includes curated"
+        );
     }
 
     #[test]
     fn curated_and_daily_and_potd_work() {
         assert_eq!(data::curated_tasks().len(), 36);
-        let curated_req = GenerateRequest { topic: Some("curated".into()), count: Some(5), seed: Some("s".into()), ..Default::default() };
+        let curated_req = GenerateRequest {
+            topic: Some("curated".into()),
+            count: Some(5),
+            seed: Some("s".into()),
+            ..Default::default()
+        };
         let curated = generate_quiz(&curated_req);
         assert_eq!(curated.len(), 5);
         let daily = generate_daily_mix("2026-12-26", 10);
         assert_eq!(daily.len(), 10);
-        assert_eq!(daily.iter().filter(|t| t.meta.as_ref().map(|m| m.curated).unwrap_or(false)).count(), 2);
+        assert_eq!(
+            daily
+                .iter()
+                .filter(|t| t.meta.as_ref().map(|m| m.curated).unwrap_or(false))
+                .count(),
+            2
+        );
         let p1 = problem_of_the_day("2026-12-26");
         let p2 = problem_of_the_day("2026-12-26");
         assert_eq!(p1.id, p2.id);
@@ -450,9 +651,21 @@ mod tests {
 
     #[test]
     fn unit_and_final_pools_are_covered() {
-        for (unit, min) in [("limits",2),("derivatives",4),("applications",3),("integrals",3),("techniques",2),("series",3),("odes",2)] {
+        for (unit, min) in [
+            ("limits", 2),
+            ("derivatives", 4),
+            ("applications", 3),
+            ("integrals", 3),
+            ("techniques", 2),
+            ("series", 3),
+            ("odes", 2),
+        ] {
             let pool = templates_for("calculus", Some(unit));
-            assert!(pool.len() >= min, "unit {unit} only {} templates", pool.len());
+            assert!(
+                pool.len() >= min,
+                "unit {unit} only {} templates",
+                pool.len()
+            );
             let tasks = generate_unit_tasks(unit, 12, "unit-seed", true);
             assert_eq!(tasks.len(), 12);
             assert!(tasks.iter().all(|t| t.answer.is_some()));
@@ -467,7 +680,11 @@ mod tests {
             let ids = data::inline_check_ids(&lesson.id);
             assert_eq!(ids.len(), 2);
             for id in ids {
-                assert!(template_by_id(&id).is_some(), "missing template {id} for {}", lesson.id);
+                assert!(
+                    template_by_id(&id).is_some(),
+                    "missing template {id} for {}",
+                    lesson.id
+                );
             }
             assert_eq!(inline_check_tasks(&lesson.id, "s").len(), 2);
         }
@@ -488,7 +705,11 @@ mod tests {
                 }
             } else {
                 let ans = t.answer.expect("curated answer");
-                assert!(grade_numeric(t, &format!("{ans}")).correct, "{} answer {ans}", t.id);
+                assert!(
+                    grade_numeric(t, &format!("{ans}")).correct,
+                    "{} answer {ans}",
+                    t.id
+                );
                 for m in &t.mistakes {
                     let out = grade_numeric(t, &format!("{}", m.value));
                     assert!(!out.correct, "{} mistake equals answer", t.id);

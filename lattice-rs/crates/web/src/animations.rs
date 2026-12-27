@@ -9,15 +9,21 @@ const W: f64 = 520.0;
 const H: f64 = 260.0;
 
 fn frame(inner: &str) -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    // Every animation SVG gets its own pattern id so multiple players on one
+    // page never share/duplicate SVG ids.
+    static NEXT_ANIM_ID: AtomicU64 = AtomicU64::new(1);
+    let uid = NEXT_ANIM_ID.fetch_add(1, Ordering::Relaxed);
+    let grid_id = format!("agrid-{uid}");
     format!(
         r#"<svg viewBox="0 0 {W} {H}" class="anim-svg" xmlns="http://www.w3.org/2000/svg">
 <defs>
-  <pattern id="agrid" width="26" height="26" patternUnits="userSpaceOnUse">
+  <pattern id="{grid_id}" width="26" height="26" patternUnits="userSpaceOnUse">
     <path d="M 26 0 L 0 0 0 26" fill="none" stroke="var(--line)" stroke-width="1"/>
   </pattern>
 </defs>
 <rect width="{W}" height="{H}" rx="12" fill="var(--paper)"/>
-<rect width="{W}" height="{H}" rx="12" fill="url(#agrid)"/>
+<rect width="{W}" height="{H}" rx="12" fill="url(#{grid_id})"/>
 {inner}
 </svg>"#
     )
@@ -29,17 +35,42 @@ fn sx(x: f64, xmin: f64, xmax: f64, pad: f64) -> f64 {
 fn sy(y: f64, ymin: f64, ymax: f64, pad: f64) -> f64 {
     H - pad - (y - ymin) / (ymax - ymin) * (H - 2.0 * pad)
 }
-fn poly(points: &[(f64, f64)], xmin: f64, xmax: f64, ymin: f64, ymax: f64, pad: f64, color: &str, width: f64, dash: &str) -> String {
-    if points.len() < 2 { return String::new(); }
+#[allow(clippy::too_many_arguments)]
+fn poly(
+    points: &[(f64, f64)],
+    xmin: f64,
+    xmax: f64,
+    ymin: f64,
+    ymax: f64,
+    pad: f64,
+    color: &str,
+    width: f64,
+    dash: &str,
+) -> String {
+    if points.len() < 2 {
+        return String::new();
+    }
     let mut d = String::new();
     for (i, (x, y)) in points.iter().enumerate() {
-        if !x.is_finite() || !y.is_finite() { continue; }
+        if !x.is_finite() || !y.is_finite() {
+            continue;
+        }
         let px = sx(*x, xmin, xmax, pad);
         let py = sy(*y, ymin, ymax, pad);
-        if !px.is_finite() || !py.is_finite() { continue; }
-        if i == 0 { d.push_str(&format!("M {px:.1} {py:.1}")); } else { d.push_str(&format!(" L {px:.1} {py:.1}")); }
+        if !px.is_finite() || !py.is_finite() {
+            continue;
+        }
+        if i == 0 {
+            d.push_str(&format!("M {px:.1} {py:.1}"));
+        } else {
+            d.push_str(&format!(" L {px:.1} {py:.1}"));
+        }
     }
-    let dash_attr = if dash.is_empty() { String::new() } else { format!(" stroke-dasharray=\"{dash}\"") };
+    let dash_attr = if dash.is_empty() {
+        String::new()
+    } else {
+        format!(" stroke-dasharray=\"{dash}\"")
+    };
     format!("<path d=\"{d}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"{width}\" stroke-linecap=\"round\"{dash_attr}/>")
 }
 fn axes(xmin: f64, xmax: f64, ymin: f64, ymax: f64, pad: f64) -> String {
@@ -51,8 +82,23 @@ fn axes(xmin: f64, xmax: f64, ymin: f64, ymax: f64, pad: f64) -> String {
         "<line x1=\"{x0}\" y1=\"{y_axis}\" x2=\"{x1}\" y2=\"{y_axis}\" stroke=\"var(--line-strong)\" stroke-width=\"1.2\"/><line x1=\"{x_axis}\" y1=\"{y1}\" x2=\"{x_axis}\" y2=\"{y0}\" stroke=\"var(--line-strong)\" stroke-width=\"1.2\"/>"
     )
 }
-fn dot(x: f64, y: f64, xmin: f64, xmax: f64, ymin: f64, ymax: f64, pad: f64, color: &str, r: f64) -> String {
-    format!("<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"{r}\" fill=\"{color}\"/>", sx(x, xmin, xmax, pad), sy(y, ymin, ymax, pad))
+#[allow(clippy::too_many_arguments)]
+fn dot(
+    x: f64,
+    y: f64,
+    xmin: f64,
+    xmax: f64,
+    ymin: f64,
+    ymax: f64,
+    pad: f64,
+    color: &str,
+    r: f64,
+) -> String {
+    format!(
+        "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"{r}\" fill=\"{color}\"/>",
+        sx(x, xmin, xmax, pad),
+        sy(y, ymin, ymax, pad)
+    )
 }
 fn label(px: f64, py: f64, text: &str, color: &str) -> String {
     format!("<text x=\"{px:.1}\" y=\"{py:.1}\" font-size=\"11\" font-family=\"ui-monospace, monospace\" fill=\"{color}\">{text}</text>")
@@ -72,7 +118,10 @@ fn AnimControl(label: String, value: String, children: Element) -> Element {
 #[component]
 pub fn AnimationPlayer(id: String, #[props(default)] note: String) -> Element {
     let meta = data::animation(&id).cloned();
-    let title = meta.as_ref().map(|m| m.title.clone()).unwrap_or_else(|| id.clone());
+    let title = meta
+        .as_ref()
+        .map(|m| m.title.clone())
+        .unwrap_or_else(|| id.clone());
     let topic = meta.as_ref().map(|m| m.topic.clone()).unwrap_or_default();
     let blurb = meta.as_ref().map(|m| m.blurb.clone()).unwrap_or_default();
     let prompt = meta.as_ref().map(|m| m.prompt.clone()).unwrap_or_default();
@@ -98,7 +147,9 @@ pub fn AnimationPlayer(id: String, #[props(default)] note: String) -> Element {
 fn anim_body(id: &str) -> Element {
     match id {
         "limit-approach" => rsx! { LimitApproach {} },
-        "secant-to-tangent" | "derivative-walk" => rsx! { SecantTangent { variant: id.to_string() } },
+        "secant-to-tangent" | "derivative-walk" => {
+            rsx! { SecantTangent { variant: id.to_string() } }
+        }
         "riemann-sums" => rsx! { RiemannSums {} },
         "ftc-sweep" => rsx! { FtcSweep {} },
         "taylor-sine" => rsx! { TaylorSine {} },
@@ -120,17 +171,83 @@ fn LimitApproach() -> Element {
     let e = eps();
     let (xmin, xmax, ymin, ymax, pad) = (-0.5, 2.8, -0.5, 3.8, 26.0);
     let mut inner = axes(xmin, xmax, ymin, ymax, pad);
-    let f = |x: f64| if (x - 1.0).abs() < 1e-9 { f64::NAN } else { (x * x - 1.0) / (x - 1.0) };
-    let pts: Vec<(f64, f64)> = (0..=260).map(|i| { let x = xmin + (xmax - xmin) * i as f64 / 260.0; (x, f(x)) }).collect();
-    inner.push_str(&poly(&pts, xmin, xmax, ymin, ymax, pad, "var(--accent)", 2.6, ""));
+    let f = |x: f64| {
+        if (x - 1.0).abs() < 1e-9 {
+            f64::NAN
+        } else {
+            (x * x - 1.0) / (x - 1.0)
+        }
+    };
+    let pts: Vec<(f64, f64)> = (0..=260)
+        .map(|i| {
+            let x = xmin + (xmax - xmin) * i as f64 / 260.0;
+            (x, f(x))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &pts,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--accent)",
+        2.6,
+        "",
+    ));
     let yv = 1.0 + e;
     let xl = 1.0 - e * 0.6;
     let xr = 1.0 + e * 0.6;
-    inner.push_str(&dot(1.0, 2.0, xmin, xmax, ymin, ymax, pad, "var(--panel)", 6.0));
-    inner.push_str(&dot(1.0, 2.0, xmin, xmax, ymin, ymax, pad, "var(--coral)", 3.6));
-    inner.push_str(&dot(xl.min(1.0), if e > 0.05 { f(xl) } else { 2.0 }, xmin, xmax, ymin, ymax, pad, "var(--emerald)", 4.5));
-    inner.push_str(&dot(xr.max(1.0), if e > 0.05 { f(xr) } else { 2.0 }, xmin, xmax, ymin, ymax, pad, "var(--violet)", 4.5));
-    inner.push_str(&label(270.0, 40.0, "hole at x = 1 → limit 2", "var(--coral)"));
+    inner.push_str(&dot(
+        1.0,
+        2.0,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--panel)",
+        6.0,
+    ));
+    inner.push_str(&dot(
+        1.0,
+        2.0,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--coral)",
+        3.6,
+    ));
+    inner.push_str(&dot(
+        xl.min(1.0),
+        if e > 0.05 { f(xl) } else { 2.0 },
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--emerald)",
+        4.5,
+    ));
+    inner.push_str(&dot(
+        xr.max(1.0),
+        if e > 0.05 { f(xr) } else { 2.0 },
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--violet)",
+        4.5,
+    ));
+    inner.push_str(&label(
+        270.0,
+        40.0,
+        "hole at x = 1 → limit 2",
+        "var(--coral)",
+    ));
     let left_y = if e > 1.49 { 2.0 } else { 1.0 - e * 0.6 + 1.0 };
     let right_y = 1.0 + e * 0.6 + 1.0;
     let _ = yv;
@@ -156,25 +273,89 @@ fn SecantTangent(variant: String) -> Element {
     let mut h = use_signal(|| 1.2f64);
     let hv = h();
     let (xmin, xmax, ymin, ymax, pad) = (-2.2, 2.6, -1.4, 3.8, 26.0);
-    let f = |x: f64| if curve_sin { 0.8 * x.sin() + 1.2 } else { 0.5 * x * x + 0.2 };
+    let f = |x: f64| {
+        if curve_sin {
+            0.8 * x.sin() + 1.2
+        } else {
+            0.5 * x * x + 0.2
+        }
+    };
     let df = |x: f64| if curve_sin { 0.8 * x.cos() } else { x };
     let a = 0.8;
     let mut inner = axes(xmin, xmax, ymin, ymax, pad);
-    let pts: Vec<(f64, f64)> = (0..=240).map(|i| { let x = xmin + (xmax - xmin) * i as f64 / 240.0; (x, f(x)) }).collect();
-    inner.push_str(&poly(&pts, xmin, xmax, ymin, ymax, pad, "var(--accent)", 2.8, ""));
+    let pts: Vec<(f64, f64)> = (0..=240)
+        .map(|i| {
+            let x = xmin + (xmax - xmin) * i as f64 / 240.0;
+            (x, f(x))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &pts,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--accent)",
+        2.8,
+        "",
+    ));
     let b = a + hv.max(0.02);
     let slope_sec = (f(b) - f(a)) / hv.max(0.02);
     let sec1 = (xmin, f(a) + slope_sec * (xmin - a));
     let sec2 = (xmax, f(a) + slope_sec * (xmax - a));
-    inner.push_str(&poly(&[sec1, sec2], xmin, xmax, ymin, ymax, pad, "var(--amber)", 1.8, "5 5"));
+    inner.push_str(&poly(
+        &[sec1, sec2],
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--amber)",
+        1.8,
+        "5 5",
+    ));
     let m = df(a);
     let tan1 = (xmin, f(a) + m * (xmin - a));
     let tan2 = (xmax, f(a) + m * (xmax - a));
-    inner.push_str(&poly(&[tan1, tan2], xmin, xmax, ymin, ymax, pad, "var(--emerald)", 2.2, ""));
-    inner.push_str(&dot(a, f(a), xmin, xmax, ymin, ymax, pad, "var(--emerald)", 5.5));
-    inner.push_str(&dot(b, f(b), xmin, xmax, ymin, ymax, pad, "var(--coral)", 5.5));
-    let formula = if curve_sin { format!("f(x) = 0.8 sin(x) + 1.2 · tangent slope ≈ {:.2}", df(a)) }
-        else { format!("f(x) = ½x² + 0.2 · tangent slope at a = {:.2}", df(a)) };
+    inner.push_str(&poly(
+        &[tan1, tan2],
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--emerald)",
+        2.2,
+        "",
+    ));
+    inner.push_str(&dot(
+        a,
+        f(a),
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--emerald)",
+        5.5,
+    ));
+    inner.push_str(&dot(
+        b,
+        f(b),
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--coral)",
+        5.5,
+    ));
+    let formula = if curve_sin {
+        format!("f(x) = 0.8 sin(x) + 1.2 · tangent slope ≈ {:.2}", df(a))
+    } else {
+        format!("f(x) = ½x² + 0.2 · tangent slope at a = {:.2}", df(a))
+    };
     inner.push_str(&label(30.0, 24.0, &formula, "var(--ink-2)"));
     rsx! {
         div { class: "anim-body",
@@ -211,8 +392,23 @@ fn RiemannSums() -> Element {
         let y0 = sy(0.0, ymin, ymax, pad);
         inner.push_str(&format!("<rect x=\"{px:.1}\" y=\"{py:.1}\" width=\"{pw:.1}\" height=\"{:.1}\" fill=\"color-mix(in srgb, var(--violet) 22%, transparent)\" stroke=\"var(--violet)\" stroke-width=\"1\"/>", y0 - py));
     }
-    let pts: Vec<(f64, f64)> = (0..=160).map(|i| { let x = 2.0 * i as f64 / 160.0; (x, f(x)) }).collect();
-    inner.push_str(&poly(&pts, xmin, xmax, ymin, ymax, pad, "var(--accent)", 2.6, ""));
+    let pts: Vec<(f64, f64)> = (0..=160)
+        .map(|i| {
+            let x = 2.0 * i as f64 / 160.0;
+            (x, f(x))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &pts,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--accent)",
+        2.6,
+        "",
+    ));
     let exact = 0.4 + 0.9 * 8.0 / 3.0;
     let exact_txt = format!("exact ∫₀² (0.2 + 0.9x²) dx = {exact:.3}");
     rsx! {
@@ -245,20 +441,46 @@ fn FtcSweep() -> Element {
         let x = bv * i as f64 / steps as f64;
         let px = sx(x, xmin, xmax, pad);
         let py = sy(f(x), ymin, ymax, pad);
-        if i == 0 { poly_area.push_str(&format!("M {px:.1} {y0:.1} L {px:.1} {py:.1}")); }
-        else { poly_area.push_str(&format!(" L {px:.1} {py:.1}")); }
+        if i == 0 {
+            poly_area.push_str(&format!("M {px:.1} {y0:.1} L {px:.1} {py:.1}"));
+        } else {
+            poly_area.push_str(&format!(" L {px:.1} {py:.1}"));
+        }
     }
     let xb = sx(bv, xmin, xmax, pad);
     poly_area.push_str(&format!(" L {xb:.1} {y0:.1} Z"));
     inner.push_str(&format!("<path d=\"{poly_area}\" fill=\"color-mix(in srgb, var(--accent) 16%, transparent)\" stroke=\"none\"/>"));
-    let pts: Vec<(f64, f64)> = (0..=220).map(|i| { let x = xmin + (xmax - xmin) * i as f64 / 220.0; (x, f(x)) }).collect();
-    inner.push_str(&poly(&pts, xmin, xmax, ymin, ymax, pad, "var(--accent)", 2.6, ""));
+    let pts: Vec<(f64, f64)> = (0..=220)
+        .map(|i| {
+            let x = xmin + (xmax - xmin) * i as f64 / 220.0;
+            (x, f(x))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &pts,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--accent)",
+        2.6,
+        "",
+    ));
     inner.push_str(&format!("<line x1=\"{xb:.1}\" y1=\"{y0:.1}\" x2=\"{xb:.1}\" y2=\"{:.1}\" stroke=\"var(--coral)\" stroke-width=\"2\"/>", sy(f(bv), ymin, ymax, pad)));
-    inner.push_str(&label(30.0, 24.0, "A(b) = shaded accumulation · A′(b) = f(b)", "var(--ink-2)"));
+    inner.push_str(&label(
+        30.0,
+        24.0,
+        "A(b) = shaded accumulation · A′(b) = f(b)",
+        "var(--ink-2)",
+    ));
     let area = {
         let mut acc = 0.0;
         let n = 200;
-        for i in 0..n { let x = bv * (i as f64 + 0.5) / n as f64; acc += f(x) * bv / n as f64; }
+        for i in 0..n {
+            let x = bv * (i as f64 + 0.5) / n as f64;
+            acc += f(x) * bv / n as f64;
+        }
         acc
     };
     let fb = f(bv);
@@ -285,18 +507,50 @@ fn TaylorSine() -> Element {
     let d = degree();
     let (xmin, xmax, ymin, ymax, pad) = (-4.2, 4.2, -2.4, 2.4, 26.0);
     let mut inner = axes(xmin, xmax, ymin, ymax, pad);
-    let sin_pts: Vec<(f64, f64)> = (0..=280).map(|i| { let x = xmin + (xmax - xmin) * i as f64 / 280.0; (x, x.sin().clamp(-7.0, 7.0)) }).collect();
-    inner.push_str(&poly(&sin_pts, xmin, xmax, ymin, ymax, pad, "var(--accent)", 2.6, ""));
+    let sin_pts: Vec<(f64, f64)> = (0..=280)
+        .map(|i| {
+            let x = xmin + (xmax - xmin) * i as f64 / 280.0;
+            (x, x.sin().clamp(-7.0, 7.0))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &sin_pts,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--accent)",
+        2.6,
+        "",
+    ));
     let taylor = |x: f64, deg: i32| -> f64 {
         match deg {
             1 => x,
             3 => x - x.powi(3) / 6.0,
             5 => x - x.powi(3) / 6.0 + x.powi(5) / 120.0,
-            _ => x - x.powi(3) / 6.0 + x.powi(5) / 120.0 - x.powi(7) / 5040.0 + x.powi(9) / 362880.0,
+            _ => {
+                x - x.powi(3) / 6.0 + x.powi(5) / 120.0 - x.powi(7) / 5040.0 + x.powi(9) / 362880.0
+            }
         }
     };
-    let tp: Vec<(f64, f64)> = (0..=280).map(|i| { let x = xmin + (xmax - xmin) * i as f64 / 280.0; (x, taylor(x, d)) }).collect();
-    inner.push_str(&poly(&tp, xmin, xmax, ymin, ymax, pad, "var(--coral)", 2.2, "5 4"));
+    let tp: Vec<(f64, f64)> = (0..=280)
+        .map(|i| {
+            let x = xmin + (xmax - xmin) * i as f64 / 280.0;
+            (x, taylor(x, d))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &tp,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--coral)",
+        2.2,
+        "5 4",
+    ));
     let err1 = (1.0f64.sin() - taylor(1.0, d)).abs();
     let p1 = taylor(1.0, d);
     let pval = format!("P_{}(1) ≈ {p1:.4}", d);
@@ -325,14 +579,49 @@ fn ChainReaction() -> Element {
     let (xmin, xmax, ymin, ymax, pad) = (-2.4, 2.4, -1.6, 1.6, 26.0);
     let mut inner = axes(xmin, xmax, ymin, ymax, pad);
     let f = |x: f64| (av * x * x).sin();
-    let pts: Vec<(f64, f64)> = (0..=260).map(|i| { let x = xmin + (xmax - xmin) * i as f64 / 260.0; (x, f(x)) }).collect();
-    inner.push_str(&poly(&pts, xmin, xmax, ymin, ymax, pad, "var(--accent)", 2.6, ""));
+    let pts: Vec<(f64, f64)> = (0..=260)
+        .map(|i| {
+            let x = xmin + (xmax - xmin) * i as f64 / 260.0;
+            (x, f(x))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &pts,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--accent)",
+        2.6,
+        "",
+    ));
     let c = 0.9;
     let m = (av * c * c).cos() * 2.0 * av * c;
-    inner.push_str(&dot(c, f(c), xmin, xmax, ymin, ymax, pad, "var(--coral)", 5.5));
+    inner.push_str(&dot(
+        c,
+        f(c),
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--coral)",
+        5.5,
+    ));
     let t1 = (xmin, f(c) + m * (xmin - c));
     let t2 = (xmax, f(c) + m * (xmax - c));
-    inner.push_str(&poly(&[t1, t2], xmin, xmax, ymin, ymax, pad, "var(--emerald)", 2.0, "4 4"));
+    inner.push_str(&poly(
+        &[t1, t2],
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--emerald)",
+        2.0,
+        "4 4",
+    ));
     rsx! {
         div { class: "anim-body",
             div { class: "anim-host", dangerous_inner_html: "{frame(&inner)}" }
@@ -372,8 +661,23 @@ fn SlopeField() -> Element {
             }
         }
     }
-    let sol: Vec<(f64, f64)> = (0..=140).map(|i| { let x = xmin + (xmax - xmin) * i as f64 / 140.0; (x, 0.7 * (kv * x).exp().clamp(-20.0, 20.0)) }).collect();
-    inner.push_str(&poly(&sol, xmin, xmax, ymin, ymax, pad, "var(--coral)", 2.4, "4 3"));
+    let sol: Vec<(f64, f64)> = (0..=140)
+        .map(|i| {
+            let x = xmin + (xmax - xmin) * i as f64 / 140.0;
+            (x, 0.7 * (kv * x).exp().clamp(-20.0, 20.0))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &sol,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--coral)",
+        2.4,
+        "4 3",
+    ));
     rsx! {
         div { class: "anim-body",
             div { class: "anim-host", dangerous_inner_html: "{frame(&inner)}" }
@@ -403,7 +707,9 @@ fn RelatedRates() -> Element {
     let mut inner = String::new();
     inner.push_str(&format!("<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{rpix:.1}\" fill=\"color-mix(in srgb, var(--accent) 14%, transparent)\" stroke=\"var(--accent)\" stroke-width=\"2.4\"/>"));
     inner.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{cy}\" stroke=\"var(--coral)\" stroke-width=\"2\"/>", cx + rpix));
-    inner.push_str(&format!("<circle cx=\"{cx}\" cy=\"{cy}\" r=\"3.5\" fill=\"var(--ink)\"/>"));
+    inner.push_str(&format!(
+        "<circle cx=\"{cx}\" cy=\"{cy}\" r=\"3.5\" fill=\"var(--ink)\"/>"
+    ));
     inner.push_str(&format!("<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"11\" fill=\"var(--ink-2)\" text-anchor=\"middle\">r = {r:.2} · A = {area:.2} · dA/dt ≈ {dadt:.2}</text>", cx, cy + 108.0));
     rsx! {
         div { class: "anim-body",
@@ -438,10 +744,40 @@ fn SolidRevolution() -> Element {
         let ph = sy(-rad, ymin, ymax, pad) - py;
         inner.push_str(&format!("<rect x=\"{px:.1}\" y=\"{py:.1}\" width=\"{pw:.1}\" height=\"{ph:.1}\" rx=\"3\" fill=\"color-mix(in srgb, var(--violet) 22%, transparent)\" stroke=\"var(--violet)\" stroke-width=\"1\"/>"));
     }
-    let upper: Vec<(f64, f64)> = (0..=160).map(|i| { let x = 2.0 * i as f64 / 160.0; (x, r(x)) }).collect();
-    let lower: Vec<(f64, f64)> = (0..=160).map(|i| { let x = 2.0 * i as f64 / 160.0; (x, -r(x)) }).collect();
-    inner.push_str(&poly(&upper, xmin, xmax, ymin, ymax, pad, "var(--accent)", 2.4, ""));
-    inner.push_str(&poly(&lower, xmin, xmax, ymin, ymax, pad, "var(--accent)", 2.4, ""));
+    let upper: Vec<(f64, f64)> = (0..=160)
+        .map(|i| {
+            let x = 2.0 * i as f64 / 160.0;
+            (x, r(x))
+        })
+        .collect();
+    let lower: Vec<(f64, f64)> = (0..=160)
+        .map(|i| {
+            let x = 2.0 * i as f64 / 160.0;
+            (x, -r(x))
+        })
+        .collect();
+    inner.push_str(&poly(
+        &upper,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--accent)",
+        2.4,
+        "",
+    ));
+    inner.push_str(&poly(
+        &lower,
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        pad,
+        "var(--accent)",
+        2.4,
+        "",
+    ));
     rsx! {
         div { class: "anim-body",
             div { class: "anim-host", dangerous_inner_html: "{frame(&inner)}" }
@@ -476,21 +812,38 @@ fn PhasorEuler() -> Element {
     inner.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{px:.1}\" y2=\"{py:.1}\" stroke=\"var(--accent)\" stroke-width=\"3\"/>"));
     inner.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{px:.1}\" y2=\"{cy}\" stroke=\"var(--coral)\" stroke-width=\"2\"/>"));
     inner.push_str(&format!("<line x1=\"{px:.1}\" y1=\"{cy}\" x2=\"{px:.1}\" y2=\"{py:.1}\" stroke=\"var(--emerald)\" stroke-width=\"2\"/>"));
-    inner.push_str(&format!("<circle cx=\"{px:.1}\" cy=\"{py:.1}\" r=\"4.5\" fill=\"var(--accent)\"/>"));
+    inner.push_str(&format!(
+        "<circle cx=\"{px:.1}\" cy=\"{py:.1}\" r=\"4.5\" fill=\"var(--accent)\"/>"
+    ));
     // wave strip
     let x0 = 260.0;
     let wave_w = 230.0;
     let mid = 130.0;
     inner.push_str(&format!("<line x1=\"{x0}\" y1=\"{mid}\" x2=\"{}\" y2=\"{mid}\" stroke=\"var(--line-strong)\" stroke-width=\"1\"/>", x0 + wave_w));
-    let pts: Vec<(f64, f64)> = (0..=220).map(|i| { let t = (i as f64 / 220.0) * std::f64::consts::TAU * 1.5; (x0 + wave_w * i as f64 / 220.0, mid - 80.0 * t.sin()) }).collect();
+    let pts: Vec<(f64, f64)> = (0..=220)
+        .map(|i| {
+            let t = (i as f64 / 220.0) * std::f64::consts::TAU * 1.5;
+            (x0 + wave_w * i as f64 / 220.0, mid - 80.0 * t.sin())
+        })
+        .collect();
     // draw wave in pixel space via custom path
     let mut dw = String::new();
     for (i, (x, y)) in pts.iter().enumerate() {
-        if i == 0 { dw.push_str(&format!("M {x:.1} {y:.1}")); } else { dw.push_str(&format!(" L {x:.1} {y:.1}")); }
+        if i == 0 {
+            dw.push_str(&format!("M {x:.1} {y:.1}"));
+        } else {
+            dw.push_str(&format!(" L {x:.1} {y:.1}"));
+        }
     }
-    inner.push_str(&format!("<path d=\"{dw}\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2.4\"/>"));
+    inner.push_str(&format!(
+        "<path d=\"{dw}\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2.4\"/>"
+    ));
     inner.push_str(&format!("<line x1=\"{:.1}\" y1=\"20\" x2=\"{:.1}\" y2=\"240\" stroke=\"var(--amber)\" stroke-width=\"1.6\" stroke-dasharray=\"3 4\"/>", x0 + (d / 360.0) * wave_w * 1.5, x0 + (d / 360.0) * wave_w * 1.5));
-    inner.push_str(&format!("<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"var(--amber)\"/>", x0 + (d / 360.0) * wave_w * 1.5, mid - 80.0 * (d.to_radians() * 1.5).sin()));
+    inner.push_str(&format!(
+        "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"var(--amber)\"/>",
+        x0 + (d / 360.0) * wave_w * 1.5,
+        mid - 80.0 * (d.to_radians() * 1.5).sin()
+    ));
     inner.push_str("<text x=\"105\" y=\"244\" font-size=\"11\" fill=\"var(--ink-2)\" text-anchor=\"middle\">e^{iθ} = cos θ + i sin θ</text>");
     rsx! {
         div { class: "anim-body",
@@ -520,7 +873,9 @@ fn ModularClock() -> Element {
     let mut orbit = Vec::new();
     let mut cur = 1i32;
     for _ in 0..=mv {
-        if orbit.contains(&cur) { break; }
+        if orbit.contains(&cur) {
+            break;
+        }
         orbit.push(cur);
         cur = (cur * av).rem_euclid(mv);
     }
@@ -537,8 +892,13 @@ fn ModularClock() -> Element {
         inner.push_str(&format!("<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--accent)\" stroke-width=\"2.2\"/>", cx + rad * n1.cos(), cy + rad * n1.sin(), cx + rad * n2.cos(), cy + rad * n2.sin()));
     }
     inner.push_str(&format!("<text x=\"{cx}\" y=\"{cy}\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"var(--ink)\">×{av} mod {mv}</text>"));
-    inner.push_str(&format!("<text x=\"350\" y=\"90\" font-size=\"12\" fill=\"var(--ink-2)\">orbit: {orbit:?}</text>"));
-    inner.push_str(&format!("<text x=\"350\" y=\"116\" font-size=\"12\" fill=\"var(--muted)\">cycle length = {}</text>", orbit.len()));
+    inner.push_str(&format!(
+        "<text x=\"350\" y=\"90\" font-size=\"12\" fill=\"var(--ink-2)\">orbit: {orbit:?}</text>"
+    ));
+    inner.push_str(&format!(
+        "<text x=\"350\" y=\"116\" font-size=\"12\" fill=\"var(--muted)\">cycle length = {}</text>",
+        orbit.len()
+    ));
     rsx! {
         div { class: "anim-body",
             div { class: "anim-host", dangerous_inner_html: "{frame(&inner)}" }
@@ -561,19 +921,68 @@ fn EulerGraph() -> Element {
     let m = mode();
     // K4 has V=4, E=6, F=4; cube has V=8, E=12, F=6.
     let (v, e, faces, pts): (i32, i32, i32, Vec<(f64, f64, &str)>) = if m == 0 {
-        (4, 6, 4, vec![(140.0, 50.0, "A"), (330.0, 70.0, "B"), (300.0, 205.0, "C"), (120.0, 195.0, "D")])
+        (
+            4,
+            6,
+            4,
+            vec![
+                (140.0, 50.0, "A"),
+                (330.0, 70.0, "B"),
+                (300.0, 205.0, "C"),
+                (120.0, 195.0, "D"),
+            ],
+        )
     } else {
-        (8, 12, 6, vec![(120.0, 50.0, "A"), (270.0, 50.0, "B"), (330.0, 95.0, "C"), (180.0, 105.0, "D"), (160.0, 175.0, "E"), (310.0, 175.0, "F"), (370.0, 215.0, "G"), (220.0, 225.0, "H")])
+        (
+            8,
+            12,
+            6,
+            vec![
+                (120.0, 50.0, "A"),
+                (270.0, 50.0, "B"),
+                (330.0, 95.0, "C"),
+                (180.0, 105.0, "D"),
+                (160.0, 175.0, "E"),
+                (310.0, 175.0, "F"),
+                (370.0, 215.0, "G"),
+                (220.0, 225.0, "H"),
+            ],
+        )
     };
-    let edges: Vec<(usize, usize)> = if m == 0 { vec![(0,1),(1,2),(2,3),(3,0),(0,2),(1,3)] } else {
-        vec![(0,1),(1,2),(2,3),(3,0),(0,4),(1,5),(2,6),(3,7),(4,5),(5,6),(6,7),(7,4)]
+    let edges: Vec<(usize, usize)> = if m == 0 {
+        vec![(0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3)]
+    } else {
+        vec![
+            (0, 1),
+            (1, 2),
+            (2, 3),
+            (3, 0),
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7),
+            (4, 5),
+            (5, 6),
+            (6, 7),
+            (7, 4),
+        ]
     };
     let mut inner = String::new();
-    for (a, b) in edges { let (x1,y1,_)=pts[a]; let (x2,y2,_)=pts[b]; inner.push_str(&format!("<line x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\" stroke=\"var(--accent)\" stroke-width=\"2.2\"/>")); }
-    for (x,y,n) in &pts { inner.push_str(&format!("<circle cx=\"{x}\" cy=\"{y}\" r=\"12\" fill=\"var(--panel)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"{x}\" y=\"{:.1}\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--ink)\">{n}</text>", y + 4.0)); }
-    inner.push_str(&format!("<text x=\"440\" y=\"120\" text-anchor=\"middle\" font-size=\"22\" font-family=\"ui-monospace, monospace\" fill=\"var(--ink)\">V − E + F = 2</text>"));
+    for (a, b) in edges {
+        let (x1, y1, _) = pts[a];
+        let (x2, y2, _) = pts[b];
+        inner.push_str(&format!("<line x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\" stroke=\"var(--accent)\" stroke-width=\"2.2\"/>"));
+    }
+    for (x, y, n) in &pts {
+        inner.push_str(&format!("<circle cx=\"{x}\" cy=\"{y}\" r=\"12\" fill=\"var(--panel)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"{x}\" y=\"{:.1}\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--ink)\">{n}</text>", y + 4.0));
+    }
+    inner.push_str("<text x=\"440\" y=\"120\" text-anchor=\"middle\" font-size=\"22\" font-family=\"ui-monospace, monospace\" fill=\"var(--ink)\">V − E + F = 2</text>");
     inner.push_str(&format!("<text x=\"440\" y=\"150\" text-anchor=\"middle\" font-size=\"13\" fill=\"var(--ink-2)\">{v} − {e} + {faces} = 2</text>"));
-    let fig_label = if m == 0 { "K₄ tetrahedron (6 edges)" } else { "Cube graph (12 edges)" };
+    let fig_label = if m == 0 {
+        "K₄ tetrahedron (6 edges)"
+    } else {
+        "Cube graph (12 edges)"
+    };
     inner.push_str(&format!("<text x=\"440\" y=\"180\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">{fig_label}</text>"));
     rsx! {
         div { class: "anim-body",
@@ -607,9 +1016,19 @@ fn Pythagoras() -> Element {
     inner.push_str(&format!("<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"color-mix(in srgb, var(--coral) 16%, transparent)\" stroke=\"var(--coral)\" stroke-width=\"1.8\"/>", ox - bv * scale, by, bv * scale, bv * scale));
     // square on horizontal leg (below)
     inner.push_str(&format!("<rect x=\"{ox}\" y=\"{oy}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"color-mix(in srgb, var(--emerald) 16%, transparent)\" stroke=\"var(--emerald)\" stroke-width=\"1.8\"/>", av * scale, av * scale));
-    inner.push_str(&format!("<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"var(--coral)\">b² = {:.1}</text>", ox - bv * scale + 10.0, by + 18.0, bv * bv));
-    inner.push_str(&format!("<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"var(--emerald)\">a² = {:.1}</text>", ox + 10.0, oy + 18.0, av * av));
-    inner.push_str(&format!("<text x=\"400\" y=\"70\" text-anchor=\"middle\" font-size=\"18\" font-family=\"ui-monospace, monospace\" fill=\"var(--ink)\">a² + b² = c²</text>"));
+    inner.push_str(&format!(
+        "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"var(--coral)\">b² = {:.1}</text>",
+        ox - bv * scale + 10.0,
+        by + 18.0,
+        bv * bv
+    ));
+    inner.push_str(&format!(
+        "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"12\" fill=\"var(--emerald)\">a² = {:.1}</text>",
+        ox + 10.0,
+        oy + 18.0,
+        av * av
+    ));
+    inner.push_str("<text x=\"400\" y=\"70\" text-anchor=\"middle\" font-size=\"18\" font-family=\"ui-monospace, monospace\" fill=\"var(--ink)\">a² + b² = c²</text>");
     inner.push_str(&format!("<text x=\"400\" y=\"98\" text-anchor=\"middle\" font-size=\"13\" fill=\"var(--ink-2)\">{:.1} + {:.1} = {:.1}</text>", av * av, bv * bv, c * c));
     inner.push_str(&format!("<text x=\"400\" y=\"124\" text-anchor=\"middle\" font-size=\"13\" fill=\"var(--muted)\">c = √(a² + b²) = {c:.3}</text>"));
     rsx! {

@@ -3,12 +3,15 @@
 //! reference pager, data/modding screen and progress stats.
 
 use crate::blitz::{
-    mode_info, AnswerRequest, BlitzModeInfo, BlitzStore, BlitzSummary, StartRequest, Task, BLITZ_INFO,
+    AnswerRequest, BLITZ_INFO, BlitzModeInfo, BlitzStore, BlitzSummary, StartRequest, Task,
+    mode_info,
 };
 use crate::cli::Globals;
-use crate::data::{DataSet, DATA_FILES};
-use crate::exams::{build_report, check_question, CheckRequest, CheckResponse, Exam, ExamReport, SubmitRequest};
-use crate::labs::{check_lab_task, letter_for, split_answer_tokens, Lab, LabTask};
+use crate::data::{DATA_FILES, DataSet};
+use crate::exams::{
+    CheckRequest, CheckResponse, Exam, ExamReport, SubmitRequest, build_report, check_question,
+};
+use crate::labs::{Lab, LabTask, check_lab_task, letter_for, split_answer_tokens};
 use crate::render::{expected_display, fields_guide, task_lines};
 use crate::store::Store;
 use crate::tex;
@@ -45,16 +48,33 @@ fn paint(code: &str, s: &str) -> String {
     }
 }
 
-fn bold(s: &str) -> String { paint("1", s) }
-fn dim(s: &str) -> String { paint("2", s) }
-fn accent(s: &str) -> String { paint("1;38;5;69", s) }
-fn good(s: &str) -> String { paint("1;38;5;71", s) }
-fn warn(s: &str) -> String { paint("1;38;5;178", s) }
-fn bad(s: &str) -> String { paint("1;38;5;203", s) }
-fn violet(s: &str) -> String { paint("1;38;5;141", s) }
-fn cyan(s: &str) -> String { paint("1;38;5;74", s) }
-fn inv(s: &str) -> String { paint("7", s) }
-
+fn bold(s: &str) -> String {
+    paint("1", s)
+}
+fn dim(s: &str) -> String {
+    paint("2", s)
+}
+fn accent(s: &str) -> String {
+    paint("1;38;5;69", s)
+}
+fn good(s: &str) -> String {
+    paint("1;38;5;71", s)
+}
+fn warn(s: &str) -> String {
+    paint("1;38;5;178", s)
+}
+fn bad(s: &str) -> String {
+    paint("1;38;5;203", s)
+}
+fn violet(s: &str) -> String {
+    paint("1;38;5;141", s)
+}
+fn cyan(s: &str) -> String {
+    paint("1;38;5;74", s)
+}
+fn inv(s: &str) -> String {
+    paint("7", s)
+}
 
 /// Strip ANSI SGR sequences, returning plain text.
 fn strip_style(s: &str) -> String {
@@ -128,10 +148,8 @@ fn fit_ansi(s: &str, width: usize) -> String {
         out.push(c);
         used += 1;
     }
-    if cut {
-        if color_on() {
-            out.push_str("\x1b[0m");
-        }
+    if cut && color_on() {
+        out.push_str("\x1b[0m");
     }
     for _ in used..width {
         out.push(' ');
@@ -147,7 +165,10 @@ fn hjoin(left: &[String], left_width: usize, right: &[String]) -> Vec<String> {
     let n = left.len().max(right.len());
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
-        let l = left.get(i).map(|s| fit_ansi(s, left_width)).unwrap_or_else(|| " ".repeat(left_width));
+        let l = left
+            .get(i)
+            .map(|s| fit_ansi(s, left_width))
+            .unwrap_or_else(|| " ".repeat(left_width));
         let r = right.get(i).map(|s| s.as_str()).unwrap_or("");
         out.push(format!("{l}  {r}"));
     }
@@ -161,19 +182,40 @@ fn boxed(title_styled: &str, content: &[String], width: usize) -> Vec<String> {
     let mut out = Vec::with_capacity(content.len() + 2);
     if tlen + 5 <= width {
         let fill = width - 5 - tlen;
-        out.push(format!("{}{}{}{}{}", dim("╭─ "), title_styled, dim(" "), dim(&"─".repeat(fill)), dim("╮")));
+        out.push(format!(
+            "{}{}{}{}{}",
+            dim("╭─ "),
+            title_styled,
+            dim(" "),
+            dim(&"─".repeat(fill)),
+            dim("╮")
+        ));
     } else {
         out.push(dim(&format!("╭{}╮", "─".repeat(width - 2))));
     }
     for line in content {
-        out.push(format!("{} {} {}", dim("│"), fit_ansi(line, inner), dim("│")));
+        out.push(format!(
+            "{} {} {}",
+            dim("│"),
+            fit_ansi(line, inner),
+            dim("│")
+        ));
     }
     out.push(dim(&format!("╰{}╯", "─".repeat(width - 2))));
     out
 }
 
 fn wrap_styled(text: &str, width: usize, style: fn(&str) -> String) -> Vec<String> {
-    wrap_plain(text, width).into_iter().map(|l| if l.is_empty() { String::new() } else { style(&l) }).collect()
+    wrap_plain(text, width)
+        .into_iter()
+        .map(|l| {
+            if l.is_empty() {
+                String::new()
+            } else {
+                style(&l)
+            }
+        })
+        .collect()
 }
 
 fn wrap_plain_lines(text: &str, width: usize) -> Vec<String> {
@@ -185,7 +227,15 @@ fn bar(pct: f64, width: usize, color: fn(&str) -> String) -> String {
     let filled = ((pct * width as f64).round() as usize).min(width);
     let full = "█".repeat(filled);
     let empty = "░".repeat(width - filled);
-    format!("{}{}", if filled > 0 { color(&full) } else { String::new() }, dim(&empty))
+    format!(
+        "{}{}",
+        if filled > 0 {
+            color(&full)
+        } else {
+            String::new()
+        },
+        dim(&empty)
+    )
 }
 
 fn fmt_clock(secs: f64) -> String {
@@ -224,7 +274,11 @@ enum Key {
 }
 
 fn read_byte_timeout(ms: i32) -> Option<u8> {
-    let mut fds = libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 };
+    let mut fds = libc::pollfd {
+        fd: 0,
+        events: libc::POLLIN,
+        revents: 0,
+    };
     let rc = unsafe { libc::poll(&mut fds, 1, ms) };
     if rc <= 0 {
         return None;
@@ -235,14 +289,18 @@ fn read_byte_timeout(ms: i32) -> Option<u8> {
 }
 
 fn parse_escape() -> Key {
-    let Some(b1) = read_byte_timeout(35) else { return Key::Esc };
+    let Some(b1) = read_byte_timeout(35) else {
+        return Key::Esc;
+    };
     if b1 != b'[' && b1 != b'O' {
         // Alt+key or lone Esc followed by another key: treat as Esc.
         return Key::Esc;
     }
     let mut seq = Vec::new();
     for _ in 0..10 {
-        let Some(b) = read_byte_timeout(25) else { break };
+        let Some(b) = read_byte_timeout(25) else {
+            break;
+        };
         seq.push(b);
         if b.is_ascii_alphabetic() || b == b'~' {
             break;
@@ -276,7 +334,9 @@ fn parse_escape() -> Key {
 }
 
 fn poll_key(timeout_ms: i32) -> Key {
-    let Some(b) = read_byte_timeout(timeout_ms) else { return Key::None };
+    let Some(b) = read_byte_timeout(timeout_ms) else {
+        return Key::None;
+    };
     match b {
         3 => Key::CtrlC,
         b'\r' | b'\n' => Key::Enter,
@@ -287,7 +347,15 @@ fn poll_key(timeout_ms: i32) -> Key {
         32..=126 => Key::Char(b as char),
         1..=26 => Key::None,
         _ => {
-            let len = if b >= 0xF0 { 4 } else if b >= 0xE0 { 3 } else if b >= 0xC0 { 2 } else { 1 };
+            let len = if b >= 0xF0 {
+                4
+            } else if b >= 0xE0 {
+                3
+            } else if b >= 0xC0 {
+                2
+            } else {
+                1
+            };
             let mut bytes = vec![b];
             for _ in 1..len {
                 if let Some(nb) = read_byte_timeout(15) {
@@ -296,7 +364,10 @@ fn poll_key(timeout_ms: i32) -> Key {
                     break;
                 }
             }
-            match std::str::from_utf8(&bytes).ok().and_then(|s| s.chars().next()) {
+            match std::str::from_utf8(&bytes)
+                .ok()
+                .and_then(|s| s.chars().next())
+            {
                 Some(c) => Key::Char(c),
                 None => Key::None,
             }
@@ -318,7 +389,9 @@ fn draw_lines(lines: &[String]) {
     let (w, h) = term_size();
     let mut out = String::from("\x1b[H");
     if w < 72 || h < 20 {
-        let msg = format!("Lattice needs at least 72×20 — current terminal is {w}×{h}. Resize, or press q / Ctrl-C.");
+        let msg = format!(
+            "Lattice needs at least 72×20 — current terminal is {w}×{h}. Resize, or press q / Ctrl-C."
+        );
         out.push_str(&fit_ansi(&bold(&msg), w));
         for _ in 1..h {
             out.push_str("\r\n");
@@ -490,12 +563,36 @@ impl App {
     // -----------------------------------------------------------------------
     fn home_screen(&mut self) -> Result<HomeAction, String> {
         let items: [(&str, &str, HomeAction); 6] = [
-            ("Blitz Arena", "9 timed modes · hints · playbooks", HomeAction::Blitz),
-            ("Exam Hall", "5 mock papers · worked solutions", HomeAction::Exams),
-            ("Labs & Drills", "5 labs: trig → quaternions → graphs", HomeAction::Labs),
-            ("Reference", "Formulas, algorithms, facts, examples", HomeAction::Reference),
-            ("Data & Modding", "JSON banks · CLI tools · selftest", HomeAction::Data),
-            ("Progress & Stats", "XP · streak · modes · recent runs", HomeAction::Stats),
+            (
+                "Blitz Arena",
+                "9 timed modes · hints · playbooks",
+                HomeAction::Blitz,
+            ),
+            (
+                "Exam Hall",
+                "5 mock papers · worked solutions",
+                HomeAction::Exams,
+            ),
+            (
+                "Labs & Drills",
+                "5 labs: trig → quaternions → graphs",
+                HomeAction::Labs,
+            ),
+            (
+                "Reference",
+                "Formulas, algorithms, facts, examples",
+                HomeAction::Reference,
+            ),
+            (
+                "Data & Modding",
+                "JSON banks · CLI tools · selftest",
+                HomeAction::Data,
+            ),
+            (
+                "Progress & Stats",
+                "XP · streak · modes · recent runs",
+                HomeAction::Stats,
+            ),
         ];
         let mut sel = 0usize;
         loop {
@@ -507,7 +604,11 @@ impl App {
             let mut menu_lines = Vec::new();
             for (i, (name, desc, _)) in items.iter().enumerate() {
                 if i == sel {
-                    menu_lines.push(format!("{} {}", accent("▸"), bold(&inv(&format!(" {}. {} ", i + 1, name)))));
+                    menu_lines.push(format!(
+                        "{} {}",
+                        accent("▸"),
+                        bold(&inv(&format!(" {}. {} ", i + 1, name)))
+                    ));
                 } else {
                     menu_lines.push(format!("  {} {}", dim(&format!("{}.", i + 1)), bold(name)));
                 }
@@ -521,26 +622,61 @@ impl App {
             let (dxp, goal, pct) = self.store.daily_progress();
             let inner = right_w.saturating_sub(4);
             let mut overview = Vec::new();
-            overview.push(format!("{}  {}", bold("See the math."), violet("Then solve it.")));
+            overview.push(format!(
+                "{}  {}",
+                bold("See the math."),
+                violet("Then solve it.")
+            ));
             overview.push(String::new());
             overview.push(format!("{}  {}/{} XP", bold("Daily goal"), dxp, goal));
-            overview.push(format!("{}  {}%", bar(pct, inner.saturating_sub(10).min(30), good), (pct * 100.0).round() as u32));
             overview.push(format!(
-                "{} {} · {} streak · {} solved",
+                "{}  {}%",
+                bar(pct, inner.saturating_sub(10).min(30), good),
+                (pct * 100.0).round() as u32
+            ));
+            overview.push(format!(
+                "{} {} XP · {} streak · {} solved",
                 dim("Profile:"),
-                format!("{} XP", self.store.p.xp),
+                self.store.p.xp,
                 self.store.p.day_streak,
                 self.store.p.solved
             ));
             overview.push(String::new());
-            let exam_q: usize = self.data.exams.exams().iter().map(|e| e.questions.len()).sum();
+            let exam_q: usize = self
+                .data
+                .exams
+                .exams()
+                .iter()
+                .map(|e| e.questions.len())
+                .sum();
             overview.push(dim("What's inside"));
-            overview.push(format!("  {} 9 blitz modes · adaptive tiers · playbooks", accent("◆")));
-            overview.push(format!("  {} {} exams · {} q · worked solutions", accent("◆"), self.data.exams.exams().len(), exam_q));
-            overview.push(format!("  {} {} labs · {} drills · formulas & facts", accent("◆"), self.data.labs.labs().len(), self.data.labs.task_count()));
-            overview.push(format!("  {} {} playbook pages · moddable JSON data", accent("◆"), BLITZ_INFO.len() * self.data.playbooks.pages("gauss").len().max(1)));
+            overview.push(format!(
+                "  {} 9 blitz modes · adaptive tiers · playbooks",
+                accent("◆")
+            ));
+            overview.push(format!(
+                "  {} {} exams · {} q · worked solutions",
+                accent("◆"),
+                self.data.exams.exams().len(),
+                exam_q
+            ));
+            overview.push(format!(
+                "  {} {} labs · {} drills · formulas & facts",
+                accent("◆"),
+                self.data.labs.labs().len(),
+                self.data.labs.task_count()
+            ));
+            overview.push(format!(
+                "  {} {} playbook pages · moddable JSON data",
+                accent("◆"),
+                BLITZ_INFO.len() * self.data.playbooks.pages("gauss").len().max(1)
+            ));
             overview.push(String::new());
-            overview.push(format!("{} {}", dim("Data:"), fit_ansi(&self.data.dir_label(), inner.saturating_sub(6))));
+            overview.push(format!(
+                "{} {}",
+                dim("Data:"),
+                fit_ansi(&self.data.dir_label(), inner.saturating_sub(6))
+            ));
             let over = boxed(&violet("OVERVIEW"), &overview, right_w);
             let mut body = vec![String::new()];
             if wide {
@@ -551,7 +687,10 @@ impl App {
             }
             if h >= 28 {
                 body.push(String::new());
-                body.push(format!("  {} 9 blitzes · 40 exam questions · 118 lab drills · zero browsers", dim("Tip:")));
+                body.push(format!(
+                    "  {} 9 blitzes · 40 exam questions · 118 lab drills · zero browsers",
+                    dim("Tip:")
+                ));
             }
             self.draw(body, "↑/↓ or j/k select · Enter open · 1–6 jump · q quit");
             let key = poll_key(-1);
@@ -579,7 +718,13 @@ impl App {
     // -----------------------------------------------------------------------
     // Generic scrolling view
     // -----------------------------------------------------------------------
-    fn scroll_view(&self, heading: &[String], body: &[String], footer: &str, extra_keys: &[char]) -> Result<Key, String> {
+    fn scroll_view(
+        &self,
+        heading: &[String],
+        body: &[String],
+        footer: &str,
+        extra_keys: &[char],
+    ) -> Result<Key, String> {
         let mut scroll = 0usize;
         loop {
             let (w, h) = term_size();
@@ -613,7 +758,9 @@ impl App {
                 Key::Up | Key::Char('k') => scroll = scroll.saturating_sub(1),
                 Key::Down | Key::Char('j') => scroll = (scroll + 1).min(max_scroll),
                 Key::PageUp => scroll = scroll.saturating_sub(view_h.saturating_sub(1)),
-                Key::PageDown | Key::Char(' ') => scroll = (scroll + view_h.saturating_sub(1)).min(max_scroll),
+                Key::PageDown | Key::Char(' ') => {
+                    scroll = (scroll + view_h.saturating_sub(1)).min(max_scroll)
+                }
                 Key::Home => scroll = 0,
                 Key::End => scroll = max_scroll,
                 Key::Char(c) if extra_keys.contains(&c) => return Ok(Key::Char(c)),
@@ -625,7 +772,11 @@ impl App {
     fn message_screen(&self, title: &str, lines: &[String]) -> Result<(), String> {
         let mut body = vec![String::new(), format!("  {}", bold(title)), String::new()];
         for line in lines {
-            body.extend(wrap_styled(line, term_size().0.saturating_sub(6), |l| l.to_string()).into_iter().map(|l| format!("  {l}")));
+            body.extend(
+                wrap_styled(line, term_size().0.saturating_sub(6), |l| l.to_string())
+                    .into_iter()
+                    .map(|l| format!("  {l}")),
+            );
         }
         body.push(String::new());
         body.push(format!("  {}", dim("Press Enter or Esc to continue.")));
@@ -644,7 +795,12 @@ impl App {
     }
 
     /// Page through named pages, scrolling long pages with ↑/↓.
-    fn pager_view(&self, title: &str, subtitle: &str, pages: &[(String, Vec<String>)]) -> Result<(), String> {
+    fn pager_view(
+        &self,
+        title: &str,
+        subtitle: &str,
+        pages: &[(String, Vec<String>)],
+    ) -> Result<(), String> {
         if pages.is_empty() {
             return Ok(());
         }
@@ -653,11 +809,25 @@ impl App {
         loop {
             let (w, h) = term_size();
             let mut screen = self.header_lines(w);
-            screen.push(format!("  {}{}", bold(title), if subtitle.is_empty() { String::new() } else { format!("  {}", dim(subtitle)) }));
+            screen.push(format!(
+                "  {}{}",
+                bold(title),
+                if subtitle.is_empty() {
+                    String::new()
+                } else {
+                    format!("  {}", dim(subtitle))
+                }
+            ));
             let tabs: Vec<String> = pages
                 .iter()
                 .enumerate()
-                .map(|(i, (label, _))| if i == page { inv(&format!(" {} ", label)) } else { dim(&format!(" {} ", label)) })
+                .map(|(i, (label, _))| {
+                    if i == page {
+                        inv(&format!(" {} ", label))
+                    } else {
+                        dim(&format!(" {} ", label))
+                    }
+                })
                 .collect();
             screen.push(format!("  {}  {}", dim("Pages:"), tabs.join(" ")));
             screen.push(rule(w));
@@ -670,7 +840,11 @@ impl App {
                     content.push(String::new());
                 } else {
                     for l in wrap_plain(line, inner) {
-                        content.push(if l.is_empty() { String::new() } else { format!("  {l}") });
+                        content.push(if l.is_empty() {
+                            String::new()
+                        } else {
+                            format!("  {l}")
+                        });
                     }
                 }
             }
@@ -687,7 +861,13 @@ impl App {
             } else {
                 String::new()
             };
-            screen.push(fit_ansi(&format!("PgUp/PgDn or ←/→ page · ↑/↓ scroll · Esc back{}", dim(&note)), w));
+            screen.push(fit_ansi(
+                &format!(
+                    "PgUp/PgDn or ←/→ page · ↑/↓ scroll · Esc back{}",
+                    dim(&note)
+                ),
+                w,
+            ));
             draw_lines(&screen);
             let key = poll_key(-1);
             match key {
@@ -737,7 +917,11 @@ impl App {
                     list_lines.push(format!("  {line}"));
                 }
             }
-            let mut left = vec![format!("{} {}", accent("MARATHON ARENA"), dim("· pick a blitz, choose a round, press Enter"))];
+            let mut left = vec![format!(
+                "{} {}",
+                accent("MARATHON ARENA"),
+                dim("· pick a blitz, choose a round, press Enter")
+            )];
             left.extend(boxed(&bold("BLITZES"), &list_lines, left_w));
 
             // Right panel: selected mode details + playbook preview.
@@ -751,18 +935,36 @@ impl App {
                 .enumerate()
                 .map(|(i, s)| {
                     let lab = format!(" {} ", fmt_clock(*s as f64));
-                    if i == dur_idx { accent(&format!("[{lab}]")) } else { dim(&format!(" {lab} ")) }
+                    if i == dur_idx {
+                        accent(&format!("[{lab}]"))
+                    } else {
+                        dim(&format!(" {lab} "))
+                    }
                 })
                 .collect();
-            det.push(format!("{} {}   {}", dim("Round length:"), dur_labels.join(" "), dim("←/→")));
+            det.push(format!(
+                "{} {}   {}",
+                dim("Round length:"),
+                dur_labels.join(" "),
+                dim("←/→")
+            ));
             for p in info.points {
                 det.extend(wrap_styled(&format!("• {p}"), inner, |l| l.to_string()));
             }
             det.push(String::new());
-            let pages = self.data.playbooks.pages(&info.id);
-            let page_note = if pages.is_empty() { 0 } else { pb_idx % pages.len() };
+            let pages = self.data.playbooks.pages(info.id);
+            let page_note = if pages.is_empty() {
+                0
+            } else {
+                pb_idx % pages.len()
+            };
             if let Some(page) = pages.get(page_note) {
-                det.push(format!("{}  {}  {}", violet("PLAYBOOK"), bold(&page.label), dim(&format!("({}/{}) · PgUp/PgDn", page_note + 1, pages.len()))));
+                det.push(format!(
+                    "{}  {}  {}",
+                    violet("PLAYBOOK"),
+                    bold(&page.label),
+                    dim(&format!("({}/{}) · PgUp/PgDn", page_note + 1, pages.len()))
+                ));
                 let max_lines = h.saturating_sub(20).max(5);
                 let mut count = 0usize;
                 'pl: for line in &page.lines {
@@ -776,7 +978,9 @@ impl App {
                 }
             }
             det.push(String::new());
-            det.extend(wrap_styled(&format!("Tip: {}", info.tip), inner, |l| dim(l)));
+            det.extend(wrap_styled(&format!("Tip: {}", info.tip), inner, |l| {
+                dim(l)
+            }));
             let right = boxed(&violet("DETAILS"), &det, right_w);
 
             let mut body = Vec::new();
@@ -786,7 +990,10 @@ impl App {
                 body.extend(left);
                 body.extend(right);
             }
-            self.draw(body, "↑/↓ choose blitz · ←/→ duration · PgUp/PgDn playbook · Enter start · Esc home");
+            self.draw(
+                body,
+                "↑/↓ choose blitz · ←/→ duration · PgUp/PgDn playbook · Enter start · Esc home",
+            );
             let key = poll_key(-1);
             match key {
                 Key::CtrlC => {
@@ -796,14 +1003,18 @@ impl App {
                 Key::Esc | Key::Char('q') => return Ok(()),
                 Key::Up | Key::Char('k') => sel = (sel + BLITZ_INFO.len() - 1) % BLITZ_INFO.len(),
                 Key::Down | Key::Char('j') => sel = (sel + 1) % BLITZ_INFO.len(),
-                Key::Left | Key::Char('h') => dur_idx = (dur_idx + durations.len() - 1) % durations.len(),
-                Key::Right | Key::Char('l') | Key::Char('d') => dur_idx = (dur_idx + 1) % durations.len(),
+                Key::Left | Key::Char('h') => {
+                    dur_idx = (dur_idx + durations.len() - 1) % durations.len()
+                }
+                Key::Right | Key::Char('l') | Key::Char('d') => {
+                    dur_idx = (dur_idx + 1) % durations.len()
+                }
                 Key::PageUp | Key::Char('[') => {
-                    let n = self.data.playbooks.pages(&BLITZ_INFO[sel].id).len().max(1);
+                    let n = self.data.playbooks.pages(BLITZ_INFO[sel].id).len().max(1);
                     pb_idx = (pb_idx + n - 1) % n;
                 }
                 Key::PageDown | Key::Char(']') => {
-                    let n = self.data.playbooks.pages(&BLITZ_INFO[sel].id).len().max(1);
+                    let n = self.data.playbooks.pages(BLITZ_INFO[sel].id).len().max(1);
                     pb_idx = (pb_idx + 1) % n;
                 }
                 Key::Enter => {
@@ -839,6 +1050,7 @@ impl App {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn build_blitz_body(
         &self,
         info: &BlitzModeInfo,
@@ -861,14 +1073,22 @@ impl App {
         let inner = left_w.saturating_sub(4);
         let remaining = (duration as f64 - elapsed_secs).max(0.0);
         let timer = fmt_clock(remaining);
-        let timer_s = if remaining <= 15.0 { bad(&timer) } else { accent(&timer) };
+        let timer_s = if remaining <= 15.0 {
+            bad(&timer)
+        } else {
+            accent(&timer)
+        };
+        let combo_raw = format!("×{}", stats.combo);
+        let combo_label = format!("combo {}", warn(&combo_raw));
+        let solved_raw = stats.solved.to_string();
+        let solved_label = format!("solved {}", good(&solved_raw));
+        let xp_raw = stats.xp.to_string();
+        let xp_label = format!("XP {}", accent(&xp_raw));
+        let tier_raw = format!("tier {} · {}", stats.level, tier_name(stats.level));
+        let tier_label = dim(&tier_raw);
         let st_left = format!(
-            "{}  {}  {}  {}  {}",
-            bold(info.name),
-            format!("combo {}", warn(&format!("×{}", stats.combo))),
-            format!("solved {}", good(&stats.solved.to_string())),
-            format!("XP {}", accent(&stats.xp.to_string())),
-            dim(&format!("tier {} · {}", stats.level, tier_name(stats.level)))
+            "{}  {combo_label}  {solved_label}  {xp_label}  {tier_label}",
+            bold(info.name)
         );
         let gap = w.saturating_sub(vlen(&st_left) + vlen(&timer) + 7);
         let runbar = if gap > 0 {
@@ -885,7 +1105,11 @@ impl App {
                 "{} solved · {} hints · acc {}",
                 stats.solved,
                 stats.attempts.saturating_sub(stats.solved),
-                if stats.attempts == 0 { "—".to_string() } else { format!("{:.0}%", stats.accuracy) }
+                if stats.attempts == 0 {
+                    "—".to_string()
+                } else {
+                    format!("{:.0}%", stats.accuracy)
+                }
             ))
         );
 
@@ -910,7 +1134,10 @@ impl App {
         left.push(String::new());
         left.push(format!("{} {}", dim("Fields"), accent(&fields_guide(task))));
         let input_line = if auto_pending {
-            format!("  {}", good("✓ Solved — loading the next task (Enter to skip the wait)"))
+            format!(
+                "  {}",
+                good("✓ Solved — loading the next task (Enter to skip the wait)")
+            )
         } else {
             let cursor = if color_on() { "\x1b[7m \x1b[0m" } else { "_" };
             format!("{} {}{}", accent(">"), buf, cursor)
@@ -927,7 +1154,10 @@ impl App {
                 Tone::Solution => (bad, "◆"),
             };
             let mut content = Vec::new();
-            for (i, l) in wrap_plain(&fb.title, inner.saturating_sub(4)).iter().enumerate() {
+            for (i, l) in wrap_plain(&fb.title, inner.saturating_sub(4))
+                .iter()
+                .enumerate()
+            {
                 if i == 0 {
                     content.push(format!("{} {}", color(mark), bold(l)));
                 } else {
@@ -952,7 +1182,15 @@ impl App {
         let inner_r = right_w.saturating_sub(4);
         if let Some(page) = playbook.get(playbook_idx) {
             let mut pb = Vec::new();
-            pb.push(format!("{}  {}", bold(&page.label), dim(&format!("{}/{} · PgUp/PgDn", playbook_idx + 1, playbook.len()))));
+            pb.push(format!(
+                "{}  {}",
+                bold(&page.label),
+                dim(&format!(
+                    "{}/{} · PgUp/PgDn",
+                    playbook_idx + 1,
+                    playbook.len()
+                ))
+            ));
             pb.push(String::new());
             for line in &page.lines {
                 if line.is_empty() {
@@ -967,7 +1205,18 @@ impl App {
         let mut tier = Vec::new();
         for (i, name) in ["Foundation", "Flow", "Overdrive"].iter().enumerate() {
             let t = (i + 1) as u8;
-            let line = format!("{} Tier {} · {}", if t == stats.level { "●" } else if t < stats.level { "◉" } else { "○" }, t, name);
+            let line = format!(
+                "{} Tier {} · {}",
+                if t == stats.level {
+                    "●"
+                } else if t < stats.level {
+                    "◉"
+                } else {
+                    "○"
+                },
+                t,
+                name
+            );
             if t == stats.level {
                 tier.push(accent(&line));
             } else if t < stats.level {
@@ -977,15 +1226,32 @@ impl App {
             }
         }
         let to_next = if stats.level >= 3 {
-            if stats.level_streak >= 2 { "Overdrive maxed — stay sharp".to_string() } else { format!("{} first-try solve(s) to hold Overdrive", 2 - stats.level_streak) }
+            if stats.level_streak >= 2 {
+                "Overdrive maxed — stay sharp".to_string()
+            } else {
+                format!(
+                    "{} first-try solve(s) to hold Overdrive",
+                    2 - stats.level_streak
+                )
+            }
         } else {
             format!("{} first-try solve(s) to tier up", 2 - stats.level_streak)
         };
         tier.push(dim(&to_next));
         tier.push(String::new());
-        tier.push(format!("Accuracy      {}", if stats.attempts == 0 { "—".into() } else { format!("{:.1}%", stats.accuracy) }));
+        tier.push(format!(
+            "Accuracy      {}",
+            if stats.attempts == 0 {
+                "—".into()
+            } else {
+                format!("{:.1}%", stats.accuracy)
+            }
+        ));
         tier.push(format!("Best combo    ×{}", stats.best_combo));
-        tier.push(format!("First-try     {}/{}", stats.first_try, stats.solved));
+        tier.push(format!(
+            "First-try     {}/{}",
+            stats.first_try, stats.solved
+        ));
         right.extend(boxed(&cyan("ADAPTIVE TIER"), &tier, right_w));
         right.push(String::new());
         let keys = vec![
@@ -1006,16 +1272,23 @@ impl App {
         }
         if confirm {
             body.push(String::new());
-            body.push(format!("  {}", bad("Leave this blitz?  y = leave (not saved) · n / Esc = keep going")));
+            body.push(format!(
+                "  {}",
+                bad("Leave this blitz?  y = leave (not saved) · n / Esc = keep going")
+            ));
         }
         let _ = h;
         body
     }
 
     fn run_blitz(&mut self, mode_id: &str, duration: u32) -> Result<BlitzOutcome, String> {
-        let info = mode_info(mode_id).ok_or_else(|| format!("unknown mode {mode_id}"))?.clone();
+        let info = *mode_info(mode_id).ok_or_else(|| format!("unknown mode {mode_id}"))?;
         let mut store = BlitzStore::new();
-        let start = match store.start(StartRequest { mode: mode_id.to_string(), duration_secs: Some(duration), seed: None }) {
+        let start = match store.start(StartRequest {
+            mode: mode_id.to_string(),
+            duration_secs: Some(duration),
+            seed: None,
+        }) {
             Ok(s) => s,
             Err(e) => {
                 self.message_screen("Could not start blitz", &[e.message])?;
@@ -1033,7 +1306,10 @@ impl App {
         let mut feedback: Option<Feedback> = None;
         let mut auto_next: Option<(Task, Instant)> = None;
         let mut misses: Vec<MissRec> = Vec::new();
-        let mut stats = BlitzStats { level: 1, ..Default::default() };
+        let mut stats = BlitzStats {
+            level: 1,
+            ..Default::default()
+        };
         let mut confirm = false;
         let mut last_secs = u32::MAX;
         let mut dirty = true;
@@ -1044,22 +1320,32 @@ impl App {
             if remaining <= 0.0 {
                 break 'outer store.finish(&session_id).map_err(|e| e.message)?;
             }
-            if let Some((_, at)) = &auto_next {
-                if at.elapsed() >= Duration::from_millis(700) {
-                    let (next, _) = auto_next.take().unwrap();
-                    task = next;
-                    task_shown = Instant::now();
-                    feedback = None;
-                    buf.clear();
-                    local_msg.clear();
-                    dirty = true;
-                }
+            if let Some((_, at)) = &auto_next
+                && at.elapsed() >= Duration::from_millis(700)
+            {
+                let (next, _) = auto_next.take().unwrap();
+                task = next;
+                task_shown = Instant::now();
+                feedback = None;
+                buf.clear();
+                local_msg.clear();
+                dirty = true;
             }
             let secs_left = remaining.ceil() as u32;
             if dirty || secs_left != last_secs {
                 let body = self.build_blitz_body(
-                    &info, duration, elapsed, &task, &stats, playbook_idx, &playbooks, &buf, &local_msg,
-                    feedback.as_ref(), auto_next.is_some(), confirm,
+                    &info,
+                    duration,
+                    elapsed,
+                    &task,
+                    &stats,
+                    playbook_idx,
+                    &playbooks,
+                    &buf,
+                    &local_msg,
+                    feedback.as_ref(),
+                    auto_next.is_some(),
+                    confirm,
                 );
                 let footer = if confirm {
                     "y leave · n stay"
@@ -1170,15 +1456,37 @@ impl App {
                         let shown = raw.clone();
                         let rec = MissRec {
                             task: task.clone(),
-                            order: misses.iter().find(|m| m.task.id == task.id).map(|m| m.order).unwrap_or(misses.len()),
+                            order: misses
+                                .iter()
+                                .find(|m| m.task.id == task.id)
+                                .map(|m| m.order)
+                                .unwrap_or(misses.len()),
                             wrong_answers: {
-                                let mut w = misses.iter().find(|m| m.task.id == task.id).map(|m| m.wrong_answers.clone()).unwrap_or_default();
+                                let mut w = misses
+                                    .iter()
+                                    .find(|m| m.task.id == task.id)
+                                    .map(|m| m.wrong_answers.clone())
+                                    .unwrap_or_default();
                                 w.push(shown);
                                 w
                             },
                             hint: resp.hint.clone(),
-                            expected: if resp.show_solution { Some(resp.expected.clone()) } else { misses.iter().find(|m| m.task.id == task.id).and_then(|m| m.expected.clone()) },
-                            explanation: if resp.show_solution { Some(resp.explanation.clone()) } else { misses.iter().find(|m| m.task.id == task.id).and_then(|m| m.explanation.clone()) },
+                            expected: if resp.show_solution {
+                                Some(resp.expected.clone())
+                            } else {
+                                misses
+                                    .iter()
+                                    .find(|m| m.task.id == task.id)
+                                    .and_then(|m| m.expected.clone())
+                            },
+                            explanation: if resp.show_solution {
+                                Some(resp.explanation.clone())
+                            } else {
+                                misses
+                                    .iter()
+                                    .find(|m| m.task.id == task.id)
+                                    .and_then(|m| m.explanation.clone())
+                            },
                             solved_later: false,
                             total_attempts: resp.attempts_on_task,
                         };
@@ -1229,7 +1537,11 @@ impl App {
                         };
                         feedback = Some(Feedback {
                             tone: Tone::Ok,
-                            title: if first_try { "Correct!".into() } else { "Solved — hint applied.".into() },
+                            title: if first_try {
+                                "Correct!".into()
+                            } else {
+                                "Solved — hint applied.".into()
+                            },
                             meta,
                             lines: vec![resp.explanation.clone()],
                         });
@@ -1251,12 +1563,11 @@ impl App {
                         buf.push(' ');
                     }
                 }
-                Key::Char(c) => {
-                    if auto_next.is_none() {
-                        let allowed = c.is_ascii_digit() || matches!(c, '-' | '−' | '.' | '/' | ' ' | ',' | '(' | ')' | ';');
-                        if allowed && buf.chars().count() < 48 {
-                            buf.push(c);
-                        }
+                Key::Char(c) if auto_next.is_none() => {
+                    let allowed = c.is_ascii_digit()
+                        || matches!(c, '-' | '−' | '.' | '/' | ' ' | ',' | '(' | ')' | ';');
+                    if allowed && buf.chars().count() < 48 {
+                        buf.push(c);
                     }
                 }
                 _ => {}
@@ -1276,20 +1587,41 @@ impl App {
         self.blitz_summary_flow(&summary, &misses, &info, duration)
     }
 
-    fn blitz_summary_flow(&mut self, summary: &BlitzSummary, misses: &[MissRec], info: &BlitzModeInfo, duration: u32) -> Result<BlitzOutcome, String> {
+    fn blitz_summary_flow(
+        &mut self,
+        summary: &BlitzSummary,
+        misses: &[MissRec],
+        info: &BlitzModeInfo,
+        duration: u32,
+    ) -> Result<BlitzOutcome, String> {
         let heading = vec![
             String::new(),
-            format!("  {}  {}  {}", accent("MARATHON COMPLETE"), dim("·"), bold(&format!("{} · {}", info.name, fmt_clock(duration as f64)))),
+            format!(
+                "  {}  {}  {}",
+                accent("MARATHON COMPLETE"),
+                dim("·"),
+                bold(&format!("{} · {}", info.name, fmt_clock(duration as f64)))
+            ),
             format!("  {}", bold(&summary.rank)),
             format!(
                 "  Solved {}  ·  first-try {}  ·  accuracy {:.1}%  ·  best combo ×{}  ·  XP +{}  ·  tier {}",
-                summary.solved, summary.first_try_solved, summary.accuracy, summary.best_combo, summary.xp, summary.level
+                summary.solved,
+                summary.first_try_solved,
+                summary.accuracy,
+                summary.best_combo,
+                summary.xp,
+                summary.level
             ),
         ];
         let mut body: Vec<String> = Vec::new();
         body.push(format!(
             "  {} Bronze {} · Silver {} · Gold {}   {} {} XP total",
-            dim("Pace:"), summary.targets.bronze, summary.targets.silver, summary.targets.gold, dim("·"), self.store.p.xp
+            dim("Pace:"),
+            summary.targets.bronze,
+            summary.targets.silver,
+            summary.targets.gold,
+            dim("·"),
+            self.store.p.xp
         ));
         body.push(String::new());
         if !summary.by_kind.is_empty() {
@@ -1298,7 +1630,12 @@ impl App {
                 let bar_w = 22usize;
                 body.push(format!(
                     "    {:<26} {}/{}  {:>5.1}%  {}  {}",
-                    k.label, k.correct, k.attempts, k.accuracy, bar(k.accuracy / 100.0, bar_w, good), dim(&fmt_tenths(k.avg_time_ms))
+                    k.label,
+                    k.correct,
+                    k.attempts,
+                    k.accuracy,
+                    bar(k.accuracy / 100.0, bar_w, good),
+                    dim(&fmt_tenths(k.avg_time_ms))
                 ));
             }
             body.push(String::new());
@@ -1306,46 +1643,102 @@ impl App {
         if !summary.coach.is_empty() {
             body.push(format!("  {}", bold("COACH")));
             for c in &summary.coach {
-                for (i, l) in wrap_plain(c, term_size().0.saturating_sub(10)).iter().enumerate() {
+                for (i, l) in wrap_plain(c, term_size().0.saturating_sub(10))
+                    .iter()
+                    .enumerate()
+                {
                     body.push(format!("    {}{}", if i == 0 { "• " } else { "  " }, l));
                 }
             }
             body.push(String::new());
         }
-        body.push(format!("  {} {}", bold("WORKED REVIEW"), dim(&format!("({} task(s) needed a hint)", misses.len()))));
+        body.push(format!(
+            "  {} {}",
+            bold("WORKED REVIEW"),
+            dim(&format!("({} task(s) needed a hint)", misses.len()))
+        ));
         if misses.is_empty() {
             if summary.solved > 0 {
-                body.push(format!("    {}", good("No hints needed — every solved task was first-try.")));
+                body.push(format!(
+                    "    {}",
+                    good("No hints needed — every solved task was first-try.")
+                ));
             } else {
-                body.push(format!("    {}", dim("Nothing to review yet — start a fresh run and put a task on the board.")));
+                body.push(format!(
+                    "    {}",
+                    dim("Nothing to review yet — start a fresh run and put a task on the board.")
+                ));
             }
         } else {
             for (i, m) in misses.iter().enumerate() {
                 body.push(String::new());
-                body.push(format!("    {} {}", bad(&format!("{}.", i + 1)), bold(&m.task.title)));
+                body.push(format!(
+                    "    {} {}",
+                    bad(&format!("{}.", i + 1)),
+                    bold(&m.task.title)
+                ));
                 for raw in task_lines(&m.task) {
                     for l in wrap_plain(&raw, term_size().0.saturating_sub(14)) {
                         body.push(format!("         {l}"));
                     }
                 }
-                body.push(format!("         Your answer(s): {}", bad(&m.wrong_answers.join(" → "))));
+                body.push(format!(
+                    "         Your answer(s): {}",
+                    bad(&m.wrong_answers.join(" → "))
+                ));
                 match &m.expected {
-                    Some(exp) => body.push(format!("         Correct answer: {}", good(&expected_display(exp)))),
-                    None => body.push(format!("         Correct answer: {}", dim("not revealed (first miss only)"))),
+                    Some(exp) => body.push(format!(
+                        "         Correct answer: {}",
+                        good(&expected_display(exp))
+                    )),
+                    None => body.push(format!(
+                        "         Correct answer: {}",
+                        dim("not revealed (first miss only)")
+                    )),
                 }
-                body.push(format!("         Status: {}", if m.solved_later { format!("solved after {} attempt(s)", m.total_attempts) } else { "not solved before time ran out".into() }));
-                for (j, l) in wrap_plain(&format!("Hint: {}", m.hint), term_size().0.saturating_sub(14)).iter().enumerate() {
-                    body.push(format!("         {}{}", if j == 0 { "" } else { "      " }, l));
+                body.push(format!(
+                    "         Status: {}",
+                    if m.solved_later {
+                        format!("solved after {} attempt(s)", m.total_attempts)
+                    } else {
+                        "not solved before time ran out".into()
+                    }
+                ));
+                for (j, l) in wrap_plain(
+                    &format!("Hint: {}", m.hint),
+                    term_size().0.saturating_sub(14),
+                )
+                .iter()
+                .enumerate()
+                {
+                    body.push(format!(
+                        "         {}{}",
+                        if j == 0 { "" } else { "      " },
+                        l
+                    ));
                 }
                 if let Some(exp) = &m.explanation {
-                    for (j, l) in wrap_plain(&format!("Worked: {exp}"), term_size().0.saturating_sub(14)).iter().enumerate() {
-                        body.push(format!("         {}{}", if j == 0 { "" } else { "        " }, l));
+                    for (j, l) in
+                        wrap_plain(&format!("Worked: {exp}"), term_size().0.saturating_sub(14))
+                            .iter()
+                            .enumerate()
+                    {
+                        body.push(format!(
+                            "         {}{}",
+                            if j == 0 { "" } else { "        " },
+                            l
+                        ));
                     }
                 }
             }
         }
         body.push(String::new());
-        let key = self.scroll_view(&heading, &body, "↑/↓ scroll · Enter back to arena · r run it back · e exam hall", &['r', 'e'])?;
+        let key = self.scroll_view(
+            &heading,
+            &body,
+            "↑/↓ scroll · Enter back to arena · r run it back · e exam hall",
+            &['r', 'e'],
+        )?;
         match key {
             Key::Char('r') => Ok(BlitzOutcome::Retry),
             Key::Char('e') => Ok(BlitzOutcome::Exams),
@@ -1385,9 +1778,14 @@ impl App {
                     e.difficulty,
                     e.duration_minutes,
                     e.topics.join(" · "),
-                    best.map(|b| format!("best {:.0}%", b)).unwrap_or_else(|| "not attempted".into())
+                    best.map(|b| format!("best {:.0}%", b))
+                        .unwrap_or_else(|| "not attempted".into())
                 );
-                list.extend(wrap_plain(&meta, left_w.saturating_sub(5)).into_iter().map(|l| dim(&format!("  {l}"))));
+                list.extend(
+                    wrap_plain(&meta, left_w.saturating_sub(5))
+                        .into_iter()
+                        .map(|l| dim(&format!("  {l}"))),
+                );
                 if i + 1 < exams.len() {
                     list.push(String::new());
                 }
@@ -1401,9 +1799,22 @@ impl App {
             det.push(String::new());
             det.extend(wrap_plain(&e.description, inner));
             det.push(String::new());
-            det.push(format!("{} {} min · {} questions · {}", dim("Format:"), e.duration_minutes, e.questions.len(), e.difficulty));
-            det.extend(wrap_plain(&format!("Source: {}", e.source), inner).into_iter().map(|l| dim(&l)));
-            det.extend(wrap_plain(&format!("Topics: {}", e.topics.join(" · ")), inner));
+            det.push(format!(
+                "{} {} min · {} questions · {}",
+                dim("Format:"),
+                e.duration_minutes,
+                e.questions.len(),
+                e.difficulty
+            ));
+            det.extend(
+                wrap_plain(&format!("Source: {}", e.source), inner)
+                    .into_iter()
+                    .map(|l| dim(&l)),
+            );
+            det.extend(wrap_plain(
+                &format!("Topics: {}", e.topics.join(" · ")),
+                inner,
+            ));
             if let Some(b) = self.store.p.best_exams.get(&e.id) {
                 det.push(format!("{} {:.1}%", dim("Personal best:"), b));
             }
@@ -1415,7 +1826,16 @@ impl App {
                 det.push(dim(&l));
             }
             let right = boxed(&violet("PAPER DETAILS"), &det, right_w);
-            let mut body = vec![String::new(), format!("  {} {}", accent("EXAM HALL"), dim("· sit a paper under the clock; every answer is marked with a worked solution"))];
+            let mut body = vec![
+                String::new(),
+                format!(
+                    "  {} {}",
+                    accent("EXAM HALL"),
+                    dim(
+                        "· sit a paper under the clock; every answer is marked with a worked solution"
+                    )
+                ),
+            ];
             if wide {
                 body.extend(hjoin(&left, left_w, &right));
             } else {
@@ -1488,7 +1908,11 @@ impl App {
                 }
                 let mut screen = self.header_lines(w);
                 screen.push(String::new());
-                screen.push(format!("  {}  {}", bold("FORMULA SHEET"), dim(&format!("· {}", exam.title))));
+                screen.push(format!(
+                    "  {}  {}",
+                    bold("FORMULA SHEET"),
+                    dim(&format!("· {}", exam.title))
+                ));
                 screen.push(rule(w));
                 let used = screen.len() + 2;
                 let view_h = h.saturating_sub(used).max(3);
@@ -1500,8 +1924,15 @@ impl App {
                     screen.push(content.get(formula_scroll + i).cloned().unwrap_or_default());
                 }
                 screen.push(rule(w));
-                let note = if max_scroll > 0 { format!("  [{}/{}]", formula_scroll + 1, content.len()) } else { String::new() };
-                screen.push(fit_ansi(&format!("↑/↓ scroll · PgUp/PgDn page · f / Esc close{note}"), w));
+                let note = if max_scroll > 0 {
+                    format!("  [{}/{}]", formula_scroll + 1, content.len())
+                } else {
+                    String::new()
+                };
+                screen.push(fit_ansi(
+                    &format!("↑/↓ scroll · PgUp/PgDn page · f / Esc close{note}"),
+                    w,
+                ));
                 draw_lines(&screen);
                 match poll_key(-1) {
                     Key::CtrlC => {
@@ -1510,9 +1941,15 @@ impl App {
                     }
                     Key::Esc | Key::Char('f') | Key::Enter | Key::Char('q') => show_formula = false,
                     Key::Up | Key::Char('k') => formula_scroll = formula_scroll.saturating_sub(1),
-                    Key::Down | Key::Char('j') => formula_scroll = (formula_scroll + 1).min(max_scroll),
-                    Key::PageUp => formula_scroll = formula_scroll.saturating_sub(view_h.saturating_sub(1)),
-                    Key::PageDown | Key::Char(' ') => formula_scroll = (formula_scroll + view_h.saturating_sub(1)).min(max_scroll),
+                    Key::Down | Key::Char('j') => {
+                        formula_scroll = (formula_scroll + 1).min(max_scroll)
+                    }
+                    Key::PageUp => {
+                        formula_scroll = formula_scroll.saturating_sub(view_h.saturating_sub(1))
+                    }
+                    Key::PageDown | Key::Char(' ') => {
+                        formula_scroll = (formula_scroll + view_h.saturating_sub(1)).min(max_scroll)
+                    }
                     Key::Home => formula_scroll = 0,
                     Key::End => formula_scroll = max_scroll,
                     _ => {}
@@ -1553,7 +1990,11 @@ impl App {
                 }
             }
             let picked_letter = {
-                let src = if checked { answers[idx].as_str() } else { buf.as_str() };
+                let src = if checked {
+                    answers[idx].as_str()
+                } else {
+                    buf.as_str()
+                };
                 src.trim().chars().next().map(|c| c.to_ascii_uppercase())
             };
             if let Some(opts) = &q.options {
@@ -1562,7 +2003,9 @@ impl App {
                     let letter = letter_for(oi);
                     let text = format!("{}) {}", letter, tex::render(opt));
                     let is_picked = picked_letter == Some(letter);
-                    let correct_idx = resp.and_then(|r| r.expected_choice_index).or(q.answer_index);
+                    let correct_idx = resp
+                        .and_then(|r| r.expected_choice_index)
+                        .or(q.answer_index);
                     let raw_line = if let Some(r) = resp {
                         if Some(oi) == correct_idx {
                             format!(" ✓ {text}")
@@ -1601,7 +2044,10 @@ impl App {
                 content.push(String::new());
                 let mut hc = Vec::new();
                 for hint in q.hints.iter().take(hints_shown[idx]) {
-                    for (i, l) in wrap_plain(&tex::render(hint), inner.saturating_sub(4)).iter().enumerate() {
+                    for (i, l) in wrap_plain(&tex::render(hint), inner.saturating_sub(4))
+                        .iter()
+                        .enumerate()
+                    {
                         hc.push(format!("{}{}", if i == 0 { "• " } else { "  " }, l));
                     }
                 }
@@ -1611,9 +2057,18 @@ impl App {
             if let Some(r) = resp {
                 content.push(String::new());
                 let mut fc: Vec<String> = Vec::new();
-                fc.push(format!("Your answer: {}", bold(&tex::render(&r.your_display))));
-                fc.push(format!("Expected:    {}", bold(&tex::render(&r.expected_display))));
-                for l in wrap_plain(&format!("Suggestion: {}", tex::render(&r.suggestion)), inner.saturating_sub(4)) {
+                fc.push(format!(
+                    "Your answer: {}",
+                    bold(&tex::render(&r.your_display))
+                ));
+                fc.push(format!(
+                    "Expected:    {}",
+                    bold(&tex::render(&r.expected_display))
+                ));
+                for l in wrap_plain(
+                    &format!("Suggestion: {}", tex::render(&r.suggestion)),
+                    inner.saturating_sub(4),
+                ) {
                     fc.push(l);
                 }
                 fc.push(String::new());
@@ -1622,50 +2077,93 @@ impl App {
                     fc.push(l);
                 }
                 let border: fn(&str) -> String = if r.correct { good } else { bad };
-                let title = border(if r.correct { "✓ CORRECT" } else { "✗ NOT QUITE" });
+                let title = border(if r.correct {
+                    "✓ CORRECT"
+                } else {
+                    "✗ NOT QUITE"
+                });
                 let box_lines = boxed(&title, &fc, w.saturating_sub(2));
                 content.extend(box_lines.into_iter().map(|l| format!(" {l}")));
             }
 
             let cursor = if color_on() { "\x1b[7m \x1b[0m" } else { "_" };
             let input_line = if q.qtype == "choice" {
-                let max_l = letter_for(q.options.as_ref().map(|o| o.len()).unwrap_or(1).saturating_sub(1));
+                let max_l = letter_for(
+                    q.options
+                        .as_ref()
+                        .map(|o| o.len())
+                        .unwrap_or(1)
+                        .saturating_sub(1),
+                );
                 if checked {
                     if last {
-                        format!("  {}  Enter to grade the paper · press A–{} to change this answer", good("✓ Checked"), max_l)
+                        format!(
+                            "  {}  Enter to grade the paper · press A–{} to change this answer",
+                            good("✓ Checked"),
+                            max_l
+                        )
                     } else {
-                        format!("  {}  Enter for next question · press A–{} to change this answer", good("✓ Checked"), max_l)
+                        format!(
+                            "  {}  Enter for next question · press A–{} to change this answer",
+                            good("✓ Checked"),
+                            max_l
+                        )
                     }
                 } else {
-                    format!("  {} {}", accent("Choice:"), bold(&format!("press A–{} to answer · Enter skips", max_l)))
+                    format!(
+                        "  {} {}",
+                        accent("Choice:"),
+                        bold(&format!("press A–{} to answer · Enter skips", max_l))
+                    )
                 }
             } else if checked {
                 if last {
-                    format!("  {}  Enter to grade the paper · e to edit this answer", good("✓ Checked"))
+                    format!(
+                        "  {}  Enter to grade the paper · e to edit this answer",
+                        good("✓ Checked")
+                    )
                 } else {
-                    format!("  {}  Enter for next question · e to edit this answer", good("✓ Checked"))
+                    format!(
+                        "  {}  Enter for next question · e to edit this answer",
+                        good("✓ Checked")
+                    )
                 }
             } else {
                 format!("  {} {}{}", accent(">"), buf, cursor)
             };
             let hint_line = format!(
                 "  {} {}/{}  ·  {} formula sheet  ·  {} move questions  ·  {} grade paper  ·  {} leave",
-                dim("h hint"), hints_shown[idx], q.hints.len(), dim("f"), dim("PgUp/PgDn"), dim("q"), dim("Esc")
+                dim("h hint"),
+                hints_shown[idx],
+                q.hints.len(),
+                dim("f"),
+                dim("PgUp/PgDn"),
+                dim("q"),
+                dim("Esc")
             );
             let heading = vec![
                 String::new(),
                 format!(
                     "  {}  {}",
                     bold(&exam.title),
-                    dim(&format!("· {} min · {} · {}", exam.duration_minutes, q.topic, q.skill))
+                    dim(&format!(
+                        "· {} min · {} · {}",
+                        exam.duration_minutes, q.topic, q.skill
+                    ))
                 ),
                 format!(
                     "  {} {}   {} {}/{}   {} {}   {} {}   {} {}",
-                    dim("Q"), accent(&format!("{}/{}", idx + 1, n)),
-                    dim("Answered"), answered_count, n,
-                    dim("Time"), accent(&fmt_clock(elapsed as f64)),
-                    dim("Map"), dots,
-                    dim("Difficulty"), q.difficulty
+                    dim("Q"),
+                    accent(&format!("{}/{}", idx + 1, n)),
+                    dim("Answered"),
+                    answered_count,
+                    n,
+                    dim("Time"),
+                    accent(&fmt_clock(elapsed as f64)),
+                    dim("Map"),
+                    dots,
+                    dim("Difficulty"),
+                    q.difficulty
                 ),
             ];
             let chrome = 2 + heading.len() + 1 + 2 + 1 + 1;
@@ -1692,7 +2190,12 @@ impl App {
             let footer = if confirm_exit {
                 bad("Leave this paper? Your answers will not be saved.  y = leave · n / Esc = stay")
             } else if max_scroll > 0 {
-                format!("↑/↓ scroll ({}-{} of {})  ·  Enter check/next  ·  q grade", scroll + 1, (scroll + view_h).min(content.len()), content.len())
+                format!(
+                    "↑/↓ scroll ({}-{} of {})  ·  Enter check/next  ·  q grade",
+                    scroll + 1,
+                    (scroll + view_h).min(content.len()),
+                    content.len()
+                )
             } else if checked && last {
                 "Enter grades the paper · e edit (numeric) · A–D change (choice) · q grade now · Esc leave".to_string()
             } else {
@@ -1786,7 +2289,14 @@ impl App {
                             }
                         } else {
                             answers[idx] = ans.clone();
-                            let res = check_question(&exam, CheckRequest { question_id: q.id.clone(), answer: ans }).map_err(|(_, m)| m)?;
+                            let res = check_question(
+                                &exam,
+                                CheckRequest {
+                                    question_id: q.id.clone(),
+                                    answer: ans,
+                                },
+                            )
+                            .map_err(|(_, m)| m)?;
                             responses[idx] = Some(res);
                             scroll = 0;
                         }
@@ -1823,7 +2333,14 @@ impl App {
                                     let letter = letter_for(oi).to_string();
                                     buf = letter.clone();
                                     answers[idx] = letter.clone();
-                                    let res = check_question(&exam, CheckRequest { question_id: q.id.clone(), answer: letter }).map_err(|(_, m)| m)?;
+                                    let res = check_question(
+                                        &exam,
+                                        CheckRequest {
+                                            question_id: q.id.clone(),
+                                            answer: letter,
+                                        },
+                                    )
+                                    .map_err(|(_, m)| m)?;
                                     responses[idx] = Some(res);
                                     scroll = 0;
                                 }
@@ -1836,7 +2353,8 @@ impl App {
                             scroll = 0;
                         }
                     } else {
-                        let allowed = c.is_ascii_digit() || matches!(c, '-' | '−' | '.' | '/' | ' ' | ',' | '(' | ')');
+                        let allowed = c.is_ascii_digit()
+                            || matches!(c, '-' | '−' | '.' | '/' | ' ' | ',' | '(' | ')');
                         if allowed && buf.chars().count() < 44 {
                             buf.push(c);
                         }
@@ -1857,8 +2375,21 @@ impl App {
                 map.insert(q.id.clone(), a.to_string());
             }
         }
-        let report = build_report(&exam, SubmitRequest { answers: map, elapsed_secs: Some(elapsed) });
-        let xp = self.store.record_exam(&exam.id, &exam.title, report.correct_count, report.total, report.score_pct, report.elapsed_secs);
+        let report = build_report(
+            &exam,
+            SubmitRequest {
+                answers: map,
+                elapsed_secs: Some(elapsed),
+            },
+        );
+        let xp = self.store.record_exam(
+            &exam.id,
+            &exam.title,
+            report.correct_count,
+            report.total,
+            report.score_pct,
+            report.elapsed_secs,
+        );
         match self.exam_report_flow(&report, xp)? {
             ExamAction::Retry => Ok(ExamOutcome::Retry),
             ExamAction::Back => Ok(ExamOutcome::Back),
@@ -1870,7 +2401,11 @@ impl App {
         let inner = w.saturating_sub(8);
         let heading = vec![
             String::new(),
-            format!("  {}  {}", accent("EXAM REPORT"), bold(&format!("{} · {}", r.title, r.rank))),
+            format!(
+                "  {}  {}",
+                accent("EXAM REPORT"),
+                bold(&format!("{} · {}", r.title, r.rank))
+            ),
             format!(
                 "  Score {:.1}%  ·  {}/{} correct  ·  {} answered  ·  {} skipped  ·  {} / {}",
                 r.score_pct,
@@ -1881,7 +2416,12 @@ impl App {
                 fmt_clock(r.elapsed_secs as f64),
                 fmt_clock(r.duration_secs as f64)
             ),
-            format!("  {} +{} XP  ·  saved to {}", good("✓"), xp, self.store.path.display()),
+            format!(
+                "  {} +{} XP  ·  saved to {}",
+                good("✓"),
+                xp,
+                self.store.path.display()
+            ),
         ];
         let mut body: Vec<String> = Vec::new();
         if !r.by_topic.is_empty() {
@@ -1890,7 +2430,11 @@ impl App {
             for t in &r.by_topic {
                 body.push(format!(
                     "    {:<26} {}/{}  {:>5.1}%  {}",
-                    t.topic, t.correct, t.total, t.pct, bar(t.pct / 100.0, 20, good)
+                    t.topic,
+                    t.correct,
+                    t.total,
+                    t.pct,
+                    bar(t.pct / 100.0, 20, good)
                 ));
             }
         }
@@ -1909,13 +2453,27 @@ impl App {
         for (i, q) in r.questions.iter().enumerate() {
             body.push(String::new());
             let mark = if q.correct { good("✓") } else { bad("✗") };
-            body.push(format!("  {}. {} [{}] {} · {}", i + 1, mark, q.id, q.topic, q.skill));
+            body.push(format!(
+                "  {}. {} [{}] {} · {}",
+                i + 1,
+                mark,
+                q.id,
+                q.topic,
+                q.skill
+            ));
             for l in wrap_plain(&tex::render(&q.prompt), inner.saturating_sub(4)) {
                 body.push(format!("      {l}"));
             }
-            body.push(format!("      Your answer: {}   ·   Expected: {}", bold(&q.your_answer), bold(&tex::render(&q.expected_display))));
+            body.push(format!(
+                "      Your answer: {}   ·   Expected: {}",
+                bold(&q.your_answer),
+                bold(&tex::render(&q.expected_display))
+            ));
             if !q.correct {
-                for l in wrap_plain(&format!("Suggestion: {}", tex::render(&q.suggestion)), inner.saturating_sub(4)) {
+                for l in wrap_plain(
+                    &format!("Suggestion: {}", tex::render(&q.suggestion)),
+                    inner.saturating_sub(4),
+                ) {
                     body.push(format!("      {}", warn(&l)));
                 }
             }
@@ -1924,7 +2482,12 @@ impl App {
                 body.push(format!("        {l}"));
             }
         }
-        let key = self.scroll_view(&heading, &body, "↑/↓ scroll · Enter back to exams · r retake this paper", &['r'])?;
+        let key = self.scroll_view(
+            &heading,
+            &body,
+            "↑/↓ scroll · Enter back to exams · r retake this paper",
+            &['r'],
+        )?;
         if key == Key::Char('r') {
             Ok(ExamAction::Retry)
         } else {
@@ -1953,7 +2516,12 @@ impl App {
             let mut list = Vec::new();
             for (i, lab) in labs.iter().enumerate() {
                 let total: usize = lab.categories.iter().map(|c| c.tasks.len()).sum();
-                let line = format!("{:>2}. {:<18} {}", i + 1, lab.title, dim(&format!("{total} drills")));
+                let line = format!(
+                    "{:>2}. {:<18} {}",
+                    i + 1,
+                    lab.title,
+                    dim(&format!("{total} drills"))
+                );
                 if i == sel {
                     list.push(format!("{} {}", accent("▸"), bold(&line)));
                 } else {
@@ -1973,15 +2541,24 @@ impl App {
             let inner = right_w.saturating_sub(4);
             let mut det = Vec::new();
             det.push(bold(&lab.title));
-            det.extend(wrap_plain(&lab.tagline, inner).into_iter().map(|l| accent(&l)));
+            det.extend(
+                wrap_plain(&lab.tagline, inner)
+                    .into_iter()
+                    .map(|l| accent(&l)),
+            );
             det.push(String::new());
             det.extend(wrap_plain(&lab.blurb, inner));
             det.push(String::new());
-            det.push(format!("{}", bold("Categories")));
+            det.push(bold("Categories").to_string());
             for c in &lab.categories {
                 let solved_here = self.store.mode_solved(&format!("lab:{}", lab.id));
                 let _ = solved_here;
-                det.push(format!("  {} {:<18} {}", accent("•"), c.title, dim(&format!("{} drills", c.tasks.len()))));
+                det.push(format!(
+                    "  {} {:<18} {}",
+                    accent("•"),
+                    c.title,
+                    dim(&format!("{} drills", c.tasks.len()))
+                ));
             }
             det.push(String::new());
             for l in wrap_plain(
@@ -1993,7 +2570,11 @@ impl App {
             let right = boxed(&violet("LAB DETAILS"), &det, right_w);
             let mut body = vec![
                 String::new(),
-                format!("  {} {}", accent("LABS & DRILLS"), dim("· trig · complex · quaternions · geometry · graphs")),
+                format!(
+                    "  {} {}",
+                    accent("LABS & DRILLS"),
+                    dim("· trig · complex · quaternions · geometry · graphs")
+                ),
             ];
             if wide {
                 body.extend(hjoin(&left, left_w, &right));
@@ -2060,7 +2641,12 @@ impl App {
             let solved = self.store.mode_solved(&format!("lab:{}", lab.id));
             let mut det = Vec::new();
             det.push(bold(&format!("{} — {}", lab.title, cat.title)));
-            det.push(dim(&format!("{} · {} drills · {} solved in this lab", lab.tagline, cat.tasks.len(), solved)));
+            det.push(dim(&format!(
+                "{} · {} drills · {} solved in this lab",
+                lab.tagline,
+                cat.tasks.len(),
+                solved
+            )));
             det.push(String::new());
             det.push(bold("Sample prompts"));
             for t in cat.tasks.iter().take(3) {
@@ -2078,7 +2664,11 @@ impl App {
             let right = boxed(&violet("CATEGORY DETAILS"), &det, right_w);
             let mut body = vec![
                 String::new(),
-                format!("  {} {}", accent(&lab.title.to_uppercase()), dim("· choose a drill category")),
+                format!(
+                    "  {} {}",
+                    accent(&lab.title.to_uppercase()),
+                    dim("· choose a drill category")
+                ),
             ];
             if wide {
                 body.extend(hjoin(&left, left_w, &right));
@@ -2093,7 +2683,9 @@ impl App {
                     return Ok(());
                 }
                 Key::Esc | Key::Char('q') => return Ok(()),
-                Key::Up | Key::Char('k') => sel = (sel + lab.categories.len() - 1) % lab.categories.len(),
+                Key::Up | Key::Char('k') => {
+                    sel = (sel + lab.categories.len() - 1) % lab.categories.len()
+                }
                 Key::Down | Key::Char('j') => sel = (sel + 1) % lab.categories.len(),
                 Key::Char(c @ '1'..='8') => {
                     let idx = (c as u8 - b'1') as usize;
@@ -2113,7 +2705,9 @@ impl App {
     }
 
     fn lab_run_flow(&mut self, lab: &Lab, cat_idx: usize) -> Result<(), String> {
-        let Some(cat) = lab.categories.get(cat_idx) else { return Ok(()) };
+        let Some(cat) = lab.categories.get(cat_idx) else {
+            return Ok(());
+        };
         let tasks: Vec<LabTask> = cat.tasks.clone();
         let n = tasks.len();
         if n == 0 {
@@ -2136,7 +2730,10 @@ impl App {
             ref_pages.push(("Formulas".into(), lab.formulas.clone()));
         }
         for (i, f) in lab.facts.iter().enumerate() {
-            ref_pages.push((format!("Fact {}/{}", i + 1, lab.facts.len()), vec![f.title.clone(), String::new(), f.body.clone()]));
+            ref_pages.push((
+                format!("Fact {}/{}", i + 1, lab.facts.len()),
+                vec![f.title.clone(), String::new(), f.body.clone()],
+            ));
         }
 
         loop {
@@ -2147,17 +2744,25 @@ impl App {
             let inner = main_w.saturating_sub(4);
             let task = &tasks[task_idx];
             let solved_mode = self.store.mode_solved(&mode);
+            let cat_raw = format!("· {}", cat.title);
+            let cat_label = dim(&cat_raw);
+            let task_raw = format!("task {}/{}", task_idx + 1, n);
+            let task_label = accent(&task_raw);
+            let solved_raw = solved.to_string();
+            let solved_label = format!("solved {}", good(&solved_raw));
+            let xp_raw = format!("+{xp}");
+            let xp_label = format!("XP {}", accent(&xp_raw));
             let runbar = format!(
-                "{}  {}  {}  {}  {}",
-                bold(&lab.title),
-                dim(&format!("· {}", cat.title)),
-                accent(&format!("task {}/{}", task_idx + 1, n)),
-                format!("solved {}", good(&solved.to_string())),
-                format!("XP {}", accent(&format!("+{xp}")))
+                "{}  {cat_label}  {task_label}  {solved_label}  {xp_label}",
+                bold(&lab.title)
             );
 
             if completed {
-                let acc = if attempts == 0 { 0.0 } else { solved as f64 / attempts as f64 * 100.0 };
+                let acc = if attempts == 0 {
+                    0.0
+                } else {
+                    solved as f64 / attempts as f64 * 100.0
+                };
                 let lines = vec![
                     format!("{} — {} complete", bold(&lab.title), cat.title),
                     String::new(),
@@ -2209,13 +2814,21 @@ impl App {
                 main.push(String::new());
                 for (oi, opt) in task.options.iter().enumerate() {
                     let line = format!("{}) {}", letter_for(oi), opt);
-                    for (j, l) in wrap_plain(&line, inner.saturating_sub(2)).iter().enumerate() {
+                    for (j, l) in wrap_plain(&line, inner.saturating_sub(2))
+                        .iter()
+                        .enumerate()
+                    {
                         main.push(format!("  {}{}", if j == 0 { "" } else { "   " }, l));
                     }
                 }
             } else {
                 main.push(String::new());
-                let fields: Vec<String> = task.fields.iter().enumerate().map(|(i, f)| format!("{}: {}", letter_for(i), f)).collect();
+                let fields: Vec<String> = task
+                    .fields
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| format!("{}: {}", letter_for(i), f))
+                    .collect();
                 main.push(format!("{} {}", dim("Fields"), accent(&fields.join(" · "))));
             }
             main.push(String::new());
@@ -2230,7 +2843,11 @@ impl App {
                 format!(
                     "  {} {}",
                     accent("Choice:"),
-                    bold(&format!("press A–{} (or 1–{}) · PgUp/PgDn reference", letter_for(task.options.len().saturating_sub(1)), task.options.len()))
+                    bold(&format!(
+                        "press A–{} (or 1–{}) · PgUp/PgDn reference",
+                        letter_for(task.options.len().saturating_sub(1)),
+                        task.options.len()
+                    ))
                 )
             } else {
                 format!("  {} {}{}", accent(">"), buf, cursor)
@@ -2270,7 +2887,11 @@ impl App {
                 let inner_s = side_w.saturating_sub(4);
                 let (label, lines) = &ref_pages[ref_page];
                 let mut rc = Vec::new();
-                rc.push(format!("{}  {}", bold(label), dim(&format!("{}/{} · PgUp/PgDn", ref_page + 1, ref_pages.len()))));
+                rc.push(format!(
+                    "{}  {}",
+                    bold(label),
+                    dim(&format!("{}/{} · PgUp/PgDn", ref_page + 1, ref_pages.len()))
+                ));
                 rc.push(String::new());
                 for line in lines {
                     if line.is_empty() {
@@ -2281,7 +2902,11 @@ impl App {
                 }
                 let mut side = boxed(&violet("REFERENCE"), &rc, side_w);
                 side.push(String::new());
-                let acc = if attempts == 0 { 0.0 } else { solved as f64 / attempts as f64 * 100.0 };
+                let acc = if attempts == 0 {
+                    0.0
+                } else {
+                    solved as f64 / attempts as f64 * 100.0
+                };
                 let stats_lines = vec![
                     format!("Solved       {}", solved),
                     format!("First-try    {}", first_try),
@@ -2292,7 +2917,11 @@ impl App {
                 ];
                 side.extend(boxed(&cyan("SESSION"), &stats_lines, side_w));
                 side.push(String::new());
-                let keys = vec!["Enter   check / next".to_string(), "PgUp/Dn reference".to_string(), "Esc     categories".to_string()];
+                let keys = vec![
+                    "Enter   check / next".to_string(),
+                    "PgUp/Dn reference".to_string(),
+                    "Esc     categories".to_string(),
+                ];
                 side.extend(boxed(&dim("KEYS"), &keys, side_w));
                 body = hjoin(&body, main_w, &side);
             }
@@ -2300,8 +2929,12 @@ impl App {
             let footer = match (task.qtype == "choice", wide) {
                 (true, true) => "A–F answer · PgUp/PgDn reference · Enter next · Esc categories",
                 (true, false) => "A–F answer · Enter next · Esc categories",
-                (false, true) => "Type answer (fields in order, spaces/commas) · Enter check · PgUp/PgDn reference · Esc categories",
-                (false, false) => "Type answer (fields in order, spaces/commas) · Enter check · Esc categories",
+                (false, true) => {
+                    "Type answer (fields in order, spaces/commas) · Enter check · PgUp/PgDn reference · Esc categories"
+                }
+                (false, false) => {
+                    "Type answer (fields in order, spaces/commas) · Enter check · Esc categories"
+                }
             };
             self.draw(body, footer);
 
@@ -2344,10 +2977,18 @@ impl App {
                         let up = c.to_ascii_uppercase();
                         let idx_opt = if up.is_ascii_alphabetic() {
                             let i = (up as u8 - b'A') as usize;
-                            if i < task.options.len() { Some(i) } else { None }
+                            if i < task.options.len() {
+                                Some(i)
+                            } else {
+                                None
+                            }
                         } else if let Some(d) = c.to_digit(10) {
                             let i = d as usize;
-                            if i >= 1 && i <= task.options.len() { Some(i - 1) } else { None }
+                            if i >= 1 && i <= task.options.len() {
+                                Some(i - 1)
+                            } else {
+                                None
+                            }
                         } else {
                             None
                         };
@@ -2379,7 +3020,8 @@ impl App {
                         None
                     }
                     Key::Char(c) => {
-                        let allowed = c.is_ascii_digit() || matches!(c, '-' | '−' | '.' | '/' | ' ' | ',' | '(' | ')' | ';');
+                        let allowed = c.is_ascii_digit()
+                            || matches!(c, '-' | '−' | '.' | '/' | ' ' | ',' | '(' | ')' | ';');
                         if allowed && buf.chars().count() < 48 {
                             buf.push(c);
                         }
@@ -2404,7 +3046,9 @@ impl App {
                 self.store.record_answer(&mode, true, gain);
                 let mut lines = vec![task.explain.clone()];
                 if misses > 0 {
-                    lines.push(format!("Solved after {misses} miss(es) — +5 XP consolidation."));
+                    lines.push(format!(
+                        "Solved after {misses} miss(es) — +5 XP consolidation."
+                    ));
                 }
                 feedback = Some(Feedback {
                     tone: Tone::Ok,
@@ -2422,7 +3066,10 @@ impl App {
                         tone: Tone::Solution,
                         title: "Worked answer unlocked — type it in to finish".into(),
                         meta: "task stays open".into(),
-                        lines: vec![format!("Answer: {}", res.expected_display), task.solution.clone()],
+                        lines: vec![
+                            format!("Answer: {}", res.expected_display),
+                            task.solution.clone(),
+                        ],
                     });
                 } else {
                     feedback = Some(Feedback {
@@ -2460,7 +3107,7 @@ impl App {
             let left_w = if wide { 50 } else { w };
             let right_w = if wide { w - left_w - 2 } else { w };
             let mut list = Vec::new();
-            list.push(format!("{}", accent("BLITZ PLAYBOOKS")));
+            list.push(accent("BLITZ PLAYBOOKS").to_string());
             for (i, info) in BLITZ_INFO.iter().enumerate() {
                 let line = format!("{:>2}. {:<20} {}", i + 1, info.name, dim("4-page playbook"));
                 if sel == i {
@@ -2470,10 +3117,16 @@ impl App {
                 }
             }
             list.push(String::new());
-            list.push(format!("{}", accent("LAB REFERENCE")));
+            list.push(accent("LAB REFERENCE").to_string());
             for (j, lab) in self.data.labs.labs().iter().enumerate() {
                 let idx = BLITZ_INFO.len() + j;
-                let line = format!("{}. {:<20} {} formulas · {} facts", (b'a' + j as u8) as char, lab.title, lab.formulas.len(), lab.facts.len());
+                let line = format!(
+                    "{}. {:<20} {} formulas · {} facts",
+                    (b'a' + j as u8) as char,
+                    lab.title,
+                    lab.formulas.len(),
+                    lab.facts.len()
+                );
                 if sel == idx {
                     list.push(format!("{} {}", accent("▸"), bold(&line)));
                 } else {
@@ -2497,12 +3150,20 @@ impl App {
                         det.extend(wrap_plain(&format!("• {} — {}", p.label, first), inner));
                     }
                     det.push(String::new());
-                    det.extend(wrap_plain(&format!("Tip: {}", info.tip), inner).into_iter().map(|l| dim(&l)));
+                    det.extend(
+                        wrap_plain(&format!("Tip: {}", info.tip), inner)
+                            .into_iter()
+                            .map(|l| dim(&l)),
+                    );
                 }
                 Some(Topic::Lab(j)) => {
                     let lab = &self.data.labs.labs()[*j];
                     det.push(bold(&lab.title));
-                    det.extend(wrap_plain(&lab.tagline, inner).into_iter().map(|l| accent(&l)));
+                    det.extend(
+                        wrap_plain(&lab.tagline, inner)
+                            .into_iter()
+                            .map(|l| accent(&l)),
+                    );
                     det.push(String::new());
                     det.extend(wrap_plain(&lab.blurb, inner));
                     det.push(String::new());
@@ -2521,7 +3182,11 @@ impl App {
             let right = boxed(&violet("PREVIEW"), &det, right_w);
             let mut body = vec![
                 String::new(),
-                format!("  {} {}", accent("REFERENCE & PLAYBOOKS"), dim("· every formula, algorithm, example and fact in one place")),
+                format!(
+                    "  {} {}",
+                    accent("REFERENCE & PLAYBOOKS"),
+                    dim("· every formula, algorithm, example and fact in one place")
+                ),
             ];
             if wide {
                 body.extend(hjoin(&left, left_w, &right));
@@ -2529,7 +3194,10 @@ impl App {
                 body.extend(left);
                 body.extend(right);
             }
-            self.draw(body, "↑/↓ choose topic · 1–9 blitzes · a–e labs · Enter open · Esc home");
+            self.draw(
+                body,
+                "↑/↓ choose topic · 1–9 blitzes · a–e labs · Enter open · Esc home",
+            );
             match poll_key(-1) {
                 Key::CtrlC => {
                     QUIT.store(true, Ordering::Relaxed);
@@ -2562,8 +3230,18 @@ impl App {
                     match topics.get(sel) {
                         Some(Topic::Mode(i)) => {
                             let info = &BLITZ_INFO[*i];
-                            let pages: Vec<(String, Vec<String>)> = self.data.playbooks.pages(info.id).iter().map(|p| (p.label.clone(), p.lines.clone())).collect();
-                            self.pager_view(&format!("{} — Playbook", info.name), info.tag, &pages)?;
+                            let pages: Vec<(String, Vec<String>)> = self
+                                .data
+                                .playbooks
+                                .pages(info.id)
+                                .iter()
+                                .map(|p| (p.label.clone(), p.lines.clone()))
+                                .collect();
+                            self.pager_view(
+                                &format!("{} — Playbook", info.name),
+                                info.tag,
+                                &pages,
+                            )?;
                         }
                         Some(Topic::Lab(j)) => {
                             let lab = self.data.labs.labs()[*j].clone();
@@ -2579,7 +3257,11 @@ impl App {
                                 }
                                 pages.push(("Facts".into(), lines));
                             }
-                            self.pager_view(&format!("{} — Reference", lab.title), &lab.tagline, &pages)?;
+                            self.pager_view(
+                                &format!("{} — Reference", lab.title),
+                                &lab.tagline,
+                                &pages,
+                            )?;
                         }
                         None => {}
                     }
@@ -2603,21 +3285,56 @@ impl App {
         let exam_q: usize = ds.exams.exams().iter().map(|e| e.questions.len()).sum();
         let mut bank = Vec::new();
         bank.push(format!("{}  {}", bold("Active data:"), ds.dir_label()));
-        bank.push(dim("Missing files fall back to the embedded defaults, so partial mods are safe."));
+        bank.push(dim(
+            "Missing files fall back to the embedded defaults, so partial mods are safe.",
+        ));
         bank.push(String::new());
         for f in DATA_FILES {
             let key = f.trim_end_matches(".json");
-            let src = ds.sources.get(key).cloned().unwrap_or_else(|| "embedded".into());
+            let src = ds
+                .sources
+                .get(key)
+                .cloned()
+                .unwrap_or_else(|| "embedded".into());
             bank.push(format!("  {:<16} {}", f, src));
         }
         bank.push(String::new());
         bank.push(format!(
             "{} {} papers · {} questions · {} labs · {} drills · {} playbook pages",
-            bold("Loaded:"), ds.exams.exams().len(), exam_q, ds.labs.labs().len(), ds.labs.task_count(), BLITZ_INFO.len() * 4
+            bold("Loaded:"),
+            ds.exams.exams().len(),
+            exam_q,
+            ds.labs.labs().len(),
+            ds.labs.task_count(),
+            BLITZ_INFO.len() * 4
         ));
-        bank.push(format!("{} {}", bold("Audit:"), if audit.is_empty() { good("OK — all banks valid and cross-referenced") } else { bad(&format!("{} issue(s) — run `lattice data validate`", audit.len())) }));
-        bank.push(format!("{} {}", bold("Progress file:"), self.store.path.display()));
-        let bank_content: Vec<String> = bank.iter().flat_map(|l| if l.starts_with("  ") || l.starts_with('─') { vec![strip_style(l)] } else { wrap_plain(l, inner.saturating_sub(4)) }).collect();
+        bank.push(format!(
+            "{} {}",
+            bold("Audit:"),
+            if audit.is_empty() {
+                good("OK — all banks valid and cross-referenced")
+            } else {
+                bad(&format!(
+                    "{} issue(s) — run `lattice data validate`",
+                    audit.len()
+                ))
+            }
+        ));
+        bank.push(format!(
+            "{} {}",
+            bold("Progress file:"),
+            self.store.path.display()
+        ));
+        let bank_content: Vec<String> = bank
+            .iter()
+            .flat_map(|l| {
+                if l.starts_with("  ") || l.starts_with('─') {
+                    vec![strip_style(l)]
+                } else {
+                    wrap_plain(l, inner.saturating_sub(4))
+                }
+            })
+            .collect();
 
         let how_raw = [
             bold("Modding workflow"),
@@ -2632,27 +3349,57 @@ impl App {
             "  lattice blitz task <mode> --level 2 --seed 7 --show-answer".into(),
             "  lattice blitz check <mode> --level 2 --seed 7 --answer \"...\"".into(),
             "  lattice exams list | exams show <id> | exams check <id> <qid> <answer>".into(),
-            "  lattice labs list | labs show <lab> --solutions | labs check <lab> <task> <answer>".into(),
-            "  lattice selftest --seeds 25            audit every bank, generator and grader".into(),
+            "  lattice labs list | labs show <lab> --solutions | labs check <lab> <task> <answer>"
+                .into(),
+            "  lattice selftest --seeds 25            audit every bank, generator and grader"
+                .into(),
             String::new(),
             bold("Progress & profiles"),
             "  lattice --state FILE ...   isolate a profile (also LATTICE_STATE)".into(),
             "  lattice stats [--json]     inspect XP, streak, modes, attempts".into(),
             "  lattice reset --yes        clear the active profile".into(),
             String::new(),
-            dim("Blitz tasks are generated algorithmically: use `blitz task` / `sim` to inspect any tier deterministically."),
+            dim(
+                "Blitz tasks are generated algorithmically: use `blitz task` / `sim` to inspect any tier deterministically.",
+            ),
         ];
-        let how: Vec<String> = how_raw.iter().flat_map(|l| if l.starts_with("  ") { vec![l.clone()] } else { wrap_plain(l, inner.saturating_sub(4)) }).collect();
+        let how: Vec<String> = how_raw
+            .iter()
+            .flat_map(|l| {
+                if l.starts_with("  ") {
+                    vec![l.clone()]
+                } else {
+                    wrap_plain(l, inner.saturating_sub(4))
+                }
+            })
+            .collect();
 
         let heading = vec![
             String::new(),
             format!("  {}", accent("DATA & MODDING")),
-            format!("  {}", dim("plain JSON banks · deterministic engine · scriptable CLI · no browser required")),
+            format!(
+                "  {}",
+                dim(
+                    "plain JSON banks · deterministic engine · scriptable CLI · no browser required"
+                )
+            ),
         ];
         let mut body: Vec<String> = Vec::new();
-        body.extend(boxed(&violet("EXERCISE BANKS"), &bank_content, w.saturating_sub(4)).into_iter().map(|l| format!("  {l}")));
+        body.extend(
+            boxed(
+                &violet("EXERCISE BANKS"),
+                &bank_content,
+                w.saturating_sub(4),
+            )
+            .into_iter()
+            .map(|l| format!("  {l}")),
+        );
         body.push(String::new());
-        body.extend(boxed(&cyan("WORKFLOW & TOOLS"), &how, w.saturating_sub(4)).into_iter().map(|l| format!("  {l}")));
+        body.extend(
+            boxed(&cyan("WORKFLOW & TOOLS"), &how, w.saturating_sub(4))
+                .into_iter()
+                .map(|l| format!("  {l}")),
+        );
         let _ = self.scroll_view(&heading, &body, "↑/↓ scroll · Esc / Enter / q back", &[])?;
         Ok(())
     }
@@ -2672,14 +3419,29 @@ impl App {
         body.push(String::new());
         body.push(format!(
             "  {} {} XP   ·   {} day streak   ·   {} solved   ·   {} attempts   ·   {} sessions",
-            bold("Totals:"), p.xp, p.day_streak, p.solved, p.attempts, p.sessions
+            bold("Totals:"),
+            p.xp,
+            p.day_streak,
+            p.solved,
+            p.attempts,
+            p.sessions
         ));
-        body.push(format!("  {} {}  {}/{} XP  ({:.0}%)", bold("Daily goal:"), bar(pct, 28, good), dxp, goal, pct * 100.0));
+        body.push(format!(
+            "  {} {}  {}/{} XP  ({:.0}%)",
+            bold("Daily goal:"),
+            bar(pct, 28, good),
+            dxp,
+            goal,
+            pct * 100.0
+        ));
         if !p.modes.is_empty() {
             body.push(String::new());
             body.push(format!("  {}", bold("MODES")));
             for (k, v) in &p.modes {
-                body.push(format!("    {:<26} solved {:>4} · attempts {}", k, v.solved, v.attempts));
+                body.push(format!(
+                    "    {:<26} solved {:>4} · attempts {}",
+                    k, v.solved, v.attempts
+                ));
             }
         }
         if !p.blitz_runs.is_empty() {
@@ -2689,7 +3451,13 @@ impl App {
                 let date = &r.date[..10.min(r.date.len())];
                 body.push(format!(
                     "    {}  {:<12} {} solved · {:>5.1}% · ×{} combo · +{} XP · {}",
-                    dim(date), r.mode, r.solved, r.accuracy, r.best_combo, r.xp, fmt_clock(r.duration_secs as f64)
+                    dim(date),
+                    r.mode,
+                    r.solved,
+                    r.accuracy,
+                    r.best_combo,
+                    r.xp,
+                    fmt_clock(r.duration_secs as f64)
                 ));
             }
         }
@@ -2698,7 +3466,14 @@ impl App {
             body.push(format!("  {}", bold("RECENT EXAMS")));
             for r in p.exam_attempts.iter().take(8) {
                 let date = &r.date[..10.min(r.date.len())];
-                body.push(format!("    {}  {} · {}/{} · {:.1}%", dim(date), r.title, r.correct, r.total, r.pct));
+                body.push(format!(
+                    "    {}  {} · {}/{} · {:.1}%",
+                    dim(date),
+                    r.title,
+                    r.correct,
+                    r.total,
+                    r.pct
+                ));
             }
         }
         if p.modes.is_empty() && p.blitz_runs.is_empty() && p.exam_attempts.is_empty() {

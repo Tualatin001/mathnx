@@ -1136,7 +1136,7 @@ dependencies = [
  "lattice-engine",
  "serde",
  "serde_json",
- "serde_yaml",
+ "serde_yaml_ng",
 ]
 
 [[package]]
@@ -1145,7 +1145,7 @@ version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
- "serde_yaml",
+ "serde_yaml_ng",
 ]
 
 [[package]]
@@ -1158,7 +1158,7 @@ dependencies = [
  "mime_guess",
  "serde",
  "serde_json",
- "serde_yaml",
+ "serde_yaml_ng",
  "tokio",
 ]
 
@@ -1173,7 +1173,7 @@ dependencies = [
  "lattice-core",
  "serde",
  "serde_json",
- "serde_yaml",
+ "serde_yaml_ng",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -1578,10 +1578,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde_yaml"
-version = "0.9.34+deprecated"
+name = "serde_yaml_ng"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a8b1a1a2ebf674015cc02edccce75287f1a0130d394307b36743c2f5d504b47"
+checksum = "7b4db627b98b36d4203a7b458cf3573730f2bb591b28871d916dfa9efabfd41f"
 dependencies = [
  "indexmap",
  "itoa",
@@ -2130,6 +2130,10 @@ name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
+
+[[package]]
+name = "xtask"
+version = "0.1.0"
 
 [[package]]
 name = "xxhash-rust"
