@@ -18,11 +18,11 @@ export const PALETTE = [
   '#64748B', // slate
 ];
 
-const GEO_NAMES = ['segment', 'line', 'ray', 'vector', 'circle', 'polygon', 'rotate', 'translate', 'reflect', 'scale', 'midpoint'];
+const GEO_NAMES = ['segment', 'line', 'ray', 'vector', 'circle', 'polygon', 'rotate', 'translate', 'reflect', 'scale', 'midpoint', 'intersection'];
 const GEO_CANON = {
   segment: 'Segment', line: 'Line', ray: 'Ray', vector: 'Vector', circle: 'Circle',
   polygon: 'Polygon', rotate: 'Rotate', translate: 'Translate', reflect: 'Reflect',
-  scale: 'Scale', midpoint: 'Midpoint',
+  scale: 'Scale', midpoint: 'Midpoint', intersection: 'Intersection',
 };
 
 let uidCounter = 0;
@@ -182,6 +182,65 @@ function geometryMeta(obj) {
     case 'ray': return 'ray';
     default: return '';
   }
+}
+
+function cross2v(a, b) { return a.x * b.y - a.y * b.x; }
+function lineParamAllowed(kind, t) {
+  if (kind === 'segment') return t >= -1e-9 && t <= 1 + 1e-9;
+  if (kind === 'ray') return t >= -1e-9;
+  return true;
+}
+function intersectObjects(o1, o2) {
+  const isLine = (o) => o && ['line', 'segment', 'ray'].includes(o.type);
+  const isCircle = (o) => o && o.type === 'circle';
+  if (isLine(o1) && isLine(o2)) {
+    const p = o1.a, r = { x: o1.b.x - o1.a.x, y: o1.b.y - o1.a.y };
+    const q = o2.a, sv = { x: o2.b.x - o2.a.x, y: o2.b.y - o2.a.y };
+    const den = cross2v(r, sv);
+    if (Math.abs(den) < 1e-10) throw new MathError('These lines are parallel — they do not intersect.');
+    const qp = { x: q.x - p.x, y: q.y - p.y };
+    const t = cross2v(qp, sv) / den;
+    const u = cross2v(qp, r) / den;
+    if (!lineParamAllowed(o1.type, t) || !lineParamAllowed(o2.type, u)) {
+      throw new MathError('The segments/rays do not meet inside their allowed range.');
+    }
+    return P(p.x + r.x * t, p.y + r.y * t);
+  }
+  if ((isLine(o1) && isCircle(o2)) || (isCircle(o1) && isLine(o2))) {
+    const line = isLine(o1) ? o1 : o2;
+    const circ = isCircle(o1) ? o1 : o2;
+    const p = line.a;
+    const r = { x: line.b.x - line.a.x, y: line.b.y - line.a.y };
+    const fx = p.x - circ.c.x, fy = p.y - circ.c.y;
+    const A = r.x * r.x + r.y * r.y;
+    if (A < 1e-12) throw new MathError('The line needs two different points.');
+    const B = 2 * (fx * r.x + fy * r.y);
+    const C = fx * fx + fy * fy - circ.r * circ.r;
+    const disc = B * B - 4 * A * C;
+    if (disc < -1e-9) throw new MathError('The line and circle do not intersect.');
+    const sq = Math.sqrt(Math.max(0, disc));
+    const ts = [(-B - sq) / (2 * A), (-B + sq) / (2 * A)].filter((t) => lineParamAllowed(line.type, t)).sort((a, b) => a - b);
+    if (!ts.length) throw new MathError('The segment/ray does not meet the circle.');
+    const t = ts[0];
+    return P(p.x + r.x * t, p.y + r.y * t);
+  }
+  if (isCircle(o1) && isCircle(o2)) {
+    const c1 = o1.c, c2 = o2.c, r1 = o1.r, r2 = o2.r;
+    const dx = c2.x - c1.x, dy = c2.y - c1.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 1e-9) throw new MathError('Concentric circles do not have isolated intersection points.');
+    if (d > r1 + r2 + 1e-9 || d < Math.abs(r1 - r2) - 1e-9) throw new MathError('The circles do not intersect.');
+    const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+    const h2 = r1 * r1 - a * a;
+    const mx = c1.x + (a * dx) / d, my = c1.y + (a * dy) / d;
+    if (h2 <= 1e-12) return P(mx, my);
+    const h = Math.sqrt(h2);
+    const rx = (-dy * h) / d, ry = (dx * h) / d;
+    const pA = P(mx + rx, my + ry), pB = P(mx - rx, my - ry);
+    // Deterministic pick: leftmost, then lowest point.
+    return (pA.x < pB.x - 1e-9 || (Math.abs(pA.x - pB.x) <= 1e-9 && pA.y <= pB.y)) ? pA : pB;
+  }
+  throw new MathError('Intersection() expects lines, segments, rays or circles.');
 }
 
 // ---------------------------------------------------------------------------
@@ -552,6 +611,10 @@ export class MathWorld {
           const a = asPoint(evalArg(args[0]), 'two points');
           const b = asPoint(evalArg(args[1]), 'two points');
           return P((a.x + b.x) / 2, (a.y + b.y) / 2);
+        }
+        case 'intersection': {
+          need(2);
+          return intersectObjects(evalArg(args[0]), evalArg(args[1]));
         }
         case 'circle': {
           need(2);

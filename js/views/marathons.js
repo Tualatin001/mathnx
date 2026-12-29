@@ -1,11 +1,12 @@
 /**
  * Marathon Arena — streamlined five-minute algorithm blitzes.
  *
- * Flow: every answer field is bound to a letter (A, B, C, …), answers
- * auto-check on a fresh task as soon as every field holds a complete number, a
- * miss pauses auto-check so the student edits and presses Enter; a miss shows a
- * vivid hint without skipping the task, and the second miss reveals the worked
- * solution while the task stays open. The side panel is an interactive
+ * Flow: answer fields are bound in layout order to QWERTY keys (Q, W, E, …;
+ * digit row aliases 1, 2, 3, …) and empty cells count as 0. Auto-check waits
+ * while the typed text is still a plausible prefix of the answer, then fires
+ * once it is correct or the initial symbols are already wrong. A miss pauses
+ * auto-check so the student edits and presses Enter; a miss shows a vivid hint
+ * without skipping the task, and the second miss reveals the worked solution. The side panel is an interactive
  * playbook (Example · Formulas · Algorithm · Refs) paged with PageUp/PageDown.
  * All task generation, grading and summaries are handled by the Rust backend.
  */
@@ -17,6 +18,10 @@ import { esc, toast, openModal, closeModal, isModalOpen } from '../ui.js';
 import {
   BLITZ_META, BLITZ_MODE_IDS, getBlitzData, saveBlitzRun, formatDurationLabel,
 } from '../arena-store.js';
+import {
+  FIELD_KEYS, fieldKeyFor, fieldKeyLabel, fieldIndexForKey,
+  multiAutoState, expectedFromPrefixes, normalizeNumericText,
+} from '../quiz/answer-guide.js';
 
 export const DURATIONS = [
   { secs: 180, label: '3:00', name: 'Sprint' },
@@ -26,8 +31,7 @@ export const DURATIONS = [
 
 const TIER_NAMES = ['Foundation', 'Flow', 'Overdrive'];
 const TIER_STEPS = [1, 2, 3];
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const AUTO_CHECK_MS = 320;
+const AUTO_CHECK_MS = 600;
 const COMPLETE_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(\/[+-]?\d+(\.\d*)?)?$/;
 
 // ===========================================================================
@@ -403,10 +407,22 @@ function matrixHTML(matrix, kind = 'square') {
   return `<span class="tmat ${cls}"><span class="tmat-bracket left"></span><span class="tmat-grid" style="grid-template-columns:repeat(${cols},auto)">${matrix.flat().map((v) => `<span>${fmtInt(v)}</span>`).join('')}</span><span class="tmat-bracket right"></span></span>`;
 }
 function vectorColumnHTML(v) {
-  return `<span class="tmat is-square tvec"><span class="tmat-bracket left"></span><span class="tmat-grid" style="grid-template-columns:auto">${v.map((x) => `<span>${fmtInt(x)}</span>`).join('')}</span><span class="tmat-bracket right"></span></span>`;
+  return `<span class="tmat is-square tvec"><span class="tmat-bracket left"></span><span class="tmat-grid" style="grid-template-columns:auto">${(v || []).map((x) => `<span>${fmtInt(x)}</span>`).join('')}</span><span class="tmat-bracket right"></span></span>`;
 }
 function vectorRowHTML(v) {
   return `<span class="trow">(${v.map(fmtInt).join(', ')})</span>`;
+}
+function tokenTrayHTML(task) {
+  const tokens = task?.data?.tokens;
+  if (!Array.isArray(tokens) || !tokens.length) return '';
+  return `<div class="ans-token-tray" data-token-tray aria-label="Drag a value into an answer cell">
+    <span class="ans-token-label">Drag or tap a value</span>
+    <div class="ans-tokens">${tokens.map((tok) => {
+      const v = String(tok);
+      const shown = v.replace(/^-/, '−').replace(/\//g, '/');
+      return `<button type="button" class="ans-token" draggable="true" data-token="${esc(v)}" title="Drag to a cell or click to fill">${esc(shown)}</button>`;
+    }).join('')}</div>
+  </div>`;
 }
 function systemRowsHTML(task) {
   const vars = task.answer_shape.labels || ['x', 'y'];
@@ -420,7 +436,7 @@ function systemRowsHTML(task) {
       else lhs += (coef < 0 ? ' − ' : ' + ') + term;
     });
     if (!lhs) lhs = '0';
-    return `<div class="sys-row"><span class="sys-lhs">${lhs}</span><span class="sys-eq">=</span><span class="sys-rhs">${fmtInt(task.data.rhs[ri])}</span></div>`;
+    return `<div class="sys-row is-draggable" draggable="true" data-row-index="${ri}" title="Drag to reorder rows for elimination"><span class="sys-lhs">${lhs}</span><span class="sys-eq">=</span><span class="sys-rhs">${fmtInt(task.data.rhs[ri])}</span></div>`;
   }).join('');
 }
 function quatText(q) {
@@ -443,13 +459,17 @@ function taskDisplayHTML(task) {
     case 'det2': case 'det3': case 'det4':
       return `<div class="expr-line"><span class="expr-prefix">det</span>${matrixHTML(d.matrix, 'bars')}</div>`;
     case 'scalar_vec':
-      return `<div class="expr-line"><span class="expr-num">${fmtInt(d.scalar)}</span><span class="expr-op">·</span>${vectorRowHTML(d.vector)}</div>`;
+      return `<div class="expr-line expr-vector-op"><span class="expr-num">${fmtInt(d.scalar)}</span><span class="expr-op">·</span>${vectorColumnHTML(d.vector)}</div>`;
     case 'dot':
-      return `<div class="expr-line">${vectorRowHTML(d.u)}<span class="expr-op">·</span>${vectorRowHTML(d.v)}</div>`;
+      return `<div class="expr-line expr-vector-op">${vectorColumnHTML(d.u)}<span class="expr-op">·</span>${vectorColumnHTML(d.v)}</div>`;
     case 'cross':
-      return `<div class="expr-line">${vectorRowHTML(d.u)}<span class="expr-op">×</span>${vectorRowHTML(d.v)}</div>`;
+      return `<div class="expr-line expr-vector-op">${vectorColumnHTML(d.u)}<span class="expr-op">×</span>${vectorColumnHTML(d.v)}</div>`;
+    case 'vec_add':
+      return `<div class="expr-line expr-vector-op">${vectorColumnHTML(d.u)}<span class="expr-op">+</span>${vectorColumnHTML(d.v)}</div>`;
+    case 'vec_sub':
+      return `<div class="expr-line expr-vector-op">${vectorColumnHTML(d.u)}<span class="expr-op">−</span>${vectorColumnHTML(d.v)}</div>`;
     case 'matvec':
-      return `<div class="expr-line">${matrixHTML(d.matrix)}<span class="expr-op">·</span>${vectorColumnHTML(d.vector)}</div>`;
+      return `<div class="expr-line expr-vector-op">${matrixHTML(d.matrix)}<span class="expr-op">·</span>${vectorColumnHTML(d.vector)}</div>`;
     case 'matmul':
       return `<div class="expr-line">${matrixHTML(d.a)}<span class="expr-op">·</span>${matrixHTML(d.b)}</div>`;
     case 'arithmetic':
@@ -475,22 +495,22 @@ function taskDisplayHTML(task) {
 }
 
 function inputHTML(idx, extraClass, ariaLabel) {
-  const letter = LETTERS[idx] || '?';
-  return `<input class="blitz-input ${extraClass}" data-idx="${idx}" data-letter="${letter}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="${esc(ariaLabel)} (shortcut ${letter})">`;
+  const key = fieldKeyFor(idx);
+  return `<input class="blitz-input ${extraClass}" data-idx="${idx}" data-key="${key}" data-letter="${key}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="${esc(ariaLabel)} (shortcut ${fieldKeyLabel(idx)})">`;
 }
 
 function answerAreaHTML(task) {
   const sh = task.answer_shape || { type: 'scalar' };
   if (sh.type === 'scalar') {
-    return `<div class="ans-scalar"><span class="ans-eq">=</span><span class="ans-field-wrap"><span class="field-key">A</span>${inputHTML(0, 'ans-scalar-input', task.fields?.[0] || 'Answer')}</span></div>`;
+    return `<div class="ans-scalar"><span class="ans-eq">=</span><span class="ans-field-wrap"><span class="field-key">${fieldKeyFor(0)}</span>${inputHTML(0, 'ans-scalar-input', task.fields?.[0] || 'Answer')}</span></div>`;
   }
   if (sh.type === 'vector') {
     const labels = sh.labels || task.fields || [];
-    return `<div class="ans-line"><span class="ans-eq">=</span><span class="tmat ans-bracket-wrap is-square"><span class="tmat-bracket left"></span><span class="ans-vec-fields">${labels.map((lab, i) => `<span class="ans-field-label">${esc(lab)}</span><span class="ans-field-wrap"><span class="field-key">${LETTERS[i]}</span>${inputHTML(i, 'ans-cell', task.fields[i] || lab)}</span>`).join('')}</span><span class="tmat-bracket right"></span></span></div>`;
+    return `<div class="ans-line"><span class="ans-eq">=</span><span class="tmat ans-bracket-wrap is-square"><span class="tmat-bracket left"></span><span class="ans-vec-fields">${labels.map((lab, i) => `<span class="ans-vec-row"><span class="ans-field-label">${esc(lab)}</span><span class="ans-field-wrap"><span class="field-key">${fieldKeyFor(i)}</span>${inputHTML(i, 'ans-cell', task.fields[i] || lab)}</span></span>`).join('')}</span><span class="tmat-bracket right"></span></span></div>`;
   }
   const rows = sh.rows || 1;
   const cols = sh.cols || 1;
-  const inputs = Array.from({ length: rows * cols }, (_, i) => `<span class="ans-field-wrap"><span class="field-key">${LETTERS[i]}</span>${inputHTML(i, 'ans-cell', task.fields[i] || `entry ${i + 1}`)}</span>`).join('');
+  const inputs = Array.from({ length: rows * cols }, (_, i) => `<span class="ans-field-wrap"><span class="field-key">${fieldKeyFor(i)}</span>${inputHTML(i, 'ans-cell', task.fields[i] || `entry ${i + 1}`)}</span>`).join('');
   return `<div class="ans-line"><span class="ans-eq">=</span><span class="tmat ans-bracket-wrap is-square"><span class="tmat-bracket left"></span><span class="ans-grid" style="grid-template-columns:repeat(${cols},auto)">${inputs}</span><span class="tmat-bracket right"></span></span></div>`;
 }
 
@@ -544,7 +564,7 @@ export function mountMarathons(root, ctx) {
           <div class="arena-hero-copy">
             <div class="eyebrow light"><span class="eyebrow-dot"></span>MARATHON ARENA</div>
             <h1>Five minutes.<br><em>Full focus.</em></h1>
-            <p>Streamlined algorithm blitzes for speed and operative thinking. Fields auto-check the moment they are complete on the first try; a miss gives a vivid hint and keeps the task open until you edit and press Enter to solve it. Two correct first-try answers climb a tier, every solved task lights the momentum rail, and the Rust engine grades instantly.</p>
+            <p>Streamlined algorithm blitzes for speed and operative thinking. Smart auto-check waits while your text is still a correct prefix, then checks; a miss gives a vivid method hint and keeps the task open until you edit and press Enter. Press H for a hint, drag tile values into cells, or drag Gauss rows to reorder them. Two correct first-try answers climb a tier, every solved task lights the momentum rail, and the Rust engine grades instantly.</p>
             <div class="arena-hero-actions">
               <button class="btn btn-primary btn-lg" data-start="gauss">${icon('play', 15)} Start ${activeDuration.label} Gauss Blitz</button>
               <button class="btn btn-ghost-light btn-lg" id="arena-exams-btn">${icon('trophy', 16)} Exam Hall ${icon('arrowRight', 14)}</button>
@@ -609,8 +629,8 @@ export function mountMarathons(root, ctx) {
             <div class="eyebrow">HOW A BLITZ WORKS</div>
             <h3>Type. Auto-check. Fix. Flow.</h3>
             <div class="how-steps">
-              <div><span class="how-num">1</span><div><strong>Fields are bound to letters</strong><p>Every answer cell wears a letter badge (A, B, C, …). Press the letter to jump to and select that cell, or just Tab between cells. Type the value — the answer auto-checks 0.3 s after every cell is complete, or press Enter immediately.</p></div></div>
-              <div><span class="how-num">2</span><div><strong>A miss is a hint, not a skip</strong><p>The task stays open. You get a vivid method hint right on the card; auto-check pauses after a miss, so edit your answer and press Enter. A second miss unlocks the full worked answer while the task still waits for you. First-try solves earn full XP and build combo; retry solves earn +5 XP.</p></div></div>
+              <div><span class="how-num">1</span><div><strong>Fields bound in QWERTY order</strong><p>Every cell wears a key badge — Q, W, E, R, … (or the digit row 1, 2, 3, …) in layout order. Press the key to jump to and select that cell, or Tab between cells. Empty cells count as 0. Auto-check waits while you are still typing a correct prefix, then checks automatically (or press Enter immediately).</p></div></div>
+              <div><span class="how-num">2</span><div><strong>A miss is a hint, not a skip</strong><p>The task stays open. You get a vivid method hint right on the card (click Need a hint? or press H anytime); auto-check pauses after a miss, so edit your answer and press Enter. A second miss unlocks the full worked answer while the task still waits for you. First-try solves earn full XP and build combo; retry solves earn +5 XP.</p></div></div>
               <div><span class="how-num">3</span><div><strong>Playbook at your side</strong><p>The side panel pages through a worked Example, Formulas, an Algorithm and References for the current mode. Click the tabs or press <kbd>PageDown</kbd> / <kbd>PageUp</kbd>. Two correct first-try solves climb a tier; solved tasks light the momentum rail.</p></div></div>
             </div>
           </section>
@@ -735,6 +755,7 @@ export function mountMarathons(root, ctx) {
       phase: 'answering',
       editablePhase: 'answering',
       editedSinceMiss: false,
+      hintOpen: false,
       ended: false,
       destroyed: false,
       timeline: Array.isArray(restored?.timeline) ? restored.timeline : [],
@@ -805,7 +826,8 @@ export function mountMarathons(root, ctx) {
               <div class="tempo-foot"><span id="side-avg-time">avg —</span><span id="side-best-combo">best combo ×0</span></div>
             </section>
             <div class="side-keys">
-              <span><kbd>A</kbd>–<kbd>F</kbd> jump to field</span>
+              <span><kbd>Q</kbd>–<kbd>Y</kbd> or <kbd>1</kbd>–<kbd>6</kbd> field</span>
+              <span><kbd>H</kbd> hint</span>
               <span><kbd>Enter</kbd> check / next</span>
               <span><kbd>Tab</kbd> next cell</span>
               <span><kbd>PgUp</kbd><kbd>PgDn</kbd> playbook</span>
@@ -831,7 +853,9 @@ export function mountMarathons(root, ctx) {
       run.phase = ['answering', 'hint', 'success'].includes(restored.phase) ? restored.phase : 'answering';
       run.editablePhase = ['answering', 'hint'].includes(restored.editablePhase) ? restored.editablePhase : run.phase;
       run.editedSinceMiss = Boolean(restored.editedSinceMiss);
+      run.hintOpen = Boolean(restored.hintOpen);
       run.nextTask = restored.nextTask || null;
+      if (run.hintOpen) refreshHintUI();
       if (restored.feedback && fbEl) {
         fbEl.hidden = false;
         fbEl.className = restored.feedback.className || 'blitz-feedback';
@@ -873,6 +897,7 @@ export function mountMarathons(root, ctx) {
       phase: run.phase,
       editablePhase: run.editablePhase,
       editedSinceMiss: Boolean(run.editedSinceMiss),
+      hintOpen: Boolean(run.hintOpen),
       timeline: run.timeline,
       solvedTimeline: run.solvedTimeline,
       missMapEntries: [...run.missMap.entries()],
@@ -1037,6 +1062,140 @@ export function mountMarathons(root, ctx) {
     if (label) label.textContent = text;
   }
 
+  function expectedValuesForTask(task) {
+    return expectedFromPrefixes(task?.answer_prefixes);
+  }
+
+  function autoStateForInputs(inputs) {
+    const raws = inputs.map((inp) => inp.value.trim());
+    if (!raws.length) return 'empty';
+    const expected = expectedValuesForTask(run?.task);
+    if (expected && expected.length === raws.length) return multiAutoState(raws, expected).state;
+    // Fallback for older snapshots without answer guides: never fail while the
+    // text is an unfinished number token; empty cells count as zero.
+    if (raws.every((v) => !v)) return 'empty';
+    if (raws.some((v) => v !== '' && !isCompleteNumber(v))) return 'pending';
+    if (raws.some((v) => /[+\-./]$/.test(v))) return 'pending';
+    return 'ready';
+  }
+
+  function refreshHintUI() {
+    const card = root.querySelector('#blitz-card');
+    if (!card || !run) return;
+    const btn = card.querySelector('#blitz-hint-btn');
+    const box = card.querySelector('#blitz-hint');
+    if (btn) {
+      btn.innerHTML = `${icon('bulb', 14)} ${run.hintOpen ? 'Hide hint' : 'Need a hint?'} <kbd>H</kbd>`;
+      btn.classList.toggle('is-active', Boolean(run.hintOpen));
+      btn.setAttribute('aria-expanded', String(Boolean(run.hintOpen)));
+    }
+    if (box) {
+      box.hidden = !run.hintOpen;
+      box.innerHTML = run.hintOpen
+        ? `<span class="blitz-hint-ico">${icon('bulb', 15)}</span><span>${esc(run.task?.hint || 'No hint for this task.')}</span>`
+        : '';
+    }
+  }
+
+  function toggleHint() {
+    if (!run || run.ended || !run.task) return;
+    if (!['answering', 'hint', 'checking'].includes(run.phase)) return;
+    run.hintOpen = !run.hintOpen;
+    refreshHintUI();
+    persistRun();
+  }
+
+  function setupRowDrag(card) {
+    const rows = [...card.querySelectorAll('.sys-row.is-draggable')];
+    if (!rows.length || !run?.task?.data?.matrix) return;
+    let fromIndex = null;
+    const clearTargets = () => rows.forEach((r) => r.classList.remove('is-drop-target'));
+    rows.forEach((row) => {
+      row.addEventListener('dragstart', (e) => {
+        fromIndex = Number(row.dataset.rowIndex);
+        row.classList.add('is-dragging');
+        if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', `row:${fromIndex}`); }
+      });
+      row.addEventListener('dragend', () => {
+        row.classList.remove('is-dragging');
+        clearTargets();
+      });
+      row.addEventListener('dragover', (e) => {
+        if (fromIndex == null) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        row.classList.add('is-drop-target');
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('is-drop-target'));
+      row.addEventListener('drop', (e) => {
+        if (fromIndex == null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const toIndex = Number(row.dataset.rowIndex);
+        clearTargets();
+        const from = fromIndex;
+        fromIndex = null;
+        if (!Number.isInteger(from) || !Number.isInteger(toIndex) || from === toIndex) return;
+        const data = run.task.data;
+        const movedRow = data.matrix.splice(from, 1)[0];
+        const movedRhs = data.rhs.splice(from, 1)[0];
+        data.matrix.splice(toIndex, 0, movedRow);
+        data.rhs.splice(toIndex, 0, movedRhs);
+        refreshTaskDisplay();
+        persistRun();
+      });
+    });
+  }
+
+  function refreshTaskDisplay() {
+    const card = root.querySelector('#blitz-card');
+    if (!card || !run) return;
+    const display = card.querySelector('.task-display');
+    if (display) display.innerHTML = taskDisplayHTML(run.task);
+    setupRowDrag(card);
+  }
+
+  function setupTokensAndDrops(card, inputs) {
+    const dropValue = (inp, rawValue) => {
+      const value = String(rawValue ?? '');
+      if (!value || !inp || inp.disabled) return;
+      inp.value = value;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      try { inp.focus({ preventScroll: true }); } catch { inp.focus(); }
+    };
+    inputs.forEach((inp) => {
+      inp.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        inp.classList.add('is-drop-target');
+      });
+      inp.addEventListener('dragleave', () => inp.classList.remove('is-drop-target'));
+      inp.addEventListener('drop', (e) => {
+        e.preventDefault();
+        inp.classList.remove('is-drop-target');
+        dropValue(inp, e.dataTransfer?.getData('text/plain') || '');
+      });
+    });
+    card.querySelectorAll('.ans-token').forEach((btn) => {
+      btn.addEventListener('dragstart', (e) => {
+        const value = btn.dataset.token || '';
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'copy';
+          e.dataTransfer.setData('text/plain', value);
+        }
+        btn.classList.add('is-dragging');
+      });
+      btn.addEventListener('dragend', () => btn.classList.remove('is-dragging'));
+      btn.addEventListener('click', () => {
+        const active = document.activeElement;
+        const all = getInputs();
+        let target = all.includes(active) ? active : null;
+        if (!target) target = all.find((inp) => !inp.value.trim()) || all[0] || null;
+        dropValue(target, btn.dataset.token || '');
+      });
+    });
+  }
+
   function showTask(task) {
     if (!run) return;
     if (run.autoTimer) { clearTimeout(run.autoTimer); run.autoTimer = null; }
@@ -1046,6 +1205,7 @@ export function mountMarathons(root, ctx) {
     run.phase = 'answering';
     run.editablePhase = 'answering';
     run.editedSinceMiss = false;
+    run.hintOpen = false;
     run.nextTask = null;
     run.nextTaskPreview = null;
     const card = root.querySelector('#blitz-card');
@@ -1056,8 +1216,8 @@ export function mountMarathons(root, ctx) {
     const seq = run.stats.solved + 1;
     const fieldCount = (task.answer_shape?.type === 'scalar') ? 1 : (task.answer_shape?.type === 'vector' ? (task.fields?.length || 0) : (task.answer_shape?.rows * task.answer_shape?.cols));
     const fieldHint = fieldCount > 1
-      ? `Letters ${LETTERS[0]}–${LETTERS[Math.max(0, fieldCount - 1)]} jump to a cell · Tab moves · auto-checks when all are filled`
-      : 'Type the value — auto-checks when complete (or press Enter)';
+      ? `Keys ${fieldKeyFor(0)}–${fieldKeyFor(fieldCount - 1)} or 1–${Math.min(9, fieldCount)} jump · empty cells = 0 · H hint`
+      : 'Type the value (empty = 0) · H hint';
     card.innerHTML = `
       <div class="task-head">
         <div>
@@ -1070,12 +1230,13 @@ export function mountMarathons(root, ctx) {
       </div>
       <div class="task-display">${taskDisplayHTML(task)}</div>
       <form class="blitz-form" id="blitz-form" autocomplete="off" novalidate>
-        <div class="ans-row">${answerAreaHTML(task)}</div>
+        <div class="ans-row">${answerAreaHTML(task)}${tokenTrayHTML(task)}</div>
         <div class="blitz-autoline is-idle" id="blitz-autoline">
           <span class="auto-dot"></span>
           <span class="auto-text">${esc(fieldHint)}</span>
         </div>
       </form>
+      ${task.hint ? `<div class="blitz-hint-row"><button type="button" class="quiz-hint-btn" id="blitz-hint-btn" aria-expanded="false"></button></div><div class="blitz-hint-box" id="blitz-hint" role="note" hidden></div>` : ''}
       <div class="blitz-feedback" id="blitz-feedback" hidden></div>
     `;
     const form = card.querySelector('#blitz-form');
@@ -1091,7 +1252,7 @@ export function mountMarathons(root, ctx) {
         if (run && run.phase === 'hint') {
           run.editedSinceMiss = true;
           clearAutoCheck();
-          setAutoLine('hintstate', allFieldsComplete()
+          setAutoLine('hintstate', autoStateForInputs(getInputs()) === 'ready'
             ? 'Edited — press Enter to check (auto-check paused after a miss)'
             : 'Edit your answer, then press Enter to check (auto-check paused after a miss)');
         } else if (run && run.phase === 'answering') scheduleAutoCheck();
@@ -1107,6 +1268,10 @@ export function mountMarathons(root, ctx) {
         }
       });
     });
+    setupTokensAndDrops(card, inputs);
+    setupRowDrag(card);
+    card.querySelector('#blitz-hint-btn')?.addEventListener('click', () => toggleHint());
+    refreshHintUI();
     setTimeout(() => {
       if (run && !run.ended && (run.phase === 'answering' || run.phase === 'hint')) inputs[0]?.focus({ preventScroll: true });
     }, 20);
@@ -1123,7 +1288,7 @@ export function mountMarathons(root, ctx) {
   function allFieldsComplete() {
     const inputs = getInputs();
     if (!inputs.length) return false;
-    return inputs.every((inp) => isCompleteNumber(inp.value));
+    return autoStateForInputs(inputs) === 'ready';
   }
 
   function clearAutoCheck() {
@@ -1139,20 +1304,28 @@ export function mountMarathons(root, ctx) {
       return;
     }
     clearAutoCheck();
-    if (allFieldsComplete()) {
-      setAutoLine('arming', `Complete — checking in ${(AUTO_CHECK_MS / 1000).toFixed(1)}s · press Enter now`);
-      run.autoTimer = setTimeout(() => {
-        run.autoTimer = null;
-        if (run && !run.ended && run.phase === 'answering' && allFieldsComplete()) submitAnswer(true);
-      }, AUTO_CHECK_MS);
-    } else {
-      const inputs = getInputs();
-      const empty = inputs.filter((i) => !i.value.trim()).length;
-      const partial = inputs.length - empty;
+    const inputs = getInputs();
+    const state = autoStateForInputs(inputs);
+    if (state === 'empty') {
       setAutoLine('idle', inputs.length > 1
-        ? `${partial} of ${inputs.length} cells filled — auto-checks when all are complete · letters ${LETTERS[0]}–${LETTERS[inputs.length - 1]} jump`
-        : 'Type the value — auto-checks when complete (or press Enter)');
+        ? `Keys ${fieldKeyFor(0)}–${fieldKeyFor(inputs.length - 1)} or 1–${Math.min(9, inputs.length)} jump · empty cells = 0 · H hint`
+        : 'Type the value (empty = 0) · H hint');
+      return;
     }
+    if (state === 'pending') {
+      // Still matches the initial symbols of a correct answer (or a nonzero
+      // cell is not filled yet): never fail in the middle of typing.
+      const empty = inputs.filter((i) => !i.value.trim()).length;
+      setAutoLine('idle', inputs.length > 1
+        ? `Keep typing… ${inputs.length - empty} of ${inputs.length} cells filled · empty cells = 0`
+        : 'Keep typing… empty = 0 · Enter checks');
+      return;
+    }
+    setAutoLine('arming', `Ready — checking in ${(AUTO_CHECK_MS / 1000).toFixed(1)}s · press Enter now`);
+    run.autoTimer = setTimeout(() => {
+      run.autoTimer = null;
+      if (run && !run.ended && run.phase === 'answering' && autoStateForInputs(getInputs()) === 'ready') submitAnswer(true);
+    }, AUTO_CHECK_MS);
   }
 
   async function submitAnswer(auto = false) {
@@ -1166,8 +1339,8 @@ export function mountMarathons(root, ctx) {
       focusField(0);
       return;
     }
-    const values = inputs.map((i) => i.value.trim());
-    const invalidIdx = values.findIndex((v) => !isCompleteNumber(v));
+    const rawValues = inputs.map((i) => i.value.trim());
+    const invalidIdx = rawValues.findIndex((v) => v !== '' && !isCompleteNumber(v));
     if (invalidIdx >= 0) {
       inputs.forEach((inp, i) => {
         inp.classList.toggle('is-invalid', i === invalidIdx);
@@ -1176,9 +1349,10 @@ export function mountMarathons(root, ctx) {
       setAutoLine('idle', 'Finish that number first — auto-check will resume.');
       return;
     }
-    const answer = values;
+    // Empty cells assume value 0.
+    const answer = rawValues.map((v) => (v === '' ? '0' : v));
     run.phase = 'checking';
-    inputs.forEach((inp) => { inp.disabled = true; inp.classList.remove('is-invalid'); });
+    inputs.forEach((inp) => { inp.disabled = true; inp.classList.remove('is-invalid', 'is-drop-target'); });
     setAutoLine('checking', auto ? 'Auto-checking…' : 'Checking…');
     const elapsed = Math.max(1, Math.min(3_600_000, Math.round(performance.now() - run.taskShownAt)));
     try {
@@ -1542,6 +1716,13 @@ export function mountMarathons(root, ctx) {
       confirmExit();
       return;
     }
+    if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (run.task?.hint && ['answering', 'hint', 'checking'].includes(run.phase)) {
+        e.preventDefault();
+        toggleHint();
+      }
+      return;
+    }
     // Enter: check immediately (including inside any answer cell), or advance
     // after a correct answer. Controls keep their native Enter activation.
     if (e.key === 'Enter') {
@@ -1558,9 +1739,11 @@ export function mountMarathons(root, ctx) {
       }
       return;
     }
-    // Letter keys jump to the field bound to that letter (while editable)
-    if (['answering', 'hint'].includes(run.phase) && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z]$/.test(e.key)) {
-      const idx = LETTERS.indexOf(e.key.toUpperCase());
+    // Field keys follow QWERTY layout order (Q, W, E, R, …) with digit-row
+    // aliases 1, 2, 3, … . Digits stay literal while typing inside a cell.
+    if (['answering', 'hint'].includes(run.phase) && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z0-9]$/.test(e.key)) {
+      if (typing && /^[0-9]$/.test(e.key)) return;
+      const idx = fieldIndexForKey(e.key);
       const inputs = getInputs();
       if (idx >= 0 && idx < inputs.length) {
         e.preventDefault();

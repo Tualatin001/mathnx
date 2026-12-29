@@ -93,6 +93,27 @@ pub async fn api_post_yaml(path: &str, body: &str) -> Result<String, String> {
     Ok(resp.body)
 }
 
+/// Window-level keydown subscription that removes itself when dropped.
+pub struct KeySubscription {
+    window: web_sys::Window,
+    closure: wasm_bindgen::closure::Closure<dyn FnMut(web_sys::KeyboardEvent)>,
+}
+
+impl Drop for KeySubscription {
+    fn drop(&mut self) {
+        let _ = self
+            .window
+            .remove_event_listener_with_callback("keydown", self.closure.as_ref().unchecked_ref());
+    }
+}
+
+pub fn listen_keydown<F: FnMut(web_sys::KeyboardEvent) + 'static>(f: F) -> Option<KeySubscription> {
+    let window = web_sys::window()?;
+    let closure = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(f);
+    let _ = window.add_event_listener_with_callback("keydown", closure.as_ref().unchecked_ref());
+    Some(KeySubscription { window, closure })
+}
+
 /// Listen to cross-tab localStorage changes (used for YAML save multi-tab sync).
 pub fn on_storage_change<F: FnMut(Option<String>, Option<String>) + 'static>(mut f: F) {
     let Some(win) = web_sys::window() else {
@@ -105,6 +126,35 @@ pub fn on_storage_change<F: FnMut(Option<String>, Option<String>) + 'static>(mut
     );
     let _ = win.add_event_listener_with_callback("storage", closure.as_ref().unchecked_ref());
     closure.forget();
+}
+
+/// True when the currently focused element is an input/textarea (used so hotkeys
+/// do not hijack digits while the learner is typing a number).
+pub fn active_element_is_text_input() -> bool {
+    let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
+        return false;
+    };
+    let Some(el) = doc.active_element() else {
+        return false;
+    };
+    let tag = el.tag_name();
+    tag.eq_ignore_ascii_case("input") || tag.eq_ignore_ascii_case("textarea")
+}
+
+/// Focus the nth element matching a CSS selector (used by layout-order hotkeys).
+pub fn focus_nth(selector: &str, idx: usize) {
+    let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
+        return;
+    };
+    let Ok(list) = doc.query_selector_all(selector) else {
+        return;
+    };
+    let Some(node) = list.item(idx as u32) else {
+        return;
+    };
+    if let Some(el) = node.dyn_ref::<web_sys::HtmlElement>() {
+        let _ = el.focus();
+    }
 }
 
 pub fn today_string() -> String {

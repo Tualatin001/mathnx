@@ -19,6 +19,7 @@ import {
 import { TOPIC_BY_ID } from './banks.js';
 import { loadSession, saveSession, clearSession } from './session-store.js';
 import { enterFocus, leaveFocus } from '../focus.js';
+import { autoCheckState, normalizeNumericText } from './answer-guide.js';
 
 const LETTERS = 'ABCDEFGH';
 const AUTO_MS = 340;
@@ -302,11 +303,13 @@ export class QuizRunner {
 
   focusInput() {
     if (!this.current || this.current.type === 'choice' || this.state?.phase === 'success') return;
-    setTimeout(() => {
+    const apply = () => {
       if (this.destroyed) return;
       const inp = this.container.querySelector('.quiz-input');
       if (inp && !inp.disabled) { try { inp.focus({ preventScroll: true }); } catch { inp.focus(); } }
-    }, 25);
+    };
+    apply();
+    setTimeout(apply, 25);
   }
 
   renderRail() {
@@ -389,7 +392,7 @@ export class QuizRunner {
     if (st.phase !== 'success') {
       if (st.showSolution) quietTip = 'Enter to continue';
       else if (isChoice) quietTip = 'A–D choose';
-      else quietTip = `<span id="quiz-autoline">Enter to check</span>${hints.length ? ' · H hint' : ''}`;
+      else quietTip = `<span id="quiz-autoline">Enter to check</span>${hints.length ? ' · <b>H</b> hint' : ''}`;
     }
     const quietRow = (hintHTML || quietTip)
       ? `<div class="quiz-quiet-row">${hintHTML || '<span></span>'}<span class="quiz-quiet-tip">${quietTip}</span></div>`
@@ -506,7 +509,7 @@ export class QuizRunner {
   }
 
   scheduleAuto() {
-    if (!this.state || this.state.phase === 'success') return;
+    if (!this.state || this.state.phase === 'success' || this.state.showSolution) return;
     this.clearAuto();
     // Auto-check is a first-attempt convenience only. After a miss, edits wait
     // for the student's own Enter / Check action.
@@ -514,14 +517,21 @@ export class QuizRunner {
       this.updateAutoLine();
       return;
     }
-    if (!isCompleteNumber(this.state.raw)) {
+    const state = autoCheckState(this.current, this.state.raw);
+    if (state === 'empty') {
       this.updateAutoLine();
+      return;
+    }
+    if (state === 'pending') {
+      // Current symbols still match the start of the correct answer (or an
+      // unfinished "-", "1/" or "0.") — never fail in the middle of typing.
+      this.updateAutoLine('Keep typing…');
       return;
     }
     this.updateAutoLine('Checking…');
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
-      if (this.state && this.state.phase === 'answering' && this.state.attempts === 0 && isCompleteNumber(this.state.raw)) {
+      if (this.state && this.state.phase === 'answering' && this.state.attempts === 0 && autoCheckState(this.current, this.state.raw) === 'ready') {
         this.submitNumeric();
       }
     }, AUTO_MS);
@@ -535,9 +545,11 @@ export class QuizRunner {
       this.updateAutoLine('Edit, then Enter to check');
       return;
     }
-    const raw = String(this.state.raw || '').trim();
+    const rawInput = String(this.state.raw || '').trim();
+    // Empty fields assume value 0 when submitted explicitly (Enter/Check).
+    const raw = rawInput === '' ? '0' : rawInput;
     const parsed = parseNumericAnswer(raw);
-    if (!isCompleteNumber(raw) || parsed == null) {
+    if (normalizeNumericText(raw) === '' || parsed == null || !isCompleteNumber(raw)) {
       const inp = this.container.querySelector('.quiz-input');
       if (inp) { inp.classList.add('is-invalid'); inp.focus(); }
       this.updateAutoLine('Enter a number (integer, decimal or fraction).');
@@ -880,9 +892,11 @@ export class QuizRunner {
       }
       return;
     }
-    if ((e.key === 'h' || e.key === 'H') && st.phase !== 'success' && !typing && !onControl) {
+    if ((e.key === 'h' || e.key === 'H') && st.phase !== 'success' && !st.showSolution) {
       const hints = this.current.hints || [];
       if (st.hintsShown < hints.length) {
+        // Work even while the numeric answer input is focused (H is never a
+        // valid numeric character), and even if a button has focus.
         e.preventDefault();
         st.hintsShown += 1;
         this.renderQuestion();

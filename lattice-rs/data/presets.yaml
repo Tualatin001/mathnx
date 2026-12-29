@@ -769,3 +769,108 @@ presets:
     - 5
     line_width: 2
     point_radius: 5.5
+- id: construction
+  title: Draggable Construction
+  category: Geometry
+  blurb: Drag points, line and vector endpoints, circle centre and radius point — every intersection and coordinate formula updates live.
+  short: Draggable points, lines, vectors, a circle and live intersections with formulas that follow.
+  autoplay: false
+  view:
+    x_min: -5.2
+    x_max: 5.2
+    y_min: -4.2
+    y_max: 4.2
+  items:
+  - id: e70
+    text: A = (-3, -2)
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 6.5
+  - id: e71
+    text: B = (3, 2)
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 6.5
+  - id: e72
+    text: C = (-2.6, 2.3)
+    color: '#855CF8'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 6.5
+  - id: e73
+    text: D = (2.7, -1.7)
+    color: '#855CF8'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 6.5
+  - id: e74
+    text: O = (0, 0)
+    color: '#64748B'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e75
+    text: P = (2.2, 0)
+    color: '#E29212'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e76
+    text: Line1 = Line(A, B)
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.2
+    point_radius: 5.5
+  - id: e77
+    text: Line2 = Line(C, D)
+    color: '#855CF8'
+    hidden: false
+    dash: null
+    line_width: 2.2
+    point_radius: 5.5
+  - id: e78
+    text: Vec = Vector(C, D)
+    color: '#0E9E7B'
+    hidden: false
+    dash: null
+    line_width: 2.4
+    point_radius: 5.5
+  - id: e79
+    text: Circle1 = Circle(O, P)
+    color: '#3B63F6'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e80
+    text: Seg = Segment(A, C)
+    color: '#64748B'
+    hidden: false
+    dash:
+    - 4
+    - 5
+    line_width: 1.8
+    point_radius: 5.5
+  - id: e81
+    text: X = Intersection(Line1, Line2)
+    color: '#E29212'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 6.5
+  - id: e82
+    text: Y = Intersection(Line1, Circle1)
+    color: '#3B63F6'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5

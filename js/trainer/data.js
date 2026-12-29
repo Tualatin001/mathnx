@@ -293,14 +293,28 @@ export const SYSTEM_CHALLENGES = [
   },
   {
     id: 'rose', title: 'Counting petals',
-    tag: 'Polar rose · k = 3',
+    tag: 'Polar rose · k = 4',
     intro: 'A polar curve winds around the origin:',
-    formula: 'r = 3 cos(3θ)',
+    formula: 'r = 3 cos(4θ)',
     question: 'How many petals does this rose have?',
-    options: ['2', '3', '4', '6'],
-    correct: 1,
-    explanation: 'For r = a cos(kθ), an odd k gives exactly k petals; an even k gives 2k petals. Here k = 3, so the rose closes after 3 petals. Compare with the k = 4 recipe in the library, which has 8 petals.',
-    world: presetWorld('rose'), autoplay: false, lockSliders: true,
+    options: ['4', '6', '8', '16'],
+    correct: 2,
+    explanation: 'For r = a cos(kθ), an odd k gives exactly k petals, while an even k gives 2k petals because the negative-radius half-turn draws a second copy of each petal. Here k = 4 is even, so the rose shown has 2·4 = 8 petals and closes only after a full 0→2π angle sweep. (The k = 3 curve in the library closes after half a turn with 3 petals.)',
+    world: (() => {
+      const w = presetWorld('rose');
+      for (const it of w.items) {
+        if (/^a\s*=/.test(it.text)) {
+          it.text = 'a = 3';
+          if (it.slider) it.slider.value = 3;
+        }
+        if (/^k\s*=/.test(it.text)) {
+          it.text = 'k = 4';
+          if (it.slider) it.slider.value = 4;
+        }
+      }
+      return w;
+    })(),
+    autoplay: false, lockSliders: true,
   },
 ].map((c) => ({
   ...c,

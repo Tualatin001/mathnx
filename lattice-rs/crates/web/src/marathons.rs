@@ -9,6 +9,50 @@ use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
 use serde::{Deserialize, Serialize};
 
+const FIELD_KEYS: [char; 16] = [
+    'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'A', 'S', 'D', 'F', 'G', 'Z',
+];
+const FIELD_DIGITS: [char; 10] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+
+fn field_key_label(idx: usize) -> String {
+    let key = FIELD_KEYS.get(idx).copied().unwrap_or('?');
+    if let Some(d) = FIELD_DIGITS.get(idx) {
+        format!("{key}/{d}")
+    } else {
+        key.to_string()
+    }
+}
+
+fn field_index_for_key(key: &str) -> Option<usize> {
+    let ch = key.chars().next()?;
+    if key.chars().count() != 1 {
+        return None;
+    }
+    let up = ch.to_ascii_uppercase();
+    if let Some(i) = FIELD_KEYS.iter().position(|k| *k == up) {
+        return Some(i);
+    }
+    FIELD_DIGITS.iter().position(|k| *k == ch)
+}
+
+fn task_tokens(task: &BlitzTask) -> Vec<String> {
+    let Some(map) = task.data.as_mapping() else {
+        return Vec::new();
+    };
+    let Some(serde_yaml_ng::Value::Sequence(seq)) =
+        map.get(serde_yaml_ng::Value::String("tokens".into()))
+    else {
+        return Vec::new();
+    };
+    seq.iter()
+        .filter_map(|v| match v {
+            serde_yaml_ng::Value::String(s) => Some(s.clone()),
+            serde_yaml_ng::Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, Default)]
 #[serde(default)]
 pub(crate) struct AnswerShape {
@@ -30,6 +74,10 @@ pub(crate) struct BlitzTask {
     data: serde_yaml_ng::Value,
     answer_shape: AnswerShape,
     fields: Vec<String>,
+    #[serde(default)]
+    hint: String,
+    #[serde(default)]
+    answer_prefixes: Vec<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
@@ -584,6 +632,53 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
     let mut pb_idx = use_signal(|| 0usize);
     let mut checking = use_signal(|| false);
     let mut finished_once = use_signal(|| false);
+    let mut hint_open = use_signal(|| false);
+    let mut drag_token = use_signal(|| Option::<String>::None);
+
+    // Global keyboard shortcuts: H toggles the pre-answer hint; Q/W/E/R… (or
+    // the digit row) focuses answer fields in layout order.
+    let key_guard = use_hook(move || {
+        std::rc::Rc::new(api::listen_keydown(move |ev: web_sys::KeyboardEvent| {
+            if ev.ctrl_key() || ev.meta_key() || ev.alt_key() {
+                return;
+            }
+            let key = ev.key();
+            if key.eq_ignore_ascii_case("h") {
+                let has_hint = task
+                    .read()
+                    .as_ref()
+                    .map(|t| !t.hint.is_empty())
+                    .unwrap_or(false);
+                if has_hint {
+                    ev.prevent_default();
+                    hint_open.set(!hint_open());
+                }
+                return;
+            }
+            if key.chars().count() != 1 {
+                return;
+            }
+            let ch = key.chars().next().unwrap_or(' ');
+            if ch.is_ascii_digit() && api::active_element_is_text_input() {
+                return;
+            }
+            if let Some(i) = field_index_for_key(&key) {
+                let count = task
+                    .read()
+                    .as_ref()
+                    .map(|t| field_labels(t).len())
+                    .unwrap_or(0);
+                if i < count {
+                    ev.prevent_default();
+                    api::focus_nth(".blitz-run .blitz-field input", i);
+                }
+            }
+        }))
+    });
+    use_drop({
+        let guard = key_guard.clone();
+        move || drop(guard)
+    });
 
     // Persist in-progress blitz state for reload restoration (1 s timer buckets).
     let persist_key = session_key.clone();
@@ -690,7 +785,12 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
             let Some(sid) = session_id.read().clone() else {
                 return;
             };
-            let ans: Vec<String> = inputs.read().iter().map(|s| s.trim().to_string()).collect();
+            let n_fields = field_labels(&t).len();
+            let mut cur = inputs.read().clone();
+            if cur.len() < n_fields {
+                cur.resize(n_fields, String::new());
+            }
+            let ans: Vec<String> = cur.into_iter().map(|s| s.trim().to_string()).collect();
             if ans.is_empty() {
                 return;
             }
@@ -875,6 +975,10 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
     let field_count = labels.len();
     let submit_btn = submit.clone();
     let is_multi = field_count > 1;
+    let is_vector = t.answer_shape.kind == "vector";
+    let tokens = task_tokens(&t);
+    let hint_text = t.hint.clone();
+    let hint_visible = hint_open();
     let tier_hint = if st.level_streak > 0 {
         format!(
             "{} first-try solve(s) toward next tier",
@@ -923,32 +1027,136 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
                                 }
                             }
                         }
-                        div { class: "answer-row blitz-answer-row",
-                            for (fi, lab) in labels.iter().enumerate() {
-                                {
-                                    let val = vals.get(fi).cloned().unwrap_or_default();
-                                    let w = if is_multi { "72px" } else { "100%" };
-                                    rsx! {
-                                        label { class: "blitz-field",
-                                            span { class: "blitz-field-label", "{char::from(b'A' + fi as u8)} · {lab}" }
-                                            input {
-                                                class: "answer-input",
-                                                r#type: "text",
-                                                inputmode: "decimal",
-                                                autocomplete: "off",
-                                                style: "width:{w};",
-                                                value: "{val}",
-                                                oninput: move |e| {
-                                                    let mut v = inputs.read().clone();
-                                                    if v.len() <= fi { v.resize(fi + 1, String::new()); }
-                                                    v[fi] = e.value();
-                                                    inputs.set(v);
-                                                },
-                                                onkeydown: { let s = submit_rc.clone(); move |e: KeyboardEvent| { if e.key() == Key::Enter { e.prevent_default(); (s.borrow_mut())(); } } },
+                        if is_vector {
+                            div { class: "answer-row blitz-answer-row vector-answer-row",
+                                div { class: "vector-answer-bracket",
+                                    span { class: "vector-bracket left" }
+                                    div { class: "vector-answer-fields",
+                                        for (fi, lab) in labels.iter().enumerate() {
+                                            {
+                                                let val = vals.get(fi).cloned().unwrap_or_default();
+                                                let key_lab = field_key_label(fi);
+                                                let aria = format!("{} (field {})", lab, key_lab);
+                                                rsx! {
+                                                    label { class: "blitz-field vector-field",
+                                                        span { class: "blitz-field-label", title: "{aria}", "{key_lab} · {lab}" }
+                                                        input {
+                                                            class: "answer-input blitz-field-input",
+                                                            r#type: "text",
+                                                            inputmode: "decimal",
+                                                            autocomplete: "off",
+                                                            ondragover: move |e| { e.prevent_default(); },
+                                                            ondrop: move |e| {
+                                                                e.prevent_default();
+                                                                if let Some(val) = drag_token() {
+                                                                    let mut v = inputs.read().clone();
+                                                                    if v.len() <= fi { v.resize(fi + 1, String::new()); }
+                                                                    v[fi] = val;
+                                                                    inputs.set(v);
+                                                                }
+                                                            },
+                                                            value: "{val}",
+                                                            oninput: move |e| {
+                                                                let mut v = inputs.read().clone();
+                                                                if v.len() <= fi { v.resize(fi + 1, String::new()); }
+                                                                v[fi] = e.value();
+                                                                inputs.set(v);
+                                                            },
+                                                            onkeydown: { let s = submit_rc.clone(); move |e: KeyboardEvent| { if e.key() == Key::Enter { e.prevent_default(); (s.borrow_mut())(); } } },
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    span { class: "vector-bracket right" }
+                                }
+                            }
+                        } else {
+                            div { class: "answer-row blitz-answer-row",
+                                for (fi, lab) in labels.iter().enumerate() {
+                                    {
+                                        let val = vals.get(fi).cloned().unwrap_or_default();
+                                        let w = if is_multi { "72px" } else { "100%" };
+                                        let key_lab = field_key_label(fi);
+                                        rsx! {
+                                            label { class: "blitz-field",
+                                                span { class: "blitz-field-label", "{key_lab} · {lab}" }
+                                                input {
+                                                    class: "answer-input blitz-field-input",
+                                                    r#type: "text",
+                                                    inputmode: "decimal",
+                                                    autocomplete: "off",
+                                                    ondragover: move |e| { e.prevent_default(); },
+                                                    ondrop: move |e| {
+                                                        e.prevent_default();
+                                                        if let Some(val) = drag_token() {
+                                                            let mut v = inputs.read().clone();
+                                                            if v.len() <= fi { v.resize(fi + 1, String::new()); }
+                                                            v[fi] = val;
+                                                            inputs.set(v);
+                                                        }
+                                                    },
+                                                    style: "width:{w};",
+                                                    value: "{val}",
+                                                    oninput: move |e| {
+                                                        let mut v = inputs.read().clone();
+                                                        if v.len() <= fi { v.resize(fi + 1, String::new()); }
+                                                        v[fi] = e.value();
+                                                        inputs.set(v);
+                                                    },
+                                                    onkeydown: { let s = submit_rc.clone(); move |e: KeyboardEvent| { if e.key() == Key::Enter { e.prevent_default(); (s.borrow_mut())(); } } },
+                                                }
                                             }
                                         }
                                     }
                                 }
+                            }
+                        }
+                        if !tokens.is_empty() {
+                            div { class: "ans-token-tray",
+                                span { class: "ans-token-label", "Drag or tap a value tile (empty cells = 0)" }
+                                div { class: "ans-tokens",
+                                    for tok in tokens.iter() {
+                                        {
+                                            let tok_c = tok.clone();
+                                            let tok_drag = tok.clone();
+                                            let n_fields = field_count;
+                                            rsx! {
+                                                button {
+                                                    r#type: "button",
+                                                    class: "ans-token",
+                                                    draggable: "true",
+                                                    ondragstart: move |_| drag_token.set(Some(tok_drag.clone())),
+                                                    ondragend: move |_| drag_token.set(None),
+                                                    onclick: move |_| {
+                                                        let mut cur = inputs.read().clone();
+                                                        if cur.len() < n_fields { cur.resize(n_fields, String::new()); }
+                                                        let idx = cur.iter().position(|s| s.trim().is_empty()).unwrap_or(0);
+                                                        cur[idx] = tok_c.clone();
+                                                        inputs.set(cur);
+                                                    },
+                                                    "{tok}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if !hint_text.is_empty() {
+                            div { class: "blitz-hint-row",
+                                button {
+                                    r#type: "button",
+                                    class: if hint_visible { "quiz-hint-btn is-active" } else { "quiz-hint-btn" },
+                                    aria_expanded: "{hint_visible}",
+                                    onclick: move |_| hint_open.set(!hint_open()),
+                                    if hint_visible { "Hide hint" } else { "Need a hint?" }
+                                    kbd { "H" }
+                                }
+                            }
+                            if hint_visible {
+                                div { class: "blitz-hint-box", "{hint_text}" }
                             }
                         }
                         if !is_multi {
@@ -962,7 +1170,7 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
                         }
                         div { class: "quiet-row",
                             span {}
-                            span { class: "quiet-tip", if has_next { "Enter / Next to continue" } else { "Fields A–F · Enter checks" } }
+                            span { class: "quiet-tip", if has_next { "Enter / Next to continue" } else { "Keys Q–P / 1–0 focus fields · empty = 0 · H hint" } }
                         }
                         if let Some(f) = fb.clone() {
                             if f.correct {
@@ -980,6 +1188,7 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
                                                     let fl = field_labels(&nt);
                                                     inputs.set(vec![String::new(); fl.len()]);
                                                     feedback.set(None);
+                                                    hint_open.set(false);
                                                     task.set(Some(nt));
                                                 }
                                             }
@@ -1028,7 +1237,7 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
                     }
                     section { class: "side-card",
                         div { class: "eyebrow", "KEYS" }
-                        div { class: "muted small", "Enter checks · Enter advances · letter keys focus fields · Esc leaves" }
+                        div { class: "muted small", "Enter checks · Q/W/E/R… or 1/2/3… focus fields · H hint · empty cells = 0" }
                     }
                 }
             }

@@ -202,6 +202,8 @@ pub enum ShapeExpr {
     Polygon(Vec<PointExpr>),
     Circle(PointExpr, String),
     Segment(PointExpr, PointExpr),
+    Line(PointExpr, PointExpr),
+    Intersection(Box<ShapeExpr>, Box<ShapeExpr>),
     Rotate(Box<ShapeExpr>, String, PointExpr),
     Translate(Box<ShapeExpr>, String, String),
     Scale(Box<ShapeExpr>, String, PointExpr),
@@ -308,10 +310,30 @@ fn parse_shape(s: &str) -> Option<ShapeExpr> {
             parse_point_expr(&args[0]),
             normalize_expr(&args[1]),
         )),
-        "Segment" if args.len() == 2 => Some(ShapeExpr::Segment(
+        "Segment" | "Ray" | "Vector" if args.len() == 2 => Some(ShapeExpr::Segment(
             parse_point_expr(&args[0]),
             parse_point_expr(&args[1]),
         )),
+        "Line" if args.len() == 2 => Some(ShapeExpr::Line(
+            parse_point_expr(&args[0]),
+            parse_point_expr(&args[1]),
+        )),
+        "Intersection" if args.len() == 2 => {
+            let inner = |raw: &str| -> Option<ShapeExpr> {
+                let t = raw.trim();
+                if t.contains('(') {
+                    parse_shape(t)
+                } else if is_ident(t) {
+                    Some(ShapeExpr::Named(t.to_string()))
+                } else {
+                    None
+                }
+            };
+            Some(ShapeExpr::Intersection(
+                Box::new(inner(&args[0])?),
+                Box::new(inner(&args[1])?),
+            ))
+        }
         "Rotate" if args.len() == 3 => {
             let inner = if args[0].contains('(') {
                 parse_shape(&args[0])?
@@ -408,7 +430,10 @@ pub fn parse_line(item: &PresetItem) -> GraphLine {
         if let Some(shape) = parse_shape(&text) {
             line.kind = LineKind::Shape { name: None, shape };
         } else if let Some((name, _args)) = parse_call(&text) {
-            if name == "Circle" || name == "Segment" || name == "Polygon" {
+            if matches!(
+                name.as_str(),
+                "Circle" | "Segment" | "Line" | "Vector" | "Polygon" | "Intersection"
+            ) {
                 line.kind = LineKind::Shape {
                     name: None,
                     shape: parse_shape(&text).unwrap_or(ShapeExpr::Named(String::new())),
@@ -514,6 +539,127 @@ enum Geom {
     Polygon(Vec<(f64, f64)>),
     Circle { center: (f64, f64), r: f64 },
     Segment((f64, f64), (f64, f64)),
+    Line((f64, f64), (f64, f64)),
+    Point(f64, f64),
+}
+
+fn line_allowed(kind: &str, t: f64) -> bool {
+    match kind {
+        "segment" => (-1e-9..=1.0 + 1e-9).contains(&t),
+        "ray" => t >= -1e-9,
+        _ => true,
+    }
+}
+
+fn intersect_line_like(
+    a: (f64, f64),
+    b: (f64, f64),
+    ka: &str,
+    c: (f64, f64),
+    d: (f64, f64),
+    kc: &str,
+) -> Option<(f64, f64)> {
+    let r = (b.0 - a.0, b.1 - a.1);
+    let s = (d.0 - c.0, d.1 - c.1);
+    let den = r.0 * s.1 - r.1 * s.0;
+    if den.abs() < 1e-10 {
+        return None;
+    }
+    let qp = (c.0 - a.0, c.1 - a.1);
+    let t = (qp.0 * s.1 - qp.1 * s.0) / den;
+    let u = (qp.0 * r.1 - qp.1 * r.0) / den;
+    if line_allowed(ka, t) && line_allowed(kc, u) {
+        Some((a.0 + r.0 * t, a.1 + r.1 * t))
+    } else {
+        None
+    }
+}
+
+fn intersect_line_circle(line: &Geom, circle: &Geom, line_key: &str) -> Option<(f64, f64)> {
+    let (a, b) = match line {
+        Geom::Line(a, b) | Geom::Segment(a, b) => (*a, *b),
+        _ => return None,
+    };
+    let (c, r) = match circle {
+        Geom::Circle { center, r } => (*center, *r),
+        _ => return None,
+    };
+    let rv = (b.0 - a.0, b.1 - a.1);
+    let fx = a.0 - c.0;
+    let fy = a.1 - c.1;
+    let aa = rv.0 * rv.0 + rv.1 * rv.1;
+    if aa < 1e-12 {
+        return None;
+    }
+    let bb = 2.0 * (fx * rv.0 + fy * rv.1);
+    let cc = fx * fx + fy * fy - r * r;
+    let disc = bb * bb - 4.0 * aa * cc;
+    if disc < -1e-9 {
+        return None;
+    }
+    let sq = disc.max(0.0).sqrt();
+    let mut ts = [(-bb - sq) / (2.0 * aa), (-bb + sq) / (2.0 * aa)];
+    ts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    ts.iter()
+        .find(|t| line_allowed(line_key, **t))
+        .map(|t| (a.0 + rv.0 * *t, a.1 + rv.1 * *t))
+}
+
+fn intersect_circle_circle(g1: &Geom, g2: &Geom) -> Option<(f64, f64)> {
+    let (c1, r1, c2, r2) = match (g1, g2) {
+        (Geom::Circle { center: c1, r: r1 }, Geom::Circle { center: c2, r: r2 }) => {
+            (*c1, *r1, *c2, *r2)
+        }
+        _ => return None,
+    };
+    let dx = c2.0 - c1.0;
+    let dy = c2.1 - c1.1;
+    let d = (dx * dx + dy * dy).sqrt();
+    if d < 1e-9 || d > r1 + r2 + 1e-9 || d < (r1 - r2).abs() - 1e-9 {
+        return None;
+    }
+    let a = (r1 * r1 - r2 * r2 + d * d) / (2.0 * d);
+    let h2 = r1 * r1 - a * a;
+    let mx = c1.0 + a * dx / d;
+    let my = c1.1 + a * dy / d;
+    if h2 <= 1e-12 {
+        return Some((mx, my));
+    }
+    let h = h2.sqrt();
+    let rx = -dy * h / d;
+    let ry = dx * h / d;
+    let p1 = (mx + rx, my + ry);
+    let p2 = (mx - rx, my - ry);
+    if p1.0 < p2.0 - 1e-9 || ((p1.0 - p2.0).abs() <= 1e-9 && p1.1 <= p2.1) {
+        Some(p1)
+    } else {
+        Some(p2)
+    }
+}
+
+fn intersect_geoms(a: &Geom, b: &Geom) -> Option<(f64, f64)> {
+    let line_like = |g: &Geom| match g {
+        Geom::Line(p, q) => Some((*p, *q, "line")),
+        Geom::Segment(p, q) => Some((*p, *q, "segment")),
+        _ => None,
+    };
+    if let (Some((p, q, kp)), Some((r, s, ks))) = (line_like(a), line_like(b)) {
+        return intersect_line_like(p, q, kp, r, s, ks);
+    }
+    if let Some((_, _, _)) = line_like(a) {
+        if matches!(b, Geom::Circle { .. }) {
+            return intersect_line_circle(a, b, "line");
+        }
+    }
+    if matches!(a, Geom::Circle { .. }) {
+        if let Some((_, _, k)) = line_like(b) {
+            return intersect_line_circle(b, a, k);
+        }
+    }
+    if matches!((a, b), (Geom::Circle { .. }, Geom::Circle { .. })) {
+        return intersect_circle_circle(a, b);
+    }
+    None
 }
 
 fn eval_point(
@@ -557,7 +703,13 @@ fn resolve_shape(
             let Some(c) = eval_point(p, points, vars) else {
                 return Vec::new();
             };
-            let Some(r) = eval_norm(r, vars).ok() else {
+            let r_val = eval_norm(r, vars).ok().or_else(|| {
+                // Also accept a point on the circle as the radius argument.
+                points
+                    .get(r.trim())
+                    .map(|q| ((q.0 - c.0).powi(2) + (q.1 - c.1).powi(2)).sqrt())
+            });
+            let Some(r) = r_val else {
                 return Vec::new();
             };
             vec![Geom::Circle { center: c, r }]
@@ -570,6 +722,27 @@ fn resolve_shape(
                 return Vec::new();
             };
             vec![Geom::Segment(a, b)]
+        }
+        ShapeExpr::Line(a, b) => {
+            let Some(a) = eval_point(a, points, vars) else {
+                return Vec::new();
+            };
+            let Some(b) = eval_point(b, points, vars) else {
+                return Vec::new();
+            };
+            vec![Geom::Line(a, b)]
+        }
+        ShapeExpr::Intersection(a, b) => {
+            let ga = resolve_shape(a, named, points, vars, depth + 1);
+            let gb = resolve_shape(b, named, points, vars, depth + 1);
+            for x in &ga {
+                for y in &gb {
+                    if let Some(p) = intersect_geoms(x, y) {
+                        return vec![Geom::Point(p.0, p.1)];
+                    }
+                }
+            }
+            Vec::new()
         }
         ShapeExpr::Rotate(inner, angle, center) => {
             let c = eval_point(center, points, vars).unwrap_or((0.0, 0.0));
@@ -609,6 +782,11 @@ fn transform_geom<F: Fn(f64, f64) -> (f64, f64) + Copy>(geom: Geom, f: F) -> Geo
     match geom {
         Geom::Polygon(pts) => Geom::Polygon(pts.into_iter().map(|(x, y)| f(x, y)).collect()),
         Geom::Segment(a, b) => Geom::Segment(f(a.0, a.1), f(b.0, b.1)),
+        Geom::Line(a, b) => Geom::Line(f(a.0, a.1), f(b.0, b.1)),
+        Geom::Point(x, y) => {
+            let p = f(x, y);
+            Geom::Point(p.0, p.1)
+        }
         Geom::Circle { center, r } => Geom::Circle {
             center: f(center.0, center.1),
             r,
@@ -688,7 +866,7 @@ pub fn build_scene(
     }
     // Shape lines
     for line in shape_lines {
-        if let LineKind::Shape { name: None, shape } = &line.kind {
+        if let LineKind::Shape { shape, .. } = &line.kind {
             for geom in resolve_shape(shape, &named_shapes, &points, &vars, 0) {
                 push_geom(&mut scene.draws, geom, line);
             }
@@ -883,6 +1061,28 @@ fn push_geom(draws: &mut Vec<Draw>, geom: Geom, line: &GraphLine) {
             closed: false,
             fill: false,
         }),
+        Geom::Line(a, b) => {
+            let dx = b.0 - a.0;
+            let dy = b.1 - a.1;
+            draws.push(Draw::Polyline {
+                points: vec![
+                    (a.0 - dx * 2.5, a.1 - dy * 2.5),
+                    (b.0 + dx * 2.5, b.1 + dy * 2.5),
+                ],
+                color: line.color.clone(),
+                width: line.width,
+                dash: line.dash.clone(),
+                closed: false,
+                fill: false,
+            });
+        }
+        Geom::Point(x, y) => draws.push(Draw::Dot {
+            x,
+            y,
+            r: line.point_radius,
+            color: line.color.clone(),
+            label: None,
+        }),
         Geom::Circle { center, r } => {
             let mut pts = Vec::with_capacity(73);
             for i in 0..72 {
@@ -971,6 +1171,30 @@ mod tests {
         assert_eq!(normalize_expr("2 sin(x)"), "2*sin(x)");
         assert_eq!(normalize_expr("60°"), "60*(pi/180)");
         assert_eq!(normalize_expr("theta"), "theta");
+    }
+
+    #[test]
+    fn construction_preset_draws_lines_circles_vectors_and_intersections() {
+        let preset = data::presets()
+            .iter()
+            .find(|p| p.id == "construction")
+            .expect("construction preset");
+        let view = (
+            preset.view.x_min,
+            preset.view.x_max,
+            preset.view.y_min,
+            preset.view.y_max,
+        );
+        let scene = build_scene(&parse_preset(preset), &BTreeMap::new(), view);
+        assert!(
+            scene.errors.is_empty(),
+            "construction errors: {:?}",
+            scene.errors
+        );
+        assert!(
+            scene.draws.len() >= 12,
+            "expected shapes + intersection dots"
+        );
     }
 
     #[test]

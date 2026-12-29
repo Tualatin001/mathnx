@@ -219,6 +219,41 @@ pub fn TaskRunner(
     let started_at = use_hook(move || init_started);
     let tasks_rc = Rc::new(tasks.clone());
 
+    // Global H shortcut: reveal the next hint even while the answer input or a
+    // choice button has focus (the listener removes itself on unmount).
+    let key_guard = {
+        let tasks_key = tasks_rc.clone();
+        use_hook(move || {
+            Rc::new(crate::api::listen_keydown(
+                move |ev: web_sys::KeyboardEvent| {
+                    if ev.ctrl_key() || ev.meta_key() || ev.alt_key() {
+                        return;
+                    }
+                    if !ev.key().eq_ignore_ascii_case("h") {
+                        return;
+                    }
+                    if phase() == Phase::Success || revealed() {
+                        return;
+                    }
+                    if let Some(task) = tasks_key.get(idx()) {
+                        if task.hints.is_empty() {
+                            return;
+                        }
+                        let cur = hints_shown();
+                        if cur < task.hints.len() {
+                            ev.prevent_default();
+                            hints_shown.set(cur + 1);
+                        }
+                    }
+                },
+            ))
+        })
+    };
+    use_drop({
+        let guard = key_guard.clone();
+        move || drop(guard)
+    });
+
     // Persist every meaningful state change for reload restoration. The parent
     // decides where the snapshot lives; a finished snapshot clears storage.
     use_effect(move || {
@@ -304,9 +339,12 @@ pub fn TaskRunner(
                 return;
             }
             let raw_val = raw();
-            if raw_val.trim().is_empty() {
-                return;
-            }
+            // Empty answer fields assume value 0 when submitted explicitly.
+            let raw_val = if raw_val.trim().is_empty() {
+                "0".to_string()
+            } else {
+                raw_val
+            };
             let outcome = grade_numeric(&task, &raw_val);
             if outcome.correct {
                 let att = attempts();
@@ -693,7 +731,8 @@ pub fn TaskRunner(
                             } else { span {} }
                             span { class: "quiet-tip",
                                 if revealed() { "Worked answer shown — continue below" }
-                                else if is_choice { "A–D choose" }
+                                else if is_choice { "A–D choose · H hint" }
+                                else if !hints.is_empty() { "Enter to check · H hint" }
                                 else { "Enter to check" }
                             }
                         }

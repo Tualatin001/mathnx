@@ -18,7 +18,7 @@ paths:
   - kind: unit-test
     id: limits
     title: Pass the Limits & Continuity test
-    desc: 12 fresh procedural questions · 70% first-try to pass.
+    desc: 24 fresh procedural questions · 70% first-try to pass.
     href: '#/calculus/limits/test'
   - kind: deep
     id: calc-derivatives
@@ -53,7 +53,7 @@ paths:
   - kind: final
     id: final
     title: Pass the Calculus Final
-    desc: 16 mixed questions · 40 minutes · 70% first-try to pass.
+    desc: 32 mixed questions · 80 minutes · 70% first-try to pass.
     href: '#/calculus/final'
 - id: linearalgebra
   title: 'Linear Algebra: See the Map'

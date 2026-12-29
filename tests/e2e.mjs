@@ -276,6 +276,36 @@ class Cdp {
     }
   }
 
+  async pressKey(key) {
+    const upper = key.length === 1 ? key.toUpperCase() : key;
+    const code = key.length === 1 ? (key >= '0' && key <= '9' ? `Digit${key}` : `Key${upper}`) : key;
+    const vk = key.length === 1 ? upper.charCodeAt(0) : 0;
+    await this.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk,
+      text: key.length === 1 ? key : undefined,
+    });
+    await this.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk,
+    });
+  }
+
+  async mouseDrag(selector, dx, dy, index = 0, steps = 8) {
+    const r = await this.rect(selector, index);
+    await sleep(30);
+    const r2 = await this.rect(selector, index);
+    const x0 = r2.x, y0 = r2.y;
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 });
+    await this.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= steps; i++) {
+      await this.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved', x: x0 + (dx * i) / steps, y: y0 + (dy * i) / steps, button: 'left', buttons: 1,
+      });
+      await sleep(12);
+    }
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x0 + dx, y: y0 + dy, button: 'left', buttons: 0, clickCount: 1 });
+    await sleep(40);
+  }
+
   async screenshot(name) {
     try {
       const res = await this.send('Page.captureScreenshot', { format: 'png' });
@@ -332,6 +362,18 @@ async function findJsNumericSeed() {
     if (qs[0]?.type === 'numeric') return { seed, q: qs[0] };
   }
   throw new Error('Could not find a JS seed with a numeric first question');
+}
+
+async function findJsLongNumericSeed() {
+  for (let i = 0; i < 200; i++) {
+    const seed = `e2e-long-${i}`;
+    const qs = generateQuestions({ topic: 'mixed', count: 5, level: 2, seed });
+    const q = qs[0];
+    if (q?.type === 'numeric' && Number.isInteger(q.answer) && q.answer >= 12 && !String(q.answer).startsWith('9') && (q.hints || []).length > 0) {
+      return { seed, q };
+    }
+  }
+  throw new Error('Could not find a multi-digit JS numeric question');
 }
 
 async function findRustNumericSeed(rs) {
@@ -466,7 +508,7 @@ async function run() {
     log('\nRoot JS app (Chromium)');
 
     async function resetRoot() {
-      await cdp.goto(`${root}/?e2e=reset`);
+      await cdp.goto(`${root}/?e2e=reset-${Date.now()}`);
       await cdp.waitFor(`!!document.querySelector('#view-root')`, 'root app shell');
       await cdp.evaluate('localStorage.clear()');
       cdp.takeErrors();
@@ -537,6 +579,150 @@ async function run() {
       assert(after.prompt === before.prompt, 'restored question prompt should match');
       assert(after.input, 'restored second question should render input');
       assertNoErrors(cdp, 'root quiz restore');
+    });
+
+    const { seed: jsLongSeed, q: jsLongQ } = await findJsLongNumericSeed();
+
+    await test('smart auto-check waits on correct prefixes, fails on wrong initials and H hints work while typing', async () => {
+      await resetRoot();
+      await cdp.goto(`${root}/#/practice/quiz?start=1&topic=mixed&level=2&count=5&seed=${encodeURIComponent(jsLongSeed)}`);
+      await cdp.waitFor(`!!document.querySelector('.quiz-view .quiz-input')`, 'long numeric quiz question');
+      await cdp.waitFor(`document.activeElement === document.querySelector('.quiz-input')`, 'quiz input focused');
+      const answerText = String(jsLongQ.answer);
+      await cdp.setValue('.quiz-input', answerText[0]);
+      await sleep(900);
+      const pending = await cdp.evaluate(`({ feedback: !!document.querySelector('.quiz-feedback'), phase: document.querySelector('.quiz-card')?.dataset.phase, line: document.querySelector('#quiz-autoline')?.innerText || '', value: document.querySelector('.quiz-input')?.value })`);
+      assert(!pending.feedback && pending.phase === 'answering', `prefix should not auto-fail: ${JSON.stringify(pending)}`);
+      assert(pending.line.includes('Keep typing'), `expected keep-typing hint, got: ${pending.line}`);
+      // H reveals a hint while the answer input has focus and never inserts h.
+      await cdp.pressKey('h');
+      await cdp.waitFor(`!!document.querySelector('.quiz-hint-line')`, 'hint revealed with H while typing');
+      const hintState = await cdp.evaluate(`({ lines: document.querySelectorAll('.quiz-hint-line').length, value: document.querySelector('.quiz-input')?.value, focused: document.activeElement === document.querySelector('.quiz-input') })`);
+      assert(hintState.lines >= 1, 'hint line should be visible');
+      assert(hintState.value === answerText[0], `H should not change answer text: ${JSON.stringify(hintState)}`);
+      assert(hintState.focused, 'answer input should retain focus after H');
+      // Completing the number auto-checks correctly.
+      await cdp.setValue('.quiz-input', answerText);
+      await cdp.waitFor(`!!document.querySelector('.quiz-feedback.is-ok') && !!document.querySelector('#quiz-next')`, 'correct answer accepted', 4000);
+      assertNoErrors(cdp, 'root smart auto-check + H hint');
+
+      // Wrong initial symbol is allowed to fail.
+      await resetRoot();
+      await cdp.goto(`${root}/#/practice/quiz?start=1&topic=mixed&level=2&count=5&seed=${encodeURIComponent(jsLongSeed)}`);
+      await cdp.waitFor(`!!document.querySelector('.quiz-view .quiz-input')`, 'quiz question again');
+      await cdp.setValue('.quiz-input', '9');
+      await cdp.waitFor(`!!document.querySelector('.quiz-feedback.is-hint:not(.is-solution)')`, 'wrong initial symbol fails promptly', 2500);
+      assertNoErrors(cdp, 'root wrong initial auto-check');
+    });
+
+    await test('practice and tests are doubled in the calculus course', async () => {
+      await resetRoot();
+      await cdp.goto(`${root}/#/calculus/limits/practice`);
+      await cdp.waitFor(`document.querySelector('.progress-label')?.innerText.includes('1 of 20')`, 'practice is 20 questions');
+      await cdp.evaluate(`location.hash = '#/calculus/limits/test'`);
+      await cdp.waitFor(`document.querySelector('.progress-label')?.innerText.includes('1 of 24')`, 'unit test is 24 questions');
+      assert(await cdp.evaluate(`!!document.querySelector('#quiz-timer')`), 'unit test should be timed');
+      await cdp.evaluate(`location.hash = '#/calculus/final/test'`);
+      await cdp.waitFor(`document.querySelector('.progress-label')?.innerText.includes('1 of 32')`, 'final is 32 questions');
+      assertNoErrors(cdp, 'root practice/test counts');
+    });
+
+    await test('blitz uses QWERTY field keys, H hints, vertical vectors, token drag/drop and row reorder', async () => {
+      await resetRoot();
+      await cdp.goto(`${root}/#/marathons`);
+      await cdp.waitFor(`!!document.querySelector('[data-start="gauss"]')`, 'arena hub');
+      await cdp.mouseClick('[data-start="gauss"]', 0);
+      await cdp.waitFor(`document.querySelectorAll('.blitz-run .blitz-input').length === 2`, 'Gauss blitz started');
+      const snap = await cdp.evaluate(`JSON.parse(localStorage.getItem('lattice.session.v1.blitz') || 'null')`);
+      assert(snap?.task?.answer_prefixes?.length === 2, `blitz task should expose answer guides: ${JSON.stringify(snap?.task?.answer_prefixes)}`);
+      assert(snap.task.answer_prefixes.every((p) => Array.isArray(p) && p.length > 0), 'answer prefixes per field');
+      assert(snap.task.hint && snap.task.hint.length > 8, 'blitz task should include a pre-answer hint');
+      const keys = await cdp.evaluate(`[...document.querySelectorAll('.blitz-run .field-key')].map(e => e.textContent.trim())`);
+      assert(keys[0] === 'Q' && keys[1] === 'W', `QWERTY field keys mismatch: ${JSON.stringify(keys)}`);
+      // W focuses the second cell in layout order.
+      await cdp.pressKey('w');
+      await cdp.waitFor(`document.activeElement === document.querySelectorAll('.blitz-run .blitz-input')[1]`, 'W focuses second field');
+      // H toggles the hint while focused.
+      await cdp.pressKey('h');
+      await cdp.waitFor(`!!document.querySelector('#blitz-hint') && !document.querySelector('#blitz-hint').hidden && document.querySelector('#blitz-hint').innerText.trim().length > 5`, 'H reveals blitz hint');
+      const layout = await cdp.evaluate(`({ rows: document.querySelectorAll('.ans-vec-fields .ans-vec-row').length, dir: getComputedStyle(document.querySelector('.ans-vec-fields')).flexDirection, rowsHaveLabels: [...document.querySelectorAll('.ans-vec-row .ans-field-label')].map(e=>e.innerText) })`);
+      assert(layout.rows === 2 && layout.dir === 'column', `vertical vector layout expected: ${JSON.stringify(layout)}`);
+      assert(layout.rowsHaveLabels.includes('x') && layout.rowsHaveLabels.includes('y'), 'vector component labels should be visible');
+      // Drag a value token into the first cell.
+      const tokenDrop = await cdp.evaluate(`(() => {
+        const token = document.querySelector('.ans-token');
+        const input = document.querySelectorAll('.blitz-run .blitz-input')[0];
+        if (!token || !input) return null;
+        const dt = new DataTransfer();
+        token.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        input.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        input.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        return { token: token.dataset.token, value: input.value, inputEventSaved: JSON.parse(localStorage.getItem('lattice.session.v1.blitz')).inputs[0] };
+      })()`);
+      assert(tokenDrop && tokenDrop.value === tokenDrop.token && tokenDrop.inputEventSaved === tokenDrop.token, `token drag/drop failed: ${JSON.stringify(tokenDrop)}`);
+      // Drag row 0 onto row 1: Gauss rows reorder and snapshot updates.
+      const rowDrag = await cdp.evaluate(`(() => {
+        const rows = [...document.querySelectorAll('.sys-row')];
+        if (rows.length !== 2) return { error: 'expected 2 rows' };
+        const before = rows.map((r) => r.innerText.trim());
+        const dt = new DataTransfer();
+        rows[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        rows[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        rows[1].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        const after = [...document.querySelectorAll('.sys-row')].map((r) => r.innerText.trim());
+        const saved = JSON.parse(localStorage.getItem('lattice.session.v1.blitz'));
+        return { before, after, savedMatrix: saved.task.data.matrix, enabled: rows[0].draggable };
+      })()`);
+      assert(rowDrag.enabled, 'Gauss rows should be draggable');
+      assert(rowDrag.after[0] === rowDrag.before[1] && rowDrag.after[1] === rowDrag.before[0], `row reorder failed: ${JSON.stringify(rowDrag)}`);
+      assert(rowDrag.savedMatrix?.[0]?.length === 2, 'row order should persist in session snapshot');
+      assertNoErrors(cdp, 'root blitz interactions');
+    });
+
+    await test('Geometry Lab drags conic centre/foci and Transform Lab exposes 3D maps & examples', async () => {
+      await resetRoot();
+      await cdp.goto(`${root}/#/labs/geometry`);
+      await cdp.waitFor(`!!document.querySelector('#geo-svg')`, 'geometry lab mounted');
+      await cdp.click('#geo-workspace [data-ws="conic"]');
+      await cdp.waitFor(`!!document.querySelector('#geo-svg [data-handle="center"]')`, 'draggable conic centre handle');
+      await cdp.click('#geo-conic-type [data-ct="ellipse"]');
+      await cdp.waitFor(`!!document.querySelector('#geo-svg [data-handle="focus+"]')`, 'ellipse handles render');
+      const conicBefore = await cdp.evaluate(`({ eq: document.querySelector('#geo-facts .lab-fact strong')?.innerText || '', centre: document.querySelector('#geo-conic-center')?.innerText || '', foci: document.querySelectorAll('#geo-facts .lab-fact strong')[2]?.innerText || '' })`);
+      await cdp.mouseDrag('#geo-svg [data-handle="center"]', 70, 36);
+      await cdp.waitFor(`document.querySelector('#geo-conic-center')?.innerText !== ${JSON.stringify(conicBefore.centre)}`, 'conic centre moved');
+      const conicAfter = await cdp.evaluate(`({ eq: document.querySelector('#geo-facts .lab-fact strong')?.innerText || '', centre: document.querySelector('#geo-conic-center')?.innerText || '', foci: document.querySelectorAll('#geo-facts .lab-fact strong')[2]?.innerText || '' })`);
+      assert(conicAfter.eq !== conicBefore.eq, `equation should follow centre drag: ${JSON.stringify({ conicBefore, conicAfter })}`);
+      assert(conicAfter.foci !== conicBefore.foci, 'foci coordinates should follow centre drag');
+      await cdp.waitFor(`!!document.querySelector('#geo-svg [data-handle="focus+"]')`, 'draggable focus handle');
+      await cdp.mouseDrag('#geo-svg [data-handle="focus+"]', 34, 0);
+      await cdp.waitFor(`(document.querySelectorAll('#geo-facts .lab-fact strong')[2]?.innerText || '') !== ${JSON.stringify(conicAfter.foci)}`, 'focus moved');
+      assertNoErrors(cdp, 'root geometry drag');
+
+      await resetRoot();
+      await cdp.goto(`${root}/#/transform`);
+      await cdp.waitFor(`!!document.querySelector('#matrix3-canvas')`, 'Transform Lab 2D mounted');
+      await cdp.click('.space-switch [data-space="3d"]');
+      await cdp.waitFor(`!document.querySelector('#matrix3-panel').hidden && !document.querySelector('[data-space-panel="3d"]').hidden`, '3D space panel shown');
+      await cdp.click('[data-preset3="reflect-xy"]');
+      await cdp.waitFor(`document.querySelector('#stat3-orient')?.innerText === 'flipped'`, '3D reflection flips orientation');
+      const transform3 = await cdp.evaluate(`(() => {
+        const c = document.querySelector('#matrix3-canvas');
+        let nonBg = 0;
+        if (c && c.width > 1 && c.height > 1) {
+          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+          for (let i = 0; i < d.length; i += 4000) if (d[i + 3] > 0) nonBg += 1;
+        }
+        return { det: document.querySelector('#stat3-det')?.innerText, vol: document.querySelector('#stat3-vol')?.innerText, formula: document.querySelector('#formula3-strip')?.innerText || '', note: document.querySelector('#preset3-note')?.innerText || '', canvas: !!c, w: c?.width || 0, h: c?.height || 0, nonBg };
+      })()`);
+      assert(transform3.det.includes('-1') && transform3.vol === '1', `3D stats mismatch: ${JSON.stringify(transform3)}`);
+      assert(transform3.w > 300 && transform3.h > 250 && transform3.nonBg > 5, `3D canvas should draw the cube: ${JSON.stringify(transform3)}`);
+      assert(transform3.formula.includes('T(x, y, z)') && transform3.formula.includes('−z'), `3D formula should show −z reflection: ${transform3.formula}`);
+      assert(transform3.note.includes('Reflect across xy'), 'preset example note should be visible');
+      await cdp.click('[data-preset3="rotate-z"]');
+      await cdp.waitFor(`document.querySelector('#stat3-orient')?.innerText === 'preserved'`, '3D rotation preserves orientation');
+      await cdp.click('.space-switch [data-space="2d"]');
+      await cdp.waitFor(`!document.querySelector('.matrix2-panel').hidden && document.querySelector('#matrix3-panel').hidden`, '2D space restored');
+      assertNoErrors(cdp, 'root Transform 3D');
     });
 
     await test('Daily Mix restores after reload without bumping the attempt/seed', async () => {
@@ -702,7 +888,7 @@ async function run() {
     // Rust Dioxus/WASM app browser tests
     // =====================================================================
     async function resetRust() {
-      await cdp.goto(`${rs}/?e2e=reset`);
+      await cdp.goto(`${rs}/?e2e=reset-${Date.now()}`);
       await cdp.waitFor(`!!document.querySelector('.shell')`, 'Rust shell');
       await cdp.evaluate('localStorage.clear()');
       cdp.takeErrors();
@@ -890,6 +1076,62 @@ async function run() {
       assert(!after.hub, 'reload should resume the Rust blitz instead of showing the hub');
       assert(after.prompt === before.prompt, 'Rust blitz task should match after reload');
       assertNoErrors(cdp, 'Rust blitz restore');
+    });
+
+    await test('Rust H hint works from focused input and practice/test counts are doubled', async () => {
+      await resetRust();
+      await cdp.goto(`${rs}/#/practice/quiz`);
+      await cdp.waitFor(`!!document.querySelector('.builder-sheet')`, 'Rust quiz builder');
+      await cdp.click('.options-summary');
+      await cdp.waitFor(`!!document.querySelector('.options-grid .seed-input')`, 'Rust builder seed input');
+      await cdp.setValue('.options-grid .seed-input', rsSeed);
+      await cdp.click('.builder-head .btn-primary');
+      await cdp.waitFor(`!!document.querySelector('.task-card .answer-input')`, 'Rust numeric task');
+      await cdp.evaluate(`document.querySelector('.task-card .answer-input').focus()`);
+      await cdp.pressKey('h');
+      await cdp.waitFor(`!!document.querySelector('.hint-list .hint-line') && document.querySelector('.hint-list').innerText.trim().length > 4`, 'Rust H key reveals hint while focused');
+      const hintVal = await cdp.evaluate(`document.querySelector('.task-card .answer-input')?.value || ''`);
+      assert(hintVal === '', 'H key should not type into the Rust answer field');
+      await cdp.goto(`${rs}/#/calculus/limits/practice`);
+      await cdp.waitFor(`document.querySelector('.progress-label')?.innerText.includes('1 of 20')`, 'Rust practice is 20 questions');
+      await cdp.evaluate(`location.hash = '#/calculus/limits/test'`);
+      await cdp.waitFor(`document.querySelector('.progress-label')?.innerText.includes('1 of 24')`, 'Rust unit test is 24 questions');
+      await cdp.evaluate(`location.hash = '#/calculus/final/test'`);
+      await cdp.waitFor(`document.querySelector('.progress-label')?.innerText.includes('1 of 32')`, 'Rust final is 32 questions');
+      assertNoErrors(cdp, 'Rust H hint and counts');
+    });
+
+    await test('Rust Transform Lab renders 3D maps & examples and Rust Blitz uses QWERTY keys, hints and value tiles', async () => {
+      await resetRust();
+      await cdp.goto(`${rs}/#/transform`);
+      await cdp.waitFor(`!!document.querySelector('.transform-page .transform-stage svg')`, 'Rust Transform mounted');
+      const clicked3d = await cdp.evaluate(`(() => { const b = [...document.querySelectorAll('.space-switch-rs button')].find(x => x.innerText.includes('3D space')); if (!b) return false; b.click(); return true; })()`);
+      assert(clicked3d, 'Rust 3D space switch should exist');
+      await cdp.waitFor(`!!document.querySelector('.matrix-edit3 input')`, 'Rust 3D matrix inputs shown');
+      const clickedReflect = await cdp.evaluate(`(() => { const b = [...document.querySelectorAll('.transform-side .preset-buttons button')].find(x => x.innerText.includes('Reflect xy')); if (!b) return false; b.click(); return true; })()`);
+      assert(clickedReflect, 'Rust 3D reflect example should exist');
+      await cdp.waitFor(`document.querySelector('.transform-side .readout-list')?.innerText.includes('flipped')`, 'Rust 3D reflection readout');
+      const rust3d = await cdp.evaluate(`({ text: document.querySelector('.transform-side')?.innerText || '', svg: document.querySelector('.transform-stage svg')?.innerHTML.length || 0 })`);
+      assert(rust3d.text.includes('-1.00') && rust3d.text.includes('T(x, y, z)') && rust3d.svg > 3000, `Rust 3D transform output mismatch: ${JSON.stringify(rust3d)}`);
+      assertNoErrors(cdp, 'Rust Transform 3D');
+
+      await resetRust();
+      await cdp.goto(`${rs}/#/marathons`);
+      await cdp.waitFor(`!!document.querySelector('.arena-grid .arena-card .btn-mode')`, 'Rust arena hub');
+      const launchedGauss = await cdp.evaluate(`(() => { const card = [...document.querySelectorAll('.arena-card')].find(c => /Gauss/i.test(c.innerText)); if (!card) return false; card.querySelector('.btn-mode').click(); return true; })()`);
+      assert(launchedGauss, 'Rust Gauss arena card should exist');
+      await cdp.waitFor(`!!document.querySelector('.blitz-run .blitz-card .task-prompt') && !!document.querySelector('.blitz-run .blitz-field input')`, 'Rust Gauss blitz running');
+      const rustBlitz = await cdp.evaluate(`({ labels: [...document.querySelectorAll('.blitz-run .blitz-field-label')].map(e => e.innerText.trim()), vector: !!document.querySelector('.vector-answer-row'), tokens: document.querySelectorAll('.ans-token').length, hintBtn: !!document.querySelector('.blitz-hint-row .quiz-hint-btn') })`);
+      assert(rustBlitz.labels.length === 2 && rustBlitz.labels[0].startsWith('Q') && rustBlitz.labels[1].startsWith('W'), `Rust QWERTY labels mismatch: ${JSON.stringify(rustBlitz)}`);
+      assert(rustBlitz.vector, 'Rust vector answer should use vertical bracket layout');
+      assert(rustBlitz.tokens >= 4, `Rust SLE task should expose value tiles: ${JSON.stringify(rustBlitz)}`);
+      assert(rustBlitz.hintBtn, 'Rust pre-answer hint button should exist');
+      const tileVal = await cdp.evaluate(`(() => { const b = document.querySelector('.ans-token'); if (!b) return null; const val = b.innerText.trim(); b.click(); return val; })()`);
+      await cdp.waitFor(`(document.querySelector('.blitz-run .blitz-field input')?.value || '').length > 0`, 'Rust value tile fills a cell');
+      assert(tileVal, 'Rust value tile should be present');
+      await cdp.pressKey('h');
+      await cdp.waitFor(`!!document.querySelector('.blitz-hint-box') && document.querySelector('.blitz-hint-box').innerText.trim().length > 5`, 'Rust H key reveals blitz hint');
+      assertNoErrors(cdp, 'Rust Transform/Blitz features');
     });
 
     await test('Rust Daily Mix restores deterministic session after reload', async () => {

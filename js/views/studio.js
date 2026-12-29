@@ -21,12 +21,14 @@ const memory = {
 
 const CAT_ICON = {
   'Orbits & Motion': 'orbit',
+  Geometry: 'shapes',
   Curves: 'function',
   Symmetry: 'star',
   Functions: 'function',
 };
 const CAT_COLOR = {
   'Orbits & Motion': '#3B63F6',
+  Geometry: '#0E9E7B',
   Curves: '#855CF8',
   Symmetry: '#FF6B4A',
   Functions: '#0E9E7B',
@@ -223,7 +225,9 @@ export function mountStudio(root, ctx) {
     `;
     hintTextEl.textContent = category === 'Orbits & Motion'
       ? 'Play the system, drag sliders, or edit any line · scroll to zoom · drag the plane to pan'
-      : 'Drag points or pan the plane · scroll to zoom · click a swatch to recolour';
+      : category === 'Geometry'
+        ? 'Drag any point, centre, endpoint or vector — intersections and formulas update live · scroll to zoom'
+        : 'Drag points or pan the plane · scroll to zoom · click a swatch to recolour';
   }
 
   // -------------------------------------------------------------------------

@@ -317,7 +317,7 @@ mod tests {
         assert_eq!(calculus_units().len(), 7);
         assert_eq!(deep_lessons().len(), 18);
         assert_eq!(paths().len(), 7);
-        assert_eq!(presets().len(), 11);
+        assert_eq!(presets().len(), 12);
         assert_eq!(trainers().len(), 6);
         assert_eq!(animations().len(), 14);
         assert_eq!(marathons().modes.len(), 9);

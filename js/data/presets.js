@@ -16,7 +16,7 @@ function buildItems(specs) {
   });
 }
 
-export const CATEGORIES = ['All', 'Orbits & Motion', 'Curves', 'Symmetry', 'Functions'];
+export const CATEGORIES = ['All', 'Orbits & Motion', 'Geometry', 'Curves', 'Symmetry', 'Functions'];
 
 export const PRESETS = [
   {
@@ -209,6 +209,31 @@ export const PRESETS = [
       ['Taylor3 = x - x^3/6', { color: C.coral, dash: [4, 5], lineWidth: 2 }],
     ]),
   },
+  {
+    id: 'construction',
+    title: 'Draggable Construction',
+    category: 'Geometry',
+    blurb: 'Drag points, line and vector endpoints, circle centre and radius point — every intersection and coordinate formula updates live.',
+    short: 'Draggable points, lines, vectors, a circle and live intersections with formulas that follow.',
+    autoplay: false,
+    view: { xMin: -5.2, xMax: 5.2, yMin: -4.2, yMax: 4.2 },
+    items: buildItems([
+      ['A = (-3, -2)', { color: C.coral, pointRadius: 6.5 }],
+      ['B = (3, 2)', { color: C.coral, pointRadius: 6.5 }],
+      ['C = (-2.6, 2.3)', { color: C.violet, pointRadius: 6.5 }],
+      ['D = (2.7, -1.7)', { color: C.violet, pointRadius: 6.5 }],
+      ['O = (0, 0)', { color: C.slate, pointRadius: 5.5 }],
+      ['P = (2.2, 0)', { color: C.amber, pointRadius: 5.5 }],
+      ['Line1 = Line(A, B)', { color: C.coral, lineWidth: 2.2 }],
+      ['Line2 = Line(C, D)', { color: C.violet, lineWidth: 2.2 }],
+      ['Vec = Vector(C, D)', { color: C.green, lineWidth: 2.4 }],
+      ['Circle1 = Circle(O, P)', { color: C.blue }],
+      ['Seg = Segment(A, C)', { color: C.slate, dash: [4, 5], lineWidth: 1.8 }],
+      ['X = Intersection(Line1, Line2)', { color: C.amber, pointRadius: 6.5 }],
+      ['Y = Intersection(Line1, Circle1)', { color: C.blue, pointRadius: 5.5 }],
+    ]),
+  },
+
 ];
 
 export function getPreset(id) {

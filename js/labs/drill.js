@@ -7,6 +7,7 @@
 import { icon } from '../icons.js';
 import { esc } from '../ui.js';
 import { recordAnswer, getState } from '../store.js';
+import { FIELD_KEYS, fieldKeyFor, fieldKeyLabel, fieldIndexForKey, multiAutoState } from '../quiz/answer-guide.js';
 
 const LETTERS = 'ABCDEFGH';
 const AUTO_MS = 320;
@@ -84,6 +85,7 @@ export class DrillRunner {
       showSolution: false,
       editedSinceMiss: false,
       hint: '',
+      hintOpen: false,
       feedback: null,
     };
     this.task = task;
@@ -131,8 +133,8 @@ export class DrillRunner {
     } else {
       const fieldsHTML = fields.map((f, i) => `
         <span class="drill-field-wrap">
-          <span class="field-key" style="background:${this.accent}">${LETTERS[i]}</span>
-          <input class="drill-input ${st.attempts > 0 && st.phase === 'hint' ? 'is-wrong' : ''}" data-idx="${i}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw[i] || '')}" ${st.phase === 'checking' || answered ? 'disabled' : ''} aria-label="${esc(f.label || 'answer')} (shortcut ${LETTERS[i]})" placeholder="${esc(f.placeholder || (fields.length === 1 ? 'Your answer' : ''))}">
+          <span class="field-key" style="background:${this.accent}">${fieldKeyFor(i)}</span>
+          <input class="drill-input ${st.attempts > 0 && st.phase === 'hint' ? 'is-wrong' : ''}" data-idx="${i}" data-key="${fieldKeyFor(i)}" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(st.raw[i] || '')}" ${st.phase === 'checking' || answered ? 'disabled' : ''} aria-label="${esc(f.label || 'answer')} (shortcut ${fieldKeyLabel(i)})" placeholder="${esc(f.placeholder || (fields.length === 1 ? 'Your answer' : ''))}">
         </span>`).join('');
       answerHTML = `
         <div class="drill-answer-row">
@@ -141,7 +143,7 @@ export class DrillRunner {
         </div>
         <div class="drill-autoline" id="drill-autoline">
           <span class="auto-dot" style="background:${st.phase === 'checking' ? this.accent : ''}"></span>
-          <span>${fields.length > 1 ? `${LETTERS[0]}–${LETTERS[fields.length - 1]} jump · Tab moves` : 'Enter to check'}</span>
+          <span>${fields.length > 1 ? `${fieldKeyFor(0)}–${fieldKeyFor(fields.length - 1)} jump · empty fields = 0 · H hint` : 'Enter to check · empty = 0 · H hint'}</span>
         </div>`;
     }
 
@@ -169,6 +171,7 @@ export class DrillRunner {
         <div class="drill-prompt">${task.prompt}</div>
         ${task.expression ? `<div class="drill-expression">${task.expression}</div>` : ''}
         ${answerHTML}
+        ${task.hint && !answered ? `<div class="drill-hint-row"><button type="button" class="quiz-hint-btn" data-drill-hint>${st.hintOpen ? 'Hide hint' : (st.hint ? 'Need a hint?' : 'Show hint')} <kbd>H</kbd></button></div>${st.hintOpen ? `<div class="drill-hint-box">${esc(task.hint)}</div>` : ''}` : ''}
         ${feedback}
         ${answered ? `<button type="button" class="btn btn-primary btn-lg drill-next" id="drill-next">${nextLabel} ${icon('arrowRight', 16)} <kbd>Enter</kbd></button>` : ''}
       </div>`;
@@ -199,6 +202,7 @@ export class DrillRunner {
       });
     }
     this.container.querySelector('#drill-next')?.addEventListener('click', () => this.next());
+    this.container.querySelector('[data-drill-hint]')?.addEventListener('click', () => this.toggleHint());
     if (answered) setTimeout(() => this.container.querySelector('#drill-next')?.focus({ preventScroll: true }), 30);
     this.updateAutoLine();
   }
@@ -212,16 +216,18 @@ export class DrillRunner {
     if (st.phase === 'checking') { span.textContent = 'Checking…'; return; }
     if (textOverride) { span.textContent = textOverride; return; }
     if (st.phase === 'hint') {
-      span.textContent = 'Enter to check';
+      span.textContent = 'Enter to check · H hint';
       return;
     }
     const fields = (this.task.fields || [{ label: 'answer' }]);
-    if (st.raw.length === 1) span.textContent = 'Enter to check';
-    else span.textContent = `${LETTERS[0]}–${LETTERS[fields.length - 1]} jump · Tab moves`;
+    if (st.raw.length === 1) span.textContent = 'Enter to check · empty = 0 · H hint';
+    else span.textContent = `${fieldKeyFor(0)}–${fieldKeyFor(fields.length - 1)} jump · empty fields = 0 · H hint`;
   }
 
-  allComplete() {
-    return this.state && this.state.raw.length > 0 && this.state.raw.every((v) => isComplete(v));
+  expectedValues() {
+    const ans = this.task?.answer;
+    if (Array.isArray(ans)) return ans.map(Number);
+    return [Number(ans)];
   }
 
   scheduleAuto() {
@@ -231,11 +237,19 @@ export class DrillRunner {
       return;
     }
     this.clearAuto();
-    if (!this.allComplete()) { this.updateAutoLine(); return; }
+    const auto = multiAutoState(this.state.raw, this.expectedValues());
+    if (auto.state === 'empty') { this.updateAutoLine(); return; }
+    if (auto.state === 'pending') {
+      // Still a prefix of the expected answer, or another nonzero field is
+      // not filled yet: empty fields count as 0, but never fail mid-typing.
+      this.updateAutoLine('Keep typing… empty fields = 0');
+      return;
+    }
     this.updateAutoLine('Checking…');
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
-      if (this.state && this.state.phase === 'answering' && this.state.attempts === 0 && this.allComplete()) this.submitNumeric();
+      if (this.state && this.state.phase === 'answering' && this.state.attempts === 0
+        && multiAutoState(this.state.raw, this.expectedValues()).state === 'ready') this.submitNumeric();
     }, AUTO_MS);
   }
 
@@ -247,15 +261,17 @@ export class DrillRunner {
       this.focusField(0);
       return;
     }
-    const values = this.state.raw.map((v) => String(v).trim());
-    const bad = values.findIndex((v) => !isComplete(v));
+    const rawInputs = this.state.raw.map((v) => String(v).trim());
+    const bad = rawInputs.findIndex((v) => v !== '' && !isComplete(v));
     if (bad >= 0) {
       const inp = this.container.querySelectorAll('.drill-input')[bad];
       if (inp) { inp.classList.add('is-invalid'); inp.focus(); }
       this.updateAutoLine('Finish that number first.');
       return;
     }
-    const expected = this.task.answer || [];
+    // Empty cells assume 0 when checking.
+    const values = rawInputs.map((v) => (v === '' ? '0' : v));
+    const expected = this.expectedValues();
     const correct = values.length === expected.length && values.every((v, i) => {
       const n = parseLooseNumber(v);
       return n !== null && Math.abs(n - expected[i]) <= 1e-6;
@@ -348,6 +364,13 @@ export class DrillRunner {
     this.loadTask();
   }
 
+  toggleHint() {
+    if (!this.state || this.state.phase === 'success' || !this.task?.hint) return;
+    this.state.hintOpen = !this.state.hintOpen;
+    this.render();
+    if (this.task.type !== 'choice') this.focusField(0);
+  }
+
   handleKey(e) {
     if (this.destroyed || !this.container.isConnected || !this.state) return;
     const t = e.target;
@@ -369,22 +392,36 @@ export class DrillRunner {
       return;
     }
     if (e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const inDrillInput = Boolean(t && t.classList?.contains('drill-input'));
+    if (typing && !inDrillInput) return;
+    if (e.key === 'h' || e.key === 'H') {
+      if (st.phase !== 'success' && this.task?.hint) {
+        e.preventDefault();
+        this.toggleHint();
+      }
+      return;
+    }
     if (!/^[a-zA-Z0-9]$/.test(e.key)) return;
-    if (typing && !t.classList?.contains('drill-input')) return;
-    const idx = LETTERS.indexOf(e.key.toUpperCase());
-    if (idx < 0) return;
     if (this.task.type === 'choice') {
-      if (['answering', 'hint'].includes(st.phase) && idx < this.task.options.length) {
+      if (st.phase === 'success' || onControl) return;
+      let idx = LETTERS.indexOf(e.key.toUpperCase());
+      if (/^[1-9]$/.test(e.key)) idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < this.task.options.length) {
         e.preventDefault();
         this.submitChoice(idx);
       }
       return;
     }
+    // Field keys follow QWERTY layout order: Q/W/E/R… (plus digit aliases).
+    // Digits are left alone when typing inside a numeric field.
+    if (inDrillInput && /^[0-9]$/.test(e.key)) return;
+    if (typing && !inDrillInput) return;
+    const idx = fieldIndexForKey(e.key);
+    if (idx < 0) return;
     const fields = this.task.fields || [{ label: 'answer' }];
-    if (idx < fields.length && ['answering', 'hint'].includes(st.phase) && !onControl) {
-      // only jump when focus is not inside some other lab input
-      const inOtherInput = typing && !t.classList?.contains('drill-input');
-      if (!inOtherInput) { e.preventDefault(); this.focusField(idx); }
+    if (idx < fields.length && ['answering', 'hint'].includes(st.phase)) {
+      e.preventDefault();
+      this.focusField(idx);
     }
   }
 }

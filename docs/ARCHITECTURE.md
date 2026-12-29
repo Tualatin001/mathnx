@@ -109,10 +109,10 @@ Builder / route
   ├─ Continue ─▶ unit lesson
   │     ├─ animation mountAnimation(id, slot)
   │     ├─ Deep dive link ─▶ #/calculus/lessons/:lessonId
-  │     ├─ Practice ─▶ QuizRunner (10 Q) ──▶ course-store.recordPractice()
-  │     └─ Unit test ─▶ QuizRunner (12 Q · 20:00) ──▶ recordUnitTest() → pass ≥ 70%
+  │     ├─ Practice ─▶ QuizRunner (20 Q) ──▶ course-store.recordPractice()
+  │     └─ Unit test ─▶ QuizRunner (24 Q · 40:00) ──▶ recordUnitTest() → pass ≥ 70%
   ├─ Lesson library ─▶ 18 deep lessons → InlineCheck → setDeepLessonComplete()
-  └─ Final ─▶ QuizRunner (16 Q · 40:00) ──▶ recordFinalExam() → pass ≥ 70%
+  └─ Final ─▶ QuizRunner (32 Q · 80:00) ──▶ recordFinalExam() → pass ≥ 70%
 
 course-store ─▶ unitMastery / courseCompletion ─▶ hub rows, progress bars, certificate
 store.js     ─▶ XP / daily goal / streak

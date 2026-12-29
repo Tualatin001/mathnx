@@ -1296,7 +1296,7 @@ impl App {
             }
         };
         let session_id = start.session_id;
-        let mut task = start.task;
+        let mut task = start.task.task;
         let started = Instant::now();
         let mut task_shown = Instant::now();
         let playbooks: Vec<crate::data::PlaybookPage> = self.data.playbooks.pages(mode_id).to_vec();
@@ -1548,7 +1548,7 @@ impl App {
                         buf.clear();
                         local_msg.clear();
                         if let Some(next) = resp.next_task {
-                            auto_next = Some((next, Instant::now()));
+                            auto_next = Some((next.task, Instant::now()));
                         } else {
                             break 'outer store.finish(&session_id).map_err(|e| e.message)?;
                         }

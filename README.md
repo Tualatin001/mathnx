@@ -73,7 +73,7 @@ Focus shell (js/focus.js) ─▶ body.focus-mode during active sessions (hides t
 | `#/practice` | Home · trainers · Daily · Quiz · Paths | `views/trainer.js`, `views/quiz.js`, `views/paths.js`, `trainer/*` |
 | `#/calculus` | 7-unit course · tests · final · 18 deep lessons | `views/calculus.js`, `quiz/calculus.js`, `quiz/calc_course.js`, `quiz/extra_lessons.js` |
 | `#/studio` | Graph Studio | `views/studio.js`, `math/*`, `graph/graph-canvas.js` |
-| `#/transform` | 2×2 linear map lab | `views/transform.js`, `graph/matrix-canvas.js` |
+| `#/transform` | 2×2 & 3×3 linear map lab (3D examples) | `views/transform.js`, `graph/matrix-canvas.js`, `graph/matrix3-canvas.js` |
 | `#/library` | 11 editable recipes | `views/library.js`, `data/presets.js` |
 | `#/marathons` | 9-mode timed blitz arena | `views/marathons.js`, `arena-store.js`, `/api/blitz/*` |
 | `#/labs` | 7 interactive labs · 161 drills | `views/labs.js`, `labs/*` |
@@ -89,14 +89,14 @@ Nested: `#/practice/quiz`, `#/practice/daily`, `#/practice/paths/:id`, `#/practi
 | Area | Numbers |
 | --- | --- |
 | Quiz engine | 147 procedural + 36 curated = 183 families · 12 topics · seeded · 3 levels · 5/10/15 tasks |
-| Calculus course | 7 units · 75 procedural families · 10 mapped animations · 12-question tests · 16-question final |
+| Calculus course | 7 units · 75 procedural families · 10 mapped animations · 20-question practice · 24-question unit tests (40 min) · 32-question final (80 min) |
 | Deep-dive library | 18 lessons (12 calculus + 6 beyond) · 36 inline checks · auto-completion |
 | Guided paths | 7 paths · 43 linked steps |
 | Labs | 7 labs · 161 drills · 6 mini-lessons · 4 embedded animation folds |
 | Blitz arena | 9 modes · 3 durations · adaptive tiers · playbook + review |
 | Exam hall | 7 papers · 56 questions · worked solutions · targeted next moves |
 | Animations | 14 interactive canvas/SVG explanations |
-| Studio | 11 recipes · functions/implicit/inequalities/parametric/polar/geometry/transforms |
+| Studio | 12 recipes · functions/implicit/inequalities/parametric/polar/geometry/transforms |
 | Trainers | 6 visual grounds: Forge · Systems · Matrix · Number Line · Mental · Number Theory |
 
 Task engine: auto-check first try → miss pauses auto-check + one diagnosis/hint → 2nd miss unlocks worked answer (Continue or retype) → summary with mistake review.

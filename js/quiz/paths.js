@@ -15,14 +15,14 @@ export const PATHS = [
     outcome: 'Finish with the timed comprehensive final.',
     steps: [
       { kind: 'deep', id: 'calc-limits', title: 'Limits: the art of getting close', desc: 'Watch the hole close from both sides, then check your understanding.', href: '#/calculus/lessons/calc-limits' },
-      { kind: 'unit-test', id: 'limits', title: 'Pass the Limits & Continuity test', desc: '12 fresh procedural questions · 70% first-try to pass.', href: '#/calculus/limits/test' },
+      { kind: 'unit-test', id: 'limits', title: 'Pass the Limits & Continuity test', desc: '24 fresh procedural questions · 70% first-try to pass.', href: '#/calculus/limits/test' },
       { kind: 'deep', id: 'calc-derivatives', title: 'Derivatives: change you can see', desc: 'Secant → tangent, difference quotients and the derivative rules.', href: '#/calculus/lessons/calc-derivatives' },
       { kind: 'unit-test', id: 'derivatives', title: 'Pass the Derivatives & Rules test', desc: 'Chain, product, quotient, implicit and trig derivatives.', href: '#/calculus/derivatives/test' },
       { kind: 'deep', id: 'calc-integrals', title: 'Integrals: adding up the infinitely small', desc: 'Riemann sums, the Fundamental Theorem and accumulation.', href: '#/calculus/lessons/calc-integrals' },
       { kind: 'unit-test', id: 'integrals', title: 'Pass the Integrals test', desc: 'Definite integrals, u-substitution, area and average value.', href: '#/calculus/integrals/test' },
       { kind: 'deep', id: 'calc-series', title: 'Series: infinite sums with a destination', desc: 'Geometric, telescoping, Taylor and convergence.', href: '#/calculus/lessons/calc-series' },
       { kind: 'unit-test', id: 'series', title: 'Pass the Sequences & Series test', desc: 'Convergence tests, Maclaurin coefficients and radii.', href: '#/calculus/series/test' },
-      { kind: 'final', id: 'final', title: 'Pass the Calculus Final', desc: '16 mixed questions · 40 minutes · 70% first-try to pass.', href: '#/calculus/final' },
+      { kind: 'final', id: 'final', title: 'Pass the Calculus Final', desc: '32 mixed questions · 80 minutes · 70% first-try to pass.', href: '#/calculus/final' },
     ],
   },
   {

@@ -287,8 +287,8 @@ export function mountMatrix(root, ctx) {
       handleCheckOrNext();
       return;
     }
+    if (e.key === 'h' || e.key === 'H') { e.preventDefault(); toggleHint(); return; }
     if (typing) return;
-    if (e.key === 'h' || e.key === 'H') toggleHint();
     if (e.key === 'r' || e.key === 'R') stage.resetView();
   }
   window.addEventListener('keydown', onKey);

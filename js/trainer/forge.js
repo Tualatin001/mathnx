@@ -385,8 +385,8 @@ export function mountForge(root, ctx) {
       handleCheckOrNext();
       return;
     }
+    if (e.key === 'h' || e.key === 'H') { e.preventDefault(); toggleHint(); return; }
     if (typing) return;
-    if (e.key === 'h' || e.key === 'H') { e.preventDefault(); toggleHint(); }
     if (e.key === 'r' || e.key === 'R') graph.resetView();
     if (e.key === '+' || e.key === '=') graph.zoomBy(1.2);
     if (e.key === '-' || e.key === '_') graph.zoomBy(0.8);

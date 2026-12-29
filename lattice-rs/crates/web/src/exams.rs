@@ -366,6 +366,40 @@ pub fn ExamPlayerView(id: String, #[props(default)] run: String) -> Element {
     let mut show_confirm = use_signal(|| false);
     let started_at = use_hook(move || restored_started.unwrap_or_else(api::now_ms));
 
+    // H toggles the hint for the current exam question even while typing.
+    let key_guard = use_hook(move || {
+        std::rc::Rc::new(api::listen_keydown(move |ev: web_sys::KeyboardEvent| {
+            if ev.ctrl_key() || ev.meta_key() || ev.alt_key() {
+                return;
+            }
+            if !ev.key().eq_ignore_ascii_case("h") {
+                return;
+            }
+            let Some(ex) = exam.read().clone() else {
+                return;
+            };
+            let i = idx();
+            let Some(q) = ex.questions.get(i) else {
+                return;
+            };
+            if q.hints.is_empty() {
+                return;
+            }
+            let qid = q.id.clone();
+            let mut map = answers.write();
+            let entry = map.entry(qid).or_default();
+            if entry.checked {
+                return;
+            }
+            ev.prevent_default();
+            entry.hint_open = !entry.hint_open;
+        }))
+    });
+    use_drop({
+        let guard = key_guard.clone();
+        move || drop(guard)
+    });
+
     let id_load = id.clone();
     use_future(move || {
         let id_load = id_load.clone();
@@ -790,7 +824,7 @@ pub fn ExamPlayerView(id: String, #[props(default)] run: String) -> Element {
                                     if hint_open { "Hide hint" } else { "Need a hint?" }
                                 }
                             } else { span {} }
-                            span { class: "quiet-tip", if checked { "Checked" } else { "Enter to check" } }
+                            span { class: "quiet-tip", if checked { "Checked" } else if !hints.is_empty() { "Enter to check · H hint" } else { "Enter to check" } }
                         }
                         if hint_open && !checked {
                             div { class: "hint-list",

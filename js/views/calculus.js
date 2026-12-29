@@ -199,7 +199,7 @@ export function mountCalculus(root, ctx) {
               <span class="calc-path-ico">${icon('trophy', 18)}</span>
               <div class="calc-path-copy">
                 <strong>${esc(CALC_FINAL.title)}</strong>
-                <small>${CALC_FINAL.minutes} min · 16 mixed questions · 70% to pass</small>
+                <small>${CALC_FINAL.minutes} min · 32 mixed questions · 70% to pass</small>
               </div>
               <div class="calc-path-progress">
                 <span class="calc-path-status ${completion.finalPassed ? 'is-good' : ''}">${completion.finalPassed ? icon('check', 11, 2.5) : ''}${completion.finalBestPct ? `Best ${completion.finalBestPct}%` : 'Not attempted'}</span>
@@ -276,8 +276,8 @@ export function mountCalculus(root, ctx) {
         <section class="calc-lesson-hero calc-lesson-hero-quiet">
           <p class="calc-lesson-lede">${esc(unit.blurb)}</p>
           <div class="calc-lesson-actions">
-            <button type="button" class="btn btn-primary btn-lg" id="calc-practice-btn">${icon('bolt', 16)} Practice <span class="btn-meta">10 questions</span></button>
-            <button type="button" class="btn btn-dark btn-lg" id="calc-test-btn">${icon('target', 16)} Unit test <span class="btn-meta">12 Q · 70% to pass</span></button>
+            <button type="button" class="btn btn-primary btn-lg" id="calc-practice-btn">${icon('bolt', 16)} Practice <span class="btn-meta">20 questions</span></button>
+            <button type="button" class="btn btn-dark btn-lg" id="calc-test-btn">${icon('target', 16)} Unit test <span class="btn-meta">24 Q · 70% to pass</span></button>
           </div>
           ${weak.length ? `<div class="calc-weak-inline">${icon('bulb', 14)} Focus next: ${weak.map((id) => `<span>${esc(prettyId(id))}</span>`).join('')}</div>` : ''}
         </section>
@@ -724,7 +724,7 @@ export function mountCalculus(root, ctx) {
 
   function startPractice(unit) {
     const seed = `${unit.id}-practice-${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffff).toString(36)}`;
-    const questions = buildUnitQuestions(unit, 10, seed, 'practice');
+    const questions = buildUnitQuestions(unit, 20, seed, 'practice');
     const runner = new QuizRunner(root, {
       questions,
       meta: {
@@ -747,7 +747,7 @@ export function mountCalculus(root, ctx) {
         const mastery = unitMastery(unit.id, gens);
         const weak = mastery.weak.slice(0, 4);
         return {
-          headline: result.firstTryCount >= 8 ? 'Unit practice locked in.' : result.firstTryCount >= 5 ? 'Good reps — the patterns are forming.' : 'Slow reps now, fast tests later.',
+          headline: result.firstTryCount >= result.total * 0.8 ? 'Unit practice locked in.' : result.firstTryCount >= result.total * 0.5 ? 'Good reps — the patterns are forming.' : 'Slow reps now, fast tests later.',
           subline: `You solved ${result.firstTryCount} of ${result.total} first try in ${unit.title}. ${weak.length ? `Slips clustered around: ${weak.map(prettyId).join(', ')}. The next set will revisit those families.` : 'No weak family stood out — the unit test is the next step.'}`,
           extraHTML: `
             <div class="calc-result-banner">
@@ -769,14 +769,14 @@ export function mountCalculus(root, ctx) {
 
   function startTest(unit) {
     const seed = `${unit.id}-test-${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffff).toString(36)}`;
-    const questions = buildUnitQuestions(unit, 12, seed, 'test');
+    const questions = buildUnitQuestions(unit, 24, seed, 'test');
     const runner = new QuizRunner(root, {
       questions,
-      timerSeconds: 20 * 60,
+      timerSeconds: 40 * 60,
       meta: {
         mode: `course-test:${unit.id}`,
         title: `${unit.title} · Unit Test`,
-        eyebrow: `CALCULUS · UNIT ${unit.n} · TIMED TEST · 12 Q · 70% TO PASS`,
+        eyebrow: `CALCULUS · UNIT ${unit.n} · TIMED TEST · 24 Q · 70% TO PASS`,
         icon: 'target',
         color: unit.color,
       },
@@ -793,7 +793,7 @@ export function mountCalculus(root, ctx) {
         return {
           headline: saved.passed ? `Unit test passed — ${saved.pct}% first-try` : `Not passed yet — ${saved.pct}% first-try`,
           subline: saved.passed
-            ? `You cleared the 70% bar${saved.pct >= 90 ? ' with room to spare' : ''}. Every retake generates a fresh 12-question paper, so the pass reflects the ideas rather than memorized numbers.`
+            ? `You cleared the 70% bar${saved.pct >= 90 ? ' with room to spare' : ''}. Every retake generates a fresh 24-question paper, so the pass reflects the ideas rather than memorized numbers.`
             : `The pass mark is 70% first-try; this attempt scored ${result.firstTryCount}/${result.total}. Read each named slip below, revisit the lesson animation, then retake with a fresh seed.`,
           extraHTML: `
             <div class="calc-result-banner ${saved.passed ? 'is-pass' : 'is-fail'}">
@@ -830,7 +830,7 @@ export function mountCalculus(root, ctx) {
         </header>
         <section class="calc-final-overview">
           <div class="calc-final-overview-copy">
-            <div class="eyebrow" style="color:#C0266D">${CALC_FINAL.minutes} MINUTES · 16 QUESTIONS · 70% TO PASS</div>
+            <div class="eyebrow" style="color:#C0266D">${CALC_FINAL.minutes} MINUTES · 32 QUESTIONS · 70% TO PASS</div>
             <h2>One timed paper.<br><em>All seven units.</em></h2>
             <p>${esc(CALC_FINAL.blurb)} Two to three questions are drawn from each unit at mixed difficulty; every attempt uses a fresh seed so the numbers and functions change while the concepts stay the same. Your first-try score is the mark; hints keep tasks open and a second miss reveals the worked answer, but a question solved after a miss no longer counts as first-try.</p>
             <div class="calc-final-overview-actions">
@@ -863,7 +863,7 @@ export function mountCalculus(root, ctx) {
   }
 
   function buildFinalQuestions(seed) {
-    const counts = { limits: 2, derivatives: 3, applications: 2, integrals: 2, techniques: 2, series: 2, odes: 3 };
+    const counts = { limits: 4, derivatives: 6, applications: 4, integrals: 4, techniques: 4, series: 4, odes: 6 };
     const all = [];
     for (const unit of CALC_UNITS) {
       const n = counts[unit.id] || 2;
@@ -886,7 +886,7 @@ export function mountCalculus(root, ctx) {
       meta: {
         mode: 'course-final',
         title: CALC_FINAL.title,
-        eyebrow: `CALCULUS FINAL · ${CALC_FINAL.minutes} MIN · 16 Q · 70% TO PASS`,
+        eyebrow: `CALCULUS FINAL · ${CALC_FINAL.minutes} MIN · 32 Q · 70% TO PASS`,
         icon: 'trophy',
         color: '#C0266D',
       },
@@ -906,7 +906,7 @@ export function mountCalculus(root, ctx) {
             ? (completion.complete
               ? 'All seven unit tests are passed and the comprehensive final is cleared. The full calculus course is complete — keep the streak alive with mixed auto quizzes.'
               : 'You cleared the final. Finish any remaining unit tests to stamp the complete-course certificate on the hub.')
-            : `The pass mark is 70% (at least 12 of 16 first-try). Your ${result.firstTryCount}/${result.total} shows the ideas that are still fragile; the topic breakdown and worked review below target them.`,
+            : `The pass mark is 70% (at least ${Math.ceil(result.total * 0.7)} of ${result.total} first-try). Your ${result.firstTryCount}/${result.total} shows the ideas that are still fragile; the topic breakdown and worked review below target them.`,
           extraHTML: `
             <div class="calc-result-banner ${saved.passed ? 'is-pass' : 'is-fail'}">
               <div><span class="mini-label">FINAL SCORE</span><strong>${saved.pct}%</strong></div>

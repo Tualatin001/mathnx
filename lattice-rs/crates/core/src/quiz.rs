@@ -447,13 +447,13 @@ pub fn generate_unit_tasks(unit_id: &str, count: usize, seed: &str, test: bool) 
 
 pub fn generate_final_tasks(seed: &str) -> Vec<Task> {
     let counts: &[(&str, usize)] = &[
-        ("limits", 2),
-        ("derivatives", 3),
-        ("applications", 2),
-        ("integrals", 2),
-        ("techniques", 2),
-        ("series", 2),
-        ("odes", 3),
+        ("limits", 4),
+        ("derivatives", 6),
+        ("applications", 4),
+        ("integrals", 4),
+        ("techniques", 4),
+        ("series", 4),
+        ("odes", 6),
     ];
     let mut all = Vec::new();
     for (unit, n) in counts {
@@ -671,7 +671,7 @@ mod tests {
             assert!(tasks.iter().all(|t| t.answer.is_some()));
         }
         let final_tasks = generate_final_tasks("final-seed");
-        assert_eq!(final_tasks.len(), 16);
+        assert_eq!(final_tasks.len(), 32);
     }
 
     #[test]

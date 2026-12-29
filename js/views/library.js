@@ -10,6 +10,7 @@ import { esc } from '../ui.js';
 
 const CAT_META = {
   'Orbits & Motion': { icon: 'orbit', color: 'var(--accent)' },
+  Geometry: { icon: 'shapes', color: 'var(--emerald)' },
   Curves: { icon: 'function', color: 'var(--violet)' },
   Symmetry: { icon: 'star', color: 'var(--coral)' },
   Functions: { icon: 'spark', color: 'var(--emerald)' },
@@ -30,7 +31,7 @@ export function mountLibrary(root, ctx) {
         </div>
         <div class="library-hero-side">
           <div class="library-stat"><strong>${PRESETS.length}</strong><span>living recipes</span></div>
-          <div class="library-stat"><strong>4</strong><span>math families</span></div>
+          <div class="library-stat"><strong>${CATEGORIES.length - 1}</strong><span>math families</span></div>
           <button class="btn btn-dark" id="library-blank">${icon('plus', 16, 2)} Blank canvas</button>
         </div>
       </header>
@@ -76,7 +77,7 @@ export function mountLibrary(root, ctx) {
               <i>·</i>
               <span>${sliders} slider${sliders === 1 ? '' : 's'}</span>
               <i>·</i>
-              <span>${p.category === 'Orbits & Motion' || p.category === 'Symmetry' ? 'drag & play' : 'editable'}</span>
+              <span>${p.category === 'Orbits & Motion' || p.category === 'Symmetry' || p.category === 'Geometry' ? 'drag & play' : 'editable'}</span>
             </div>
           </div>
         </button>

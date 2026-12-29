@@ -276,8 +276,8 @@ for (const unit of CALC_UNITS) {
 }
 
 export const CALC_FINAL = {
-  id: 'final', title: 'Calculus Comprehensive Final', blurb: 'A timed mixed paper drawing from all seven units. 16 procedural questions; 70%+ marks the course complete.',
-  minutes: 40,
+  id: 'final', title: 'Calculus Comprehensive Final', blurb: 'A timed mixed paper drawing from all seven units. 32 procedural questions; 70%+ marks the course complete.',
+  minutes: 80,
 };
 
 // ===========================================================================

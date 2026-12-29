@@ -1,5 +1,5 @@
 //! Graph Studio (YAML presets → pure Rust expression engine → SVG),
-//! Transform Lab (live 2×2 map) and Library (11 YAML recipes).
+//! Transform Lab (live 2×2 map + 3D 3×3 maps/examples) and Library (12 YAML recipes).
 
 use crate::state::AppCtx;
 use dioxus::prelude::*;
@@ -427,18 +427,266 @@ pub fn LibraryView() -> Element {
                     }
                 }
             }
-            footer { class: "source-note", "Source: " code { "data/presets.yaml" } " (11 recipes)" }
+            footer { class: "source-note", "Source: " code { "data/presets.yaml" } " (12 recipes)" }
         }
     }
 }
 
+fn lin3_term(coef: f64, var: &str) -> Option<(bool, String)> {
+    if coef.abs() < 1e-9 {
+        return None;
+    }
+    let abs = coef.abs();
+    let body = if (abs - 1.0).abs() < 1e-9 {
+        var.to_string()
+    } else {
+        format!("{abs:.2}{var}")
+    };
+    Some((coef < 0.0, body))
+}
+
+fn lin3(a: f64, b: f64, c: f64) -> String {
+    let mut out = String::new();
+    for (coef, var) in [(a, "x"), (b, "y"), (c, "z")] {
+        let Some((neg, body)) = lin3_term(coef, var) else {
+            continue;
+        };
+        if out.is_empty() {
+            if neg {
+                out.push('−');
+            }
+            out.push_str(&body);
+        } else if neg {
+            out.push_str(" − ");
+            out.push_str(&body);
+        } else {
+            out.push_str(" + ");
+            out.push_str(&body);
+        }
+    }
+    if out.is_empty() {
+        "0".into()
+    } else {
+        out
+    }
+}
+
+fn p3(p: [f64; 3], yaw: f64, pitch: f64) -> (f64, f64, f64) {
+    let cy = yaw.cos();
+    let sy = yaw.sin();
+    let cp = pitch.cos();
+    let sp = pitch.sin();
+    let x1 = p[0] * cy - p[1] * sy;
+    let y1 = p[0] * sy + p[1] * cy;
+    (
+        330.0 + x1 * 82.0,
+        250.0 - (p[2] * cp + y1 * sp) * 82.0,
+        y1 * cp - p[2] * sp,
+    )
+}
+
+fn arrow3(svg: &mut String, from: (f64, f64, f64), to: (f64, f64, f64), color: &str, width: f64) {
+    let (ax, ay, _) = from;
+    let (bx, by, _) = to;
+    let dx = bx - ax;
+    let dy = by - ay;
+    let len = (dx * dx + dy * dy).sqrt();
+    if len < 1.5 {
+        return;
+    }
+    let ux = dx / len;
+    let uy = dy / len;
+    let head = (len * 0.24).clamp(8.0, 14.0);
+    let bx2 = bx - ux * head;
+    let by2 = by - uy * head;
+    let wing = head * 0.46;
+    let p1 = (bx - uy * wing, by + ux * wing);
+    let p2 = (bx + uy * wing, by - ux * wing);
+    svg.push_str(&format!(
+        "<line x1=\"{ax:.1}\" y1=\"{ay:.1}\" x2=\"{bx2:.1}\" y2=\"{by2:.1}\" stroke=\"{color}\" stroke-width=\"{width}\" stroke-linecap=\"round\"/>\
+         <polygon points=\"{bx:.1},{by:.1} {:.1},{:.1} {:.1},{:.1}\" fill=\"{color}\"/>",
+        p1.0, p1.1, p2.0, p2.1
+    ));
+}
+
+fn render_3d_svg(m: &[f64; 9], yaw: f64, pitch: f64) -> String {
+    let mul = |v: [f64; 3]| -> [f64; 3] {
+        [
+            m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
+            m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+            m[6] * v[0] + m[7] * v[1] + m[8] * v[2],
+        ]
+    };
+    let proj = |v: [f64; 3]| p3(v, yaw, pitch);
+    let mut svg = String::new();
+    // Ground grid on z = 0.
+    for k in -2..=2 {
+        let kf = k as f64;
+        let a = proj([kf, -2.0, 0.0]);
+        let b = proj([kf, 3.0, 0.0]);
+        svg.push_str(&format!(
+            "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--line)\" stroke-width=\"1\"/>",
+            a.0, a.1, b.0, b.1
+        ));
+        let c = proj([-2.0, kf, 0.0]);
+        let d = proj([3.0, kf, 0.0]);
+        svg.push_str(&format!(
+            "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--line)\" stroke-width=\"1\"/>",
+            c.0, c.1, d.0, d.1
+        ));
+    }
+    let verts = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 0.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [0.0, 1.0, 1.0],
+    ];
+    let edges = [
+        (0, 1),
+        (1, 2),
+        (2, 3),
+        (3, 0),
+        (4, 5),
+        (5, 6),
+        (6, 7),
+        (7, 4),
+        (0, 4),
+        (1, 5),
+        (2, 6),
+        (3, 7),
+    ];
+    let faces: [&[usize]; 6] = [
+        &[0, 1, 2, 3],
+        &[4, 5, 6, 7],
+        &[0, 1, 5, 4],
+        &[2, 3, 7, 6],
+        &[1, 2, 6, 5],
+        &[0, 3, 7, 4],
+    ];
+    // Original axes and ghost cube.
+    for (end, color) in [
+        ([2.2, 0.0, 0.0], "rgba(217,83,43,0.42)"),
+        ([0.0, 2.2, 0.0], "rgba(14,158,123,0.42)"),
+        ([0.0, 0.0, 2.2], "rgba(59,99,246,0.42)"),
+    ] {
+        let a = proj([0.0, 0.0, 0.0]);
+        let b = proj(end);
+        svg.push_str(&format!(
+            "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"{color}\" stroke-width=\"1.2\" stroke-dasharray=\"4 5\"/>",
+            a.0, a.1, b.0, b.1
+        ));
+    }
+    for &(a, b) in &edges {
+        let pa = proj(verts[a]);
+        let pb = proj(verts[b]);
+        svg.push_str(&format!(
+            "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--line-strong)\" stroke-width=\"1.2\" stroke-dasharray=\"4 4\"/>",
+            pa.0, pa.1, pb.0, pb.1
+        ));
+    }
+    let tv: Vec<[f64; 3]> = verts.iter().map(|&v| mul(v)).collect();
+    let tvp: Vec<(f64, f64, f64)> = tv.iter().map(|&v| proj(v)).collect();
+    for face in faces {
+        let pts = face
+            .iter()
+            .map(|&i| format!("{:.1},{:.1}", tvp[i].0, tvp[i].1))
+            .collect::<Vec<_>>()
+            .join(" ");
+        svg.push_str(&format!(
+            "<polygon points=\"{pts}\" fill=\"color-mix(in srgb, var(--accent) 15%, transparent)\" stroke=\"color-mix(in srgb, var(--accent) 36%, transparent)\" stroke-width=\"1\"/>"
+        ));
+    }
+    for &(a, b) in &edges {
+        let pa = tvp[a];
+        let pb = tvp[b];
+        svg.push_str(&format!(
+            "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--accent)\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>",
+            pa.0, pa.1, pb.0, pb.1
+        ));
+    }
+    let o = proj([0.0, 0.0, 0.0]);
+    let ex = proj(mul([1.0, 0.0, 0.0]));
+    let ey = proj(mul([0.0, 1.0, 0.0]));
+    let ez = proj(mul([0.0, 0.0, 1.0]));
+    arrow3(&mut svg, o, ex, "var(--coral)", 3.0);
+    arrow3(&mut svg, o, ey, "var(--emerald)", 3.0);
+    arrow3(&mut svg, o, ez, "#3B63F6", 3.0);
+    svg.push_str(&format!(
+        "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4\" fill=\"var(--ink)\"/>",
+        o.0, o.1
+    ));
+    svg.push_str("<text x=\"20\" y=\"30\" font-size=\"11\" fill=\"var(--muted)\">3D linear map · drag orbit sliders · original cube dashed, transformed cube solid</text>");
+    format!(
+        "<svg viewBox=\"0 0 660 500\" class=\"anim-svg\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"660\" height=\"500\" rx=\"14\" fill=\"var(--paper)\"/>{svg}</svg>"
+    )
+}
+
+fn det3_arr(m: &[f64; 9]) -> f64 {
+    m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6])
+        + m[2] * (m[3] * m[7] - m[4] * m[6])
+}
+
+const PRESETS_3D: [(&str, [f64; 9]); 9] = [
+    (
+        "Rotate 90° z",
+        [0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+    ),
+    (
+        "Rotate 90° x",
+        [1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0],
+    ),
+    (
+        "Rotate 90° y",
+        [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0],
+    ),
+    (
+        "Rotate 45° z",
+        [
+            std::f64::consts::FRAC_1_SQRT_2,
+            -std::f64::consts::FRAC_1_SQRT_2,
+            0.0,
+            std::f64::consts::FRAC_1_SQRT_2,
+            std::f64::consts::FRAC_1_SQRT_2,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        ],
+    ),
+    (
+        "Shear x by y,z",
+        [1.0, 1.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+    ),
+    (
+        "Stretch 2×1.5×0.5",
+        [2.0, 0.0, 0.0, 0.0, 1.5, 0.0, 0.0, 0.0, 0.5],
+    ),
+    ("Reflect xy", [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, -1.0]),
+    (
+        "Project onto xy",
+        [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+    ),
+    (
+        "Stretch z ×2",
+        [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 2.0],
+    ),
+];
+
 #[component]
 pub fn TransformView() -> Element {
     let ctx = use_context::<AppCtx>();
-    let mut a_s = use_signal(|| 0.0f64);
-    let mut b_s = use_signal(|| -1.0f64);
-    let mut c_s = use_signal(|| 1.0f64);
-    let mut d_s = use_signal(|| 0.0f64);
+    let mut space3d = use_signal(|| false);
+    let mut a_s = use_signal(|| 1.5f64);
+    let mut b_s = use_signal(|| 0.5f64);
+    let mut c_s = use_signal(|| 0.25f64);
+    let mut d_s = use_signal(|| 1.25f64);
+    let mut m3_s = use_signal(|| [1.15f64, 0.35, 0.15, 0.0, 0.95, 0.35, 0.25, 0.0, 1.25]);
+    let mut yaw_s = use_signal(|| -0.68f64);
+    let mut pitch_s = use_signal(|| 0.48f64);
     let (a, b, c, d) = (a_s(), b_s(), c_s(), d_s());
     let det = a * d - b * c;
     let tr = a + d;
@@ -468,14 +716,13 @@ pub fn TransformView() -> Element {
         )
     };
     let area_scale = format!("{:.2}", det.abs());
-    let formula = format!("T(x, y) = ({a:.2}x + {b:.2}y, {c:.2}x + {d:.2}y)");
+    let formula = format!("T(x, y) = ({:.2}x {:+.2}y, {:.2}x {:+.2}y)", a, b, c, d);
     let cx = 330.0;
     let cy = 250.0;
     let sc = 46.0;
     let mut svg = String::new();
     for i in -3..=3 {
         let t = i as f64;
-        // transformed grid lines
         let p1 = (cx + (a * t + b * -3.0) * sc, cy - (c * t + d * -3.0) * sc);
         let p2 = (cx + (a * t + b * 3.0) * sc, cy - (c * t + d * 3.0) * sc);
         svg.push_str(&format!("<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--line)\" stroke-width=\"1\"/>", p1.0, p1.1, p2.0, p2.1));
@@ -484,7 +731,6 @@ pub fn TransformView() -> Element {
         svg.push_str(&format!("<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--line)\" stroke-width=\"1\"/>", q1.0, q1.1, q2.0, q2.1));
     }
     svg.push_str(&format!("<line x1=\"20\" y1=\"{cy}\" x2=\"640\" y2=\"{cy}\" stroke=\"var(--line-strong)\" stroke-width=\"1.2\"/><line x1=\"{cx}\" y1=\"20\" x2=\"{cx}\" y2=\"480\" stroke=\"var(--line-strong)\" stroke-width=\"1.2\"/>"));
-    // original unit square ghost
     let orig = [(cx, cy), (cx + sc, cy), (cx + sc, cy - sc), (cx, cy - sc)];
     let ostr = orig
         .iter()
@@ -492,7 +738,6 @@ pub fn TransformView() -> Element {
         .collect::<Vec<_>>()
         .join(" ");
     svg.push_str(&format!("<polygon points=\"{ostr}\" fill=\"none\" stroke=\"var(--line-strong)\" stroke-width=\"1.4\" stroke-dasharray=\"4 4\"/>"));
-    // transformed unit square
     let pts = [
         (cx, cy),
         (cx + a * sc, cy - c * sc),
@@ -505,18 +750,49 @@ pub fn TransformView() -> Element {
         .collect::<Vec<_>>()
         .join(" ");
     svg.push_str(&format!("<polygon points=\"{pstr}\" fill=\"color-mix(in srgb, var(--accent) 20%, transparent)\" stroke=\"var(--accent)\" stroke-width=\"2.4\"/>"));
-    // basis vectors
     svg.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--coral)\" stroke-width=\"3.2\"/><circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"var(--coral)\"/>", cx + a * sc, cy - c * sc, cx + a * sc, cy - c * sc));
     svg.push_str(&format!("<line x1=\"{cx}\" y1=\"{cy}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"var(--emerald)\" stroke-width=\"3.2\"/><circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"5\" fill=\"var(--emerald)\"/>", cx + b * sc, cy - d * sc, cx + b * sc, cy - d * sc));
-    let svg_doc = format!("<svg viewBox=\"0 0 660 500\" class=\"anim-svg\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"660\" height=\"500\" rx=\"14\" fill=\"var(--paper)\"/>{svg}</svg>");
+    let svg2 = format!("<svg viewBox=\"0 0 660 500\" class=\"anim-svg\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"660\" height=\"500\" rx=\"14\" fill=\"var(--paper)\"/>{svg}</svg>");
+
+    let m3 = m3_s();
+    let dem = det3_arr(&m3);
+    let trm = m3[0] + m3[4] + m3[8];
+    let orient3 = if dem > 1e-9 {
+        "preserved"
+    } else if dem < -1e-9 {
+        "flipped"
+    } else {
+        "collapsed"
+    };
+    let orient3_note = if dem < -1e-9 {
+        "mirror image in 3D"
+    } else if dem > 1e-9 {
+        "right-handed"
+    } else {
+        "squashed to a plane/line"
+    };
+    let vol3 = format!("{:.2}", dem.abs());
+    let det3_txt = format!("{dem:.2}");
+    let tr3_txt = format!("{trm:.2}");
+    let formula3 = format!(
+        "T(x, y, z) = ({}, {}, {})",
+        lin3(m3[0], m3[1], m3[2]),
+        lin3(m3[3], m3[4], m3[5]),
+        lin3(m3[6], m3[7], m3[8])
+    );
+    let svg_doc = if space3d() {
+        render_3d_svg(&m3, yaw_s(), pitch_s())
+    } else {
+        svg2
+    };
 
     rsx! {
         div { class: "page transform-page",
             header { class: "quiet-head",
                 div {
-                    div { class: "eyebrow", "TRANSFORM LAB · LIVE 2×2 LINEAR MAP" }
-                    h1 { "See the matrix " em { "move the plane." } }
-                    p { "Edit the four entries or pick a preset. Grid, unit square, determinant, trace and eigenvalues update live." }
+                    div { class: "eyebrow", "TRANSFORM LAB · LIVE 2×2 & 3×3 LINEAR MAPS" }
+                    h1 { "See the matrix " em { "move the plane — or space." } }
+                    p { "Edit 2×2 entries for the plane, or switch to 3D space for examples with a cube, basis vectors and determinant/volume readouts." }
                 }
                 div { class: "quiet-head-actions",
                     button { class: "btn btn-ghost", onclick: move |_| ctx.navigate("#/studio/orbit"), "Graph Studio →" }
@@ -527,29 +803,76 @@ pub fn TransformView() -> Element {
                     div { class: "studio-host", dangerous_inner_html: "{svg_doc}" }
                 }
                 aside { class: "panel transform-side",
-                    div { class: "eyebrow", "MATRIX A" }
-                    div { class: "matrix-edit",
-                        input { r#type: "number", step: "0.1", value: "{a}", oninput: move |e| a_s.set(e.value().parse().unwrap_or(0.0)) }
-                        input { r#type: "number", step: "0.1", value: "{b}", oninput: move |e| b_s.set(e.value().parse().unwrap_or(0.0)) }
-                        input { r#type: "number", step: "0.1", value: "{c}", oninput: move |e| c_s.set(e.value().parse().unwrap_or(0.0)) }
-                        input { r#type: "number", step: "0.1", value: "{d}", oninput: move |e| d_s.set(e.value().parse().unwrap_or(0.0)) }
+                    div { class: "space-switch-rs",
+                        button { class: if space3d() { "btn btn-ghost btn-sm" } else { "btn btn-primary btn-sm" }, onclick: move |_| space3d.set(false), "2D plane" }
+                        button { class: if space3d() { "btn btn-primary btn-sm" } else { "btn btn-ghost btn-sm" }, onclick: move |_| space3d.set(true), "3D space" }
                     }
-                    div { class: "preset-buttons",
-                        button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(0.0); b_s.set(-1.0); c_s.set(1.0); d_s.set(0.0); }, "Rotate 90°" }
-                        button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(1.0); b_s.set(1.0); c_s.set(0.0); d_s.set(1.0); }, "Shear x" }
-                        button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(1.0); b_s.set(0.0); c_s.set(0.0); d_s.set(1.0); }, "Shear y" }
-                        button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(2.0); b_s.set(0.0); c_s.set(0.0); d_s.set(0.5); }, "Stretch" }
-                        button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(0.0); b_s.set(1.0); c_s.set(1.0); d_s.set(0.0); }, "Reflect y=x" }
-                        button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(0.5); b_s.set(0.5); c_s.set(0.5); d_s.set(0.5); }, "Projection" }
+                    if !space3d() {
+                        div { class: "eyebrow", "MATRIX A · 2 × 2" }
+                        div { class: "matrix-edit",
+                            input { r#type: "number", step: "0.1", value: "{a}", oninput: move |e| a_s.set(e.value().parse().unwrap_or(0.0)) }
+                            input { r#type: "number", step: "0.1", value: "{b}", oninput: move |e| b_s.set(e.value().parse().unwrap_or(0.0)) }
+                            input { r#type: "number", step: "0.1", value: "{c}", oninput: move |e| c_s.set(e.value().parse().unwrap_or(0.0)) }
+                            input { r#type: "number", step: "0.1", value: "{d}", oninput: move |e| d_s.set(e.value().parse().unwrap_or(0.0)) }
+                        }
+                        div { class: "preset-buttons",
+                            button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(0.0); b_s.set(-1.0); c_s.set(1.0); d_s.set(0.0); }, "Rotate 90°" }
+                            button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(1.0); b_s.set(1.0); c_s.set(0.0); d_s.set(1.0); }, "Shear x" }
+                            button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(1.0); b_s.set(0.0); c_s.set(1.0); d_s.set(1.0); }, "Shear y" }
+                            button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(2.0); b_s.set(0.0); c_s.set(0.0); d_s.set(0.5); }, "Stretch" }
+                            button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(0.0); b_s.set(1.0); c_s.set(1.0); d_s.set(0.0); }, "Reflect y=x" }
+                            button { class: "btn btn-ghost btn-sm", onclick: move |_| { a_s.set(0.5); b_s.set(0.5); c_s.set(0.5); d_s.set(0.5); }, "Projection" }
+                        }
+                        div { class: "readout-list",
+                            div { span { "determinant" } strong { "{det:.2}" } }
+                            div { span { "trace" } strong { "{tr:.2}" } }
+                            div { span { "eigenvalues" } strong { "{eig}" } }
+                            div { span { "area scale" } strong { "{area_scale}" } }
+                            div { span { "classification" } strong { "{kind}" } }
+                        }
+                        div { class: "muted small", "Formula: {formula}" }
+                    } else {
+                        div { class: "eyebrow", "MATRIX A · 3 × 3" }
+                        div { class: "matrix-edit matrix-edit3",
+                            for (ci, label) in ["a11", "a12", "a13", "a21", "a22", "a23", "a31", "a32", "a33"].iter().enumerate() {
+                                input {
+                                    r#type: "number",
+                                    step: "0.1",
+                                    aria_label: "{label}",
+                                    value: format!("{:.2}", m3[ci]),
+                                    oninput: move |e| {
+                                        let mut next = m3_s();
+                                        next[ci] = e.value().parse().unwrap_or(0.0);
+                                        m3_s.set(next);
+                                    },
+                                }
+                            }
+                        }
+                        div { class: "eyebrow", "3D MAPS & EXAMPLES" }
+                        div { class: "preset-buttons",
+                            for (name, preset) in PRESETS_3D.iter() {
+                                button {
+                                    class: "btn btn-ghost btn-sm",
+                                    onclick: move |_| m3_s.set(*preset),
+                                    "{name}"
+                                }
+                            }
+                        }
+                        div { class: "readout-list",
+                            div { span { "determinant" } strong { "{det3_txt}" } }
+                            div { span { "trace" } strong { "{tr3_txt}" } }
+                            div { span { "orientation" } strong { "{orient3} · {orient3_note}" } }
+                            div { span { "volume scale" } strong { "{vol3}" } }
+                        }
+                        div { class: "muted small", "{formula3}" }
+                        label { class: "muted small", "Orbit yaw "
+                            input { r#type: "range", min: "-3.14", max: "3.14", step: "0.02", value: "{yaw_s()}", oninput: move |e| yaw_s.set(e.value().parse().unwrap_or(-0.68)) }
+                        }
+                        label { class: "muted small", "Orbit pitch "
+                            input { r#type: "range", min: "-0.12", max: "1.25", step: "0.02", value: "{pitch_s()}", oninput: move |e| pitch_s.set(e.value().parse().unwrap_or(0.48)) }
+                        }
+                        div { class: "muted small", "Examples: rotate, shear, stretch, reflect (det < 0 flips orientation) and project (det = 0 collapses the cube's volume). Drag via orbit sliders to inspect the 3D cube." }
                     }
-                    div { class: "readout-list",
-                        div { span { "determinant" } strong { "{det:.2}" } }
-                        div { span { "trace" } strong { "{tr:.2}" } }
-                        div { span { "eigenvalues" } strong { "{eig}" } }
-                        div { span { "area scale" } strong { "{area_scale}" } }
-                        div { span { "classification" } strong { "{kind}" } }
-                    }
-                    div { class: "muted small", "Formula: {formula}" }
                 }
             }
         }

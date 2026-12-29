@@ -196,14 +196,14 @@ See `api/openapi.yaml` and `api/examples/`.
 | `#/practice/:mode` | Trainers | mental/numbertheory via templates; forge/systems/matrix/numberline via YAML sets |
 | `#/calculus` | Course hub | 7-unit path · progress bars · final row · deep library strip |
 | `#/calculus/:unit` | Unit sheet | intro · 5 ideas · worked example · interactive SVG animation · deep links · pitfalls · formula sheet |
-| `#/calculus/:unit/practice\|test` | Course runner | 10 adaptive practice / 12-question 20:00 test · 70% pass · saved mastery |
+| `#/calculus/:unit/practice\|test` | Course runner | 20 adaptive practice / 24-question 40:00 test · 70% pass · saved mastery |
 | `#/calculus/final(/test)` | Final overview/run | readiness checklist · 16 questions · 40:00 · 70% pass |
 | `#/calculus/lessons(/:id)` | Deep library | 18 full lessons · sections · folded examples · inline 2-question check · mistakes · recap |
 | `#/labs(/:id)` | Labs | 7 SVG workbenches (trig, complex, quaternion, geometry, graphs, number theory, linear algebra) + 161 drills + mini-lessons |
 | `#/marathons(+/run/:mode)` | Arena | 9 YAML-configured blitzes · playbook tabs · timer · adaptive tier · summary |
 | `#/exams(/:id)` | Exam Hall | 7 YAML papers · timer · map/formula sheet · check/submit YAML API · report |
-| `#/studio(/:preset)` | Graph Studio | 11 YAML recipes · pure Rust expression engine · SVG plots/implicit contours/polar/parametric/shapes · sliders + play |
-| `#/transform` | Transform Lab | live 2×2 map · transformed grid/unit square · det/trace/eigenvalues + presets |
+| `#/studio(/:preset)` | Graph Studio | 12 YAML recipes · pure Rust expression engine · SVG plots/implicit contours/polar/parametric/shapes · sliders + play |
+| `#/transform` | Transform Lab | live 2×2 map + 3D 3×3 maps/examples · transformed cube, basis vectors, det/trace/volume |
 | `#/library` | Recipe Library | 11 rendered recipe cards |
 
 **Animations (14):** limit-approach · secant-to-tangent / derivative-walk · riemann-sums · ftc-sweep · taylor-sine · chain-reaction · slope-field · related-rates-ripple · solid-revolution · phasor-euler · modular-clock · euler-characteristic · pythagoras-pieces. Every one is an interactive Dioxus signal + SVG string built in Rust.

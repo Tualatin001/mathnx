@@ -15,13 +15,13 @@
 | Curated gems | 36 (32 pack + 4 calculus gold) | topic “Interesting Problems” / POTD |
 | Animations | 14 canvas/SVG explanations | unit lessons / labs / deep lessons |
 | Visual trainers | 6 | `#/practice/<mode>` |
-| Studio recipes | 11 | `#/library` → `#/studio` |
+| Studio recipes | 12 | `#/library` → `#/studio` |
 
 ---
 
 ## 2 · Calculus course (`#/calculus`)
 
-Flow: **hub → unit sheet → animation + practice (10 Q) → unit test (12 Q · 20:00 · 70%) → final (16 Q · 40:00 · 70%)**.
+Flow: **hub → unit sheet → animation + practice (20 Q) → unit test (24 Q · 40:00 · 70%) → final (32 Q · 80:00 · 70%)**.
 
 | # | Unit id | Title | Ideas / formulas / pitfalls | Animations | Deep dives |
 | --- | --- | --- | --- | --- | --- |
@@ -96,7 +96,7 @@ Progress = live inference from existing stores (`stepDone` in `views/paths.js`).
 | `trig` | Unit circle + wave plotter; draggable θ; amplitude/frequency/phase | 23: Identities · Equations · Applications |
 | `complex` | Argand plane z/w product/quotient; maps z², z³, 1/z, z̄, z+1/z | 24: Multiply · Divide · Modulus & powers |
 | `quaternion` | Orbitable 3D rotation stage `q v q*`; Hamilton table | 20: Add & subtract · Multiply · Rotation |
-| `geometry` | Draggable triangle centres/cevians; section formula; conic & plane analyzers | 30: Triangle · Section · Curves · Plane |
+| `geometry` | Draggable triangle centres/cevians; section formula with draggable P; conics with draggable centre/foci/vertices/directrix and live equations; plane analyzer | 30: Triangle · Section · Curves · Plane |
 | `graphs` | Planar graph editor, faces, dual graph, presets | 21: Euler formula · Platonic solids · Faces & duals |
 | `numbertheory` | Modular multiplication clock; orbit/cycle/φ/gcd readouts | 21: Modular · Divisors · Congruences |
 | `linearalgebra` | Live 2×2 map; grid/unit square/det/trace/eigen-directions | 22: Determinants · Eigenvectors · Systems & inverses |

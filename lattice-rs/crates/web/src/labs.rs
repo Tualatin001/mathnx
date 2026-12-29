@@ -672,6 +672,37 @@ fn LabDrill(
     let mut last_xp = use_signal(|| 0u32);
     let mut failed = use_signal(Vec::<usize>::new);
     let mut solved_count = use_signal(|| 0usize);
+    let mut hint_open = use_signal(|| false);
+    let key_guard = {
+        let tasks_key = std::rc::Rc::new(tasks.clone());
+        use_hook(move || {
+            std::rc::Rc::new(crate::api::listen_keydown(
+                move |ev: web_sys::KeyboardEvent| {
+                    if ev.ctrl_key() || ev.meta_key() || ev.alt_key() {
+                        return;
+                    }
+                    if !ev.key().eq_ignore_ascii_case("h") {
+                        return;
+                    }
+                    if phase() == 2 {
+                        return;
+                    }
+                    let Some(t) = tasks_key.get(idx() % tasks_key.len().max(1)) else {
+                        return;
+                    };
+                    if t.hint.is_empty() {
+                        return;
+                    }
+                    ev.prevent_default();
+                    hint_open.set(!hint_open());
+                },
+            ))
+        })
+    };
+    use_drop({
+        let guard = key_guard.clone();
+        move || drop(guard)
+    });
     if total == 0 {
         return rsx! { div { class: "empty-panel", "No drills in this category." } };
     }
@@ -699,9 +730,11 @@ fn LabDrill(
                 return;
             }
             let fallback_raw = raw();
-            let answer_raw = raw_choice.unwrap_or(fallback_raw);
+            let mut answer_raw = raw_choice.unwrap_or(fallback_raw);
+            // Empty fields assume value 0 when submitted explicitly.
             if answer_raw.trim().is_empty() {
-                return;
+                let n = task.answer.len().max(1);
+                answer_raw = vec!["0"; n].join(" ");
             }
             let check = check_lab_task(&task, &answer_raw);
             if check.correct {
@@ -776,6 +809,7 @@ fn LabDrill(
         revealed.set(false);
         failed.set(Vec::new());
         last_xp.set(0);
+        hint_open.set(false);
     };
     let mut reset_next = reset_next;
     let submit_choice = submit.clone();
@@ -836,8 +870,19 @@ fn LabDrill(
             }
             if ph != 2 {
                 div { class: "quiet-row",
-                    span {}
-                    span { class: "quiet-tip", if revealed() { "Enter/Continue to finish" } else if is_choice { "A–D choose" } else { "Enter to check" } }
+                    if !task.hint.is_empty() && !revealed() {
+                        button {
+                            class: "hint-link",
+                            onclick: move |_| hint_open.set(!hint_open()),
+                            if hint_open() { "Hide hint" } else { "Need a hint? · H" }
+                        }
+                    } else { span {} }
+                    span { class: "quiet-tip", if revealed() { "Enter/Continue to finish" } else if is_choice { "A–D choose" } else if task.hint.is_empty() { "Enter to check" } else { "Enter to check · H hint" } }
+                }
+                if hint_open() && !revealed() && !task.hint.is_empty() {
+                    div { class: "hint-list",
+                        div { class: "hint-line", "{tex_plain(&task.hint)}" }
+                    }
                 }
             }
             if let Some((ok, title, body, solution)) = fb {

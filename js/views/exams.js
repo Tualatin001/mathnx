@@ -416,7 +416,7 @@ export function mountExams(root, ctx) {
         <div class="exam-actions">
           <button type="button" class="btn btn-ghost" id="exam-prev" ${idx === 0 ? 'disabled' : ''}>${icon('arrowLeft', 15)} Previous</button>
           <div class="exam-actions-mid">
-            ${(q.hints || []).length ? `<button type="button" class="btn btn-ghost ${hintOpen ? 'is-active' : ''}" id="exam-hint-btn">${icon('bulb', 15)} ${hintOpen ? 'Hide hint' : 'Hint'}</button>` : ''}
+            ${(q.hints || []).length ? `<button type="button" class="btn btn-ghost ${hintOpen ? 'is-active' : ''}" id="exam-hint-btn">${icon('bulb', 15)} ${hintOpen ? 'Hide hint' : 'Hint'} <kbd>H</kbd></button>` : ''}
           </div>
           <div class="exam-actions-right">
             <button type="button" class="btn btn-ghost" id="exam-next-ghost">${isLast ? 'Finish exam' : (a.checked ? 'Next' : 'Skip')} ${icon('arrowRight', 15)}</button>
@@ -804,9 +804,20 @@ export function mountExams(root, ctx) {
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     const onButton = t && t.closest && t.closest('button, a, [role="button"]');
-    if (typing) return;
     const q = currentQuestion();
     const a = ensureAnswer(q.id);
+    if ((e.key === 'h' || e.key === 'H') && !a.checked && (q.hints || []).length) {
+      // Work even while the exam answer input or a button has focus.
+      e.preventDefault();
+      a.hintOpen = !a.hintOpen;
+      renderQuestion();
+      setTimeout(() => {
+        const inp = root.querySelector('#exam-input');
+        if (inp && !inp.disabled) { try { inp.focus({ preventScroll: true }); } catch { inp.focus(); } }
+      }, 15);
+      return;
+    }
+    if (typing) return;
     if (e.key === 'Enter') {
       if (a.checked) {
         if (onButton) return; // native click handles it

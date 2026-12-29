@@ -111,7 +111,7 @@ pub fn CalculusHub() -> Element {
                     span { class: "calc-row-ico", "★" }
                     div { class: "calc-row-copy",
                         strong { "{fin.title}" }
-                        small { "{fin.minutes} min · 16 mixed questions · 70% to pass" }
+                        small { "{fin.minutes} min · 32 mixed questions · 70% to pass" }
                     }
                     div { class: "calc-row-progress",
                         span { class: "row-status", if save.final_passed() { "✓ Passed" } else if save.course.final_exam.best_pct > 0 { "Best {save.course.final_exam.best_pct}%" } else { "Not attempted" } }
@@ -201,8 +201,8 @@ pub fn UnitLessonView(id: String) -> Element {
             section { class: "lesson-hero quiet-hero",
                 p { class: "lesson-lede", "{unit.blurb}" }
                 div { class: "hero-actions",
-                    button { class: "btn btn-primary btn-lg", onclick: move |_| ctx.navigate(&format!("#/calculus/{}/practice", unit_id_practice)), "⚡ Practice " span { class: "btn-meta", "{gens.len()} families · 10 Q" } }
-                    button { class: "btn btn-dark btn-lg", onclick: move |_| ctx.navigate(&format!("#/calculus/{}/test", unit_id_test)), "◎ Unit test " span { class: "btn-meta", "12 Q · 70% to pass" } }
+                    button { class: "btn btn-primary btn-lg", onclick: move |_| ctx.navigate(&format!("#/calculus/{}/practice", unit_id_practice)), "⚡ Practice " span { class: "btn-meta", "{gens.len()} families · 20 Q" } }
+                    button { class: "btn btn-dark btn-lg", onclick: move |_| ctx.navigate(&format!("#/calculus/{}/test", unit_id_test)), "◎ Unit test " span { class: "btn-meta", "24 Q · 70% to pass" } }
                 }
                 if !weak.is_empty() {
                     div { class: "weak-inline",
@@ -305,7 +305,7 @@ pub fn UnitLessonView(id: String) -> Element {
                         }
                         div { class: "side-cta",
                             strong { "Ready to prove it?" }
-                            span { "The unit test draws 12 fresh questions from all {gens.len()} families. 70% first-try passes the unit." }
+                            span { "The unit test draws 24 fresh questions from all {gens.len()} families. 70% first-try passes the unit." }
                             button { class: "btn btn-primary btn-sm", onclick: move |_| ctx.navigate(&format!("#/calculus/{}/test", unit_id_progress)), "Take the unit test →" }
                         }
                     }
@@ -322,7 +322,7 @@ pub fn CourseRunnerView(unit: String, test: bool) -> Element {
         return rsx! { div { class: "page", div { class: "empty-panel", h2 { "Unit not found" } } } };
     };
     let seed0 = use_hook(fresh_seed);
-    let count = if test { 12 } else { 10 };
+    let count = if test { 24 } else { 20 };
     let mut seed = use_signal(|| seed0.clone());
     let mut tasks = use_signal(|| generate_unit_tasks(&unit, count, &seed0, test));
     let accent = meta.color.clone();
@@ -354,11 +354,11 @@ pub fn CourseRunnerView(unit: String, test: bool) -> Element {
             title,
             accent,
             back_label: "Unit lesson".to_string(),
-            timer_seconds: if test { Some(20 * 60) } else { None },
+            timer_seconds: if test { Some(40 * 60) } else { None },
             pass_mark: if test { Some(70) } else { None },
             retry_label: Some(retry_label),
             summary_note: Some(if test {
-                "Timed unit test · fresh 12-question YAML paper every retake · 70% first-try to pass".into()
+                "Timed unit test · fresh 24-question YAML paper every retake · 70% first-try to pass".into()
             } else {
                 "Adaptive YAML practice · weak subtopics are tracked in your save".into()
             }),
@@ -433,7 +433,7 @@ pub fn FinalOverviewView() -> Element {
             }
             section { class: "panel final-overview",
                 div {
-                    div { class: "eyebrow", "{fin.minutes} MINUTES · 16 QUESTIONS · 70% TO PASS" }
+                    div { class: "eyebrow", "{fin.minutes} MINUTES · 32 QUESTIONS · 70% TO PASS" }
                     h2 { "One timed paper. " em { "All seven units." } }
                     p { "{fin.blurb} Two to three questions come from each unit at mixed difficulty; every attempt uses a fresh YAML seed. First-try score is the mark; hints keep tasks open and a second miss reveals the worked answer." }
                     div { class: "hero-actions",
@@ -487,7 +487,7 @@ pub fn FinalRunnerView() -> Element {
             timer_seconds: Some(fin.minutes * 60),
             pass_mark: Some(70),
             retry_label: Some("Retake final · fresh seed".to_string()),
-            summary_note: Some("Comprehensive timed final · 16 mixed YAML questions · 70% first-try to pass".into()),
+            summary_note: Some("Comprehensive timed final · 32 mixed YAML questions · 70% first-try to pass".into()),
             on_back: move |_| ctx.navigate("#/calculus/final"),
             on_retry: move |_| {
                 let s = fresh_seed();

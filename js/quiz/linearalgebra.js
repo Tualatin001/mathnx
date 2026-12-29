@@ -35,9 +35,9 @@ function laDet3(rng, level) {
   let a, b, c, d, e, f, g, h, i;
   do {
     const lim = level >= 3 ? 5 : 3;
-    a = rng.int(-lim, lim); b = rng.int(-lim, lim); c = rng.int(-lim, lim);
-    d = rng.int(-lim, lim); e = rng.int(-lim, lim); f = rng.int(-lim, lim);
-    g = rng.int(-lim, lim); h = rng.int(-lim, lim); i = rng.int(-lim, lim);
+    a = rng.nonzero(-lim, lim); b = rng.nonzero(-lim, lim); c = rng.nonzero(-lim, lim);
+    d = rng.nonzero(-lim, lim); e = rng.nonzero(-lim, lim); f = rng.nonzero(-lim, lim);
+    g = rng.nonzero(-lim, lim); h = rng.nonzero(-lim, lim); i = rng.nonzero(-lim, lim);
   } while (
     Math.abs(a * (e * i - f * h) + b * (d * i - f * g) + c * (d * h - e * g)) < 2 ||
     (a === 0 && d === 0 && g === 0)
@@ -74,18 +74,27 @@ function laDet3(rng, level) {
 // ---------------------------------------------------------------------------
 function laInverseEntry(rng, level) {
   let a, b, c, d, det;
-  do {
-    const lim = level >= 3 ? 4 : 3;
-    a = rng.int(-lim, lim); b = rng.int(-lim, lim); c = rng.int(-lim, lim); d = rng.int(-lim, lim);
+  const lim = level >= 3 ? 4 : 3;
+  // Prefer nonzero matrices where the requested entry reduces to an integer.
+  for (let attempt = 0; attempt < 80; attempt++) {
+    a = rng.nonzero(-lim, lim); b = rng.nonzero(-lim, lim);
+    c = rng.nonzero(-lim, lim); d = rng.nonzero(-lim, lim);
     det = a * d - b * c;
-  } while (det === 0 || (a === 0 && b === 0) || (c === 0 && d === 0));
+    if (det === 0) continue;
+    if (attempt < 60 && ![d, a, -b, -c].some((num) => num % det === 0)) continue;
+    break;
+  }
+  if (!det) {
+    a = 1; b = 1; c = 1; d = 2; det = 1;
+  }
   const cells = [
     { key: '(1,1)', num: d, label: 'top-left' },
     { key: '(2,2)', num: a, label: 'bottom-right' },
     { key: '(1,2)', num: -b, label: 'top-right' },
     { key: '(2,1)', num: -c, label: 'bottom-left' },
   ];
-  const cell = rng.pick(cells);
+  const integerCells = cells.filter((x) => x.num % det === 0);
+  const cell = integerCells.length && rng.chance(0.85) ? rng.pick(integerCells) : rng.pick(cells);
   const f = frac(cell.num, det);
   const answer = fracNum(f);
   const noDiv = fracNum(frac(cell.num, 1));
@@ -116,14 +125,28 @@ function laInverseEntry(rng, level) {
 // ---------------------------------------------------------------------------
 function laReciprocalEigen(rng, level) {
   let a, b, c, d, T, D;
-  do {
-    const lim = level >= 3 ? 4 : 3;
-    a = rng.int(-lim, lim); b = rng.int(-lim, lim); c = rng.int(-lim, lim); d = rng.int(-lim, lim);
-    T = a + d; D = a * d - b * c;
-  } while (D === 0 || T === 0);
+  const lim = level >= 3 ? 4 : 3;
+  const wantZero = rng.chance(0.25);
+  for (let attempt = 0; attempt < 80; attempt++) {
+    a = rng.nonzero(-lim, lim);
+    b = rng.nonzero(-lim, lim);
+    c = rng.nonzero(-lim, lim);
+    d = wantZero ? -a : rng.nonzero(-lim, lim);
+    T = a + d;
+    D = a * d - b * c;
+    if (D === 0) continue;
+    if (wantZero) break;
+    if (T === 0) continue;
+    // Prefer a clean integer answer (or zero) while keeping every entry nonzero.
+    if (attempt < 55 && T % D !== 0) continue;
+    break;
+  }
+  if (!D || (!wantZero && T === 0)) {
+    a = 2; b = 1; c = 1; d = 1; T = 3; D = 1;
+  }
   const f = frac(T, D);
   const answer = fracNum(f);
-  const flipped = fracNum(frac(D, T));
+  const flipped = T === 0 ? D : fracNum(frac(D, T));
   const justT = fracNum(frac(T, 1));
   const product = fracNum(frac(D, 1));
   return numericQuestion({
@@ -153,8 +176,13 @@ function laMatVec(rng, level) {
   const lim = level >= 3 ? 4 : 3;
   let a, b, c, d, x, y;
   do {
-    a = rng.int(-lim, lim); b = rng.int(-lim, lim); c = rng.int(-lim, lim); d = rng.int(-lim, lim);
-    x = rng.int(-lim, lim); y = rng.int(-lim, lim);
+    a = rng.nonzero(-lim, lim); b = rng.nonzero(-lim, lim); c = rng.nonzero(-lim, lim); d = rng.nonzero(-lim, lim);
+    x = rng.nonzero(-lim, lim); y = rng.nonzero(-lim, lim);
+    // Sometimes make the queried component cancel to 0.
+    if (rng.chance(0.22)) {
+      if ((a * x) % b === 0) y = -(a * x) / b;
+      else if ((c * x) % d === 0) y = -(c * x) / d;
+    }
   } while ((x === 0 && y === 0) || (a === 0 && b === 0 && c === 0 && d === 0));
   const which = rng.chance(0.5) ? 1 : 2;
   const first = a * x + b * y;

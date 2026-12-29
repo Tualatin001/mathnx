@@ -583,8 +583,15 @@ const cxStr = (a, b) => {
 };
 
 function cxProductComponent(rng, level) {
-  const a = rng.nonzero(-5, 5), b = rng.nonzero(-5, 5), c = rng.nonzero(-5, 5), d = rng.nonzero(-5, 5);
-  const which = rng.chance(0.5) ? 'real' : 'imag';
+  const a = rng.nonzero(-5, 5), b = rng.nonzero(-5, 5);
+  let c = rng.nonzero(-5, 5), d = rng.nonzero(-5, 5);
+  let which = rng.chance(0.5) ? 'real' : 'imag';
+  // Sometimes choose a conjugate/swapped pair so one component cancels to 0
+  // while every given coefficient stays nonzero.
+  if (rng.chance(0.24)) {
+    if (rng.chance(0.5)) { c = a; d = -b; which = 'imag'; }
+    else { c = b; d = a; which = 'real'; }
+  }
   const real = a * c - b * d, imag = a * d + b * c;
   const answer = which === 'real' ? real : imag;
   const wrong1 = which === 'real' ? a * c + b * d : a * d - b * c;
@@ -607,14 +614,20 @@ function cxProductComponent(rng, level) {
 
 function cxQuotientComponent(rng, level) {
   let a, b, c, d;
-  do {
+  const which = rng.chance(0.5) ? 'real' : 'imag';
+  let den = 0, realNum = 0, imagNum = 0;
+  for (let attempt = 0; attempt < 80; attempt++) {
     a = rng.nonzero(-4, 4); b = rng.nonzero(-4, 4);
     c = rng.nonzero(-4, 4); d = rng.nonzero(-4, 4);
-  } while (c * c === d * d);
-  const which = rng.chance(0.5) ? 'real' : 'imag';
-  const den = c * c + d * d;
-  const realNum = a * c + b * d;
-  const imagNum = b * c - a * d;
+    if (c * c === d * d) continue;
+    den = c * c + d * d;
+    realNum = a * c + b * d;
+    imagNum = b * c - a * d;
+    // Prefer cases where the requested component divides cleanly to an integer.
+    if (attempt < 60 && (which === 'real' ? realNum : imagNum) % den !== 0) continue;
+    break;
+  }
+  if (!den || c * c === d * d) { a = 3; b = 1; c = 2; d = 1; den = 5; realNum = 7; imagNum = -1; }
   const f = frac(which === 'real' ? realNum : imagNum, den);
   const answer = fracNum(f);
   const wrongNum = which === 'real' ? a * c - b * d : a * d + b * c;
@@ -773,7 +786,7 @@ function quatNorm(rng, level) {
   let a, b, c, d, sum;
   do {
     const lim = level >= 3 ? 6 : 4;
-    a = rng.int(-lim, lim); b = rng.int(-lim, lim); c = rng.int(-lim, lim); d = rng.int(-lim, lim);
+    a = rng.nonzero(-lim, lim); b = rng.nonzero(-lim, lim); c = rng.nonzero(-lim, lim); d = rng.nonzero(-lim, lim);
     sum = a * a + b * b + c * c + d * d;
   } while (sum === 0);
   const qStr = `${a} ${b < 0 ? '-' : '+'} ${Math.abs(b)}i ${c < 0 ? '-' : '+'} ${Math.abs(c)}j ${d < 0 ? '-' : '+'} ${Math.abs(d)}k`;
@@ -797,8 +810,8 @@ function quatProductComponent(rng, level) {
   const lim = level >= 3 ? 3 : 2;
   let a, b, c, d, e, f, g, h;
   do {
-    a = rng.int(-lim, lim); b = rng.int(-lim, lim); c = rng.int(-lim, lim); d = rng.int(-lim, lim);
-    e = rng.int(-lim, lim); f = rng.int(-lim, lim); g = rng.int(-lim, lim); h = rng.int(-lim, lim);
+    a = rng.nonzero(-lim, lim); b = rng.nonzero(-lim, lim); c = rng.nonzero(-lim, lim); d = rng.nonzero(-lim, lim);
+    e = rng.nonzero(-lim, lim); f = rng.nonzero(-lim, lim); g = rng.nonzero(-lim, lim); h = rng.nonzero(-lim, lim);
   } while ([a, b, c, d].every((x) => x === 0) || [e, f, g, h].every((x) => x === 0));
   const comp = rng.pick(['scalar', 'i', 'j', 'k']);
   const scalar = a * e - b * f - c * g - d * h;
@@ -853,7 +866,7 @@ function quatPureSquare(rng, level) {
   let b, c, d, s;
   do {
     const lim = level >= 3 ? 5 : 4;
-    b = rng.int(-lim, lim); c = rng.int(-lim, lim); d = rng.int(-lim, lim);
+    b = rng.nonzero(-lim, lim); c = rng.nonzero(-lim, lim); d = rng.nonzero(-lim, lim);
     s = b * b + c * c + d * d;
   } while (s === 0);
   const answer = -s;
@@ -984,7 +997,7 @@ function geoDistance(rng, level) {
   if (rng.chance(0.5)) [dx, dy] = [dy, dx];
   if (rng.chance(0.5)) dx = -dx;
   if (rng.chance(0.5)) dy = -dy;
-  const ax = rng.int(-9, 9), ay = rng.int(-9, 9);
+  const ax = rng.nonzero(-9, 9), ay = rng.nonzero(-9, 9);
   const bx = ax + dx, by = ay + dy;
   return nq('geometry', {
     subtopic: 'geo-distance', title: 'Distance between points', difficulty: level,
@@ -1136,7 +1149,7 @@ function geoConic(rng, level) {
 }
 
 function geoCircle(rng, level) {
-  const h = rng.int(-5, 5), k = rng.int(-5, 5), r = rng.int(2, level >= 3 ? 10 : 8);
+  const h = rng.nonzero(-5, 5), k = rng.nonzero(-5, 5), r = rng.int(2, level >= 3 ? 10 : 8);
   const D = -2 * h, E = -2 * k, F = h * h + k * k - r * r;
   const which = rng.pick(['radius', 'x', 'y']);
   const answer = which === 'radius' ? r : which === 'x' ? h : k;

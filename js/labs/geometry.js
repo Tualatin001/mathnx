@@ -128,7 +128,7 @@ export function mountGeometryLab(root, ctx, lab) {
     toggles: { circum: true, incircle: true, medians: true, bisectors: false, altitudes: false, euler: true },
   };
   const seg = { A: [2, 2.5], B: [10, 5], m: 2, n: 1 };
-  const conic = { type: 'ellipse', a: 5, b: 3, p: 1.5 };
+  const conic = { type: 'ellipse', a: 5, b: 3, p: 1.5, h: 0, k: 0 };
   const plane = { a: 2, b: -3, c: 6, d: 14, yaw: 0.65, pitch: 0.38 };
 
   const TV = { ox: 90, oy: 430, unit: 36 };
@@ -217,6 +217,8 @@ export function mountGeometryLab(root, ctx, lab) {
       if (v.a !== undefined) conic.a = v.a;
       if (v.b !== undefined) conic.b = v.b;
       if (v.p !== undefined) conic.p = v.p;
+      conic.h = v.h !== undefined ? v.h : 0;
+      conic.k = v.k !== undefined ? v.k : 0;
       normalizeConic();
     }
     if (v.ws === 'plane') {
@@ -389,8 +391,9 @@ export function mountGeometryLab(root, ctx, lab) {
   }
 
   // =========================================================================
-  // CONIC
+  // CONIC — centre/foci/vertices/directrix are draggable; formulas follow live
   // =========================================================================
+  let conicHandles = [];
   function normalizeConic() {
     if (conic.type === 'circle') {
       conic.a = clamp(conic.a, 1.5, 6);
@@ -403,36 +406,61 @@ export function mountGeometryLab(root, ctx, lab) {
     } else {
       conic.p = clamp(conic.p, 0.5, 3);
     }
+    const sc = conicScaleFor();
+    const extX = conic.type === 'circle' ? conic.a : conic.type === 'ellipse' ? conic.a : conic.type === 'hyperbola' ? Math.min(9, Math.hypot(conic.a, conic.b)) : 7.5;
+    const extY = conic.type === 'circle' ? conic.a : conic.type === 'ellipse' ? conic.b : conic.type === 'hyperbola' ? Math.min(6, conic.b * 1.6) : 7.2;
+    const maxH = Math.max(0.25, (W / 2 - 34) / sc - extX);
+    const maxK = Math.max(0.25, (H / 2 - 30) / sc - extY);
+    conic.h = clamp(conic.h || 0, -maxH, maxH);
+    conic.k = clamp(conic.k || 0, -maxK, maxK);
   }
+  function conicScaleFor() {
+    if (conic.type === 'circle') return Math.min(28, 300 / (conic.a + 0.8), 190 / (conic.a + 0.8));
+    if (conic.type === 'ellipse') return Math.min(28, 300 / (conic.a + 0.8), 190 / (conic.b + 0.8));
+    if (conic.type === 'hyperbola') return Math.min(28, 300 / (Math.hypot(conic.a, conic.b) + 1), 190 / 4.6);
+    return Math.min(28, 300 / 8.8, 190 / 7.8);
+  }
+  const shiftedX = (h, lead = 'x') => (Math.abs(h) < 1e-9 ? `${lead}²` : `(${lead} ${h > 0 ? '−' : '+'} ${fmt(Math.abs(h), 2)})²`);
+  const shiftedY = (k, lead = 'y') => (Math.abs(k) < 1e-9 ? `${lead}²` : `(${lead} ${k > 0 ? '−' : '+'} ${fmt(Math.abs(k), 2)})²`);
   function conicDef() {
-    const { type } = conic;
+    const { type, h, k } = conic;
+    const at = (p) => [p[0] + h, p[1] + k];
     if (type === 'circle') {
       const r = conic.a;
       return {
-        equation: `x² + y² = ${fmt(r * r, 2)}`,
-        center: '(0, 0)',
-        foci: 'centre only (all points at distance r)',
-        extra: `radius r = ${fmt(r, 2)} · diameter = ${fmt(2 * r, 2)} · circumference = ${fmt(2 * Math.PI * r, 2)}`,
-        note: 'Every point on the circle is exactly r from the centre. A circle is an ellipse with equal foci. In general form, complete the square to find centre and radius.',
-        pts: Array.from({ length: 181 }, (_, i) => [r * Math.cos(i / 180 * Math.PI * 2), r * Math.sin(i / 180 * Math.PI * 2)]),
-        markers: [{ p: [0, 0], color: '#3B63F6', label: 'centre' }, { p: [r, 0], color: '#D6820B', label: 'r' }],
+        equation: `${shiftedX(h)} + ${shiftedY(k)} = ${fmt(r * r, 2)}`,
+        center: cm([h, k]),
+        foci: `centre only (all points at distance r)`,
+        extra: `centre (${fmt(h, 2)}, ${fmt(k, 2)}) · radius r = ${fmt(r, 2)} · diameter = ${fmt(2 * r, 2)} · circumference = ${fmt(2 * Math.PI * r, 2)}`,
+        note: 'Every point on the circle is exactly r from the centre. Drag the blue centre or the amber radius handle — the equation follows.',
+        pts: Array.from({ length: 181 }, (_, i) => at([r * Math.cos(i / 180 * Math.PI * 2), r * Math.sin(i / 180 * Math.PI * 2)])),
+        markers: [
+          { p: [h, k], color: '#3B63F6', label: 'centre', drag: 'center' },
+          { p: [h + r, k], color: '#D6820B', label: 'r', drag: 'radius' },
+        ],
         lines: [],
-        chips: [`r = ${fmt(r, 2)}`, `x² + y² = ${fmt(r * r, 2)}`],
+        chips: [`centre (${fmt(h, 2)}, ${fmt(k, 2)})`, `r = ${fmt(r, 2)}`, `${shiftedX(h)} + ${shiftedY(k)} = ${fmt(r * r, 2)}`],
       };
     }
     if (type === 'ellipse') {
       const a = conic.a, b = Math.min(conic.b, a - 0.25, 8), c = Math.sqrt(Math.max(0, a * a - b * b));
       const e = c / a;
       return {
-        equation: `x²/${fmt(a * a, 2)} + y²/${fmt(b * b, 2)} = 1`,
-        center: '(0, 0)',
-        foci: `(±${fmt(c, 2)}, 0)`,
+        equation: `${shiftedX(h)}/${fmt(a * a, 2)} + ${shiftedY(k)}/${fmt(b * b, 2)} = 1`,
+        center: cm([h, k]),
+        foci: `(${fmt(h + c, 2)}, ${fmt(k, 2)}) and (${fmt(h - c, 2)}, ${fmt(k, 2)})`,
         extra: `a = ${fmt(a, 2)}, b = ${fmt(b, 2)} · c = √(a² − b²) = ${fmt(c, 2)} · e = ${fmt(e, 3)} · latus rectum ${fmt(2 * b * b / a, 2)}`,
-        note: 'Sum of distances to the two foci is constant = 2a. Vertices (±a, 0), co-vertices (0, ±b). Eccentricity e = c/a measures how stretched the ellipse is.',
-        pts: Array.from({ length: 181 }, (_, i) => [a * Math.cos(i / 180 * Math.PI * 2), b * Math.sin(i / 180 * Math.PI * 2)]),
-        markers: [{ p: [c, 0], color: '#FF6B4A', label: 'F⁺' }, { p: [-c, 0], color: '#FF6B4A', label: 'F⁻' }, { p: [a, 0], color: '#0E9E7B', label: 'V⁺' }, { p: [-a, 0], color: '#0E9E7B', label: 'V⁻' }, { p: [0, 0], color: '#3B63F6', label: 'centre' }],
+        note: 'Sum of distances to the two foci is constant = 2a. Drag the centre, a focus or a vertex — the equation follows live.',
+        pts: Array.from({ length: 181 }, (_, i) => at([a * Math.cos(i / 180 * Math.PI * 2), b * Math.sin(i / 180 * Math.PI * 2)])),
+        markers: [
+          { p: [h, k], color: '#3B63F6', label: 'centre', drag: 'center' },
+          { p: [h + c, k], color: '#FF6B4A', label: 'F⁺', drag: 'focus+' },
+          { p: [h - c, k], color: '#FF6B4A', label: 'F⁻', drag: 'focus-' },
+          { p: [h + a, k], color: '#0E9E7B', label: 'V⁺', drag: 'vertex+' },
+          { p: [h - a, k], color: '#0E9E7B', label: 'V⁻', drag: 'vertex-' },
+        ],
         lines: [],
-        chips: [`a = ${fmt(a, 2)}`, `b = ${fmt(b, 2)}`, `c = ${fmt(c, 2)}`],
+        chips: [`centre (${fmt(h, 2)}, ${fmt(k, 2)})`, `c = ${fmt(c, 2)}`, `e = ${fmt(e, 3)}`],
       };
     }
     if (type === 'hyperbola') {
@@ -441,50 +469,73 @@ export function mountGeometryLab(root, ctx, lab) {
       for (const sign of [1, -1]) {
         for (let i = 0; i <= 80; i++) {
           const u = -1.55 + (i / 80) * 3.1;
-          pts.push([sign * a * Math.cosh(u), b * Math.sinh(u)]);
+          pts.push(at([sign * a * Math.cosh(u), b * Math.sinh(u)]));
         }
       }
       return {
-        equation: `x²/${fmt(a * a, 2)} − y²/${fmt(b * b, 2)} = 1`,
-        center: '(0, 0)',
-        foci: `(±${fmt(c, 2)}, 0)`,
-        extra: `a = ${fmt(a, 2)}, b = ${fmt(b, 2)} · c = √(a² + b²) = ${fmt(c, 2)} · e = ${fmt(e, 3)} · asymptotes y = ±${fmt(b / a, 2)}x`,
-        note: 'Difference of distances to the two foci is constant = 2a. The asymptotes y = ±(b/a)x are the diagonals of the central rectangle. c² = a² + b² here (plus!).',
+        equation: `${shiftedX(h)}/${fmt(a * a, 2)} − ${shiftedY(k)}/${fmt(b * b, 2)} = 1`,
+        center: cm([h, k]),
+        foci: `(${fmt(h + c, 2)}, ${fmt(k, 2)}) and (${fmt(h - c, 2)}, ${fmt(k, 2)})`,
+        extra: `a = ${fmt(a, 2)}, b = ${fmt(b, 2)} · c = √(a² + b²) = ${fmt(c, 2)} · e = ${fmt(e, 3)} · asymptotes y − ${fmt(k, 2)} = ±${fmt(b / a, 2)}(x − ${fmt(h, 2)})`,
+        note: 'Difference of distances to the two foci is constant = 2a. Drag the centre, focus or vertex — the equation and asymptotes follow.',
         pts,
-        markers: [{ p: [c, 0], color: '#FF6B4A', label: 'F⁺' }, { p: [-c, 0], color: '#FF6B4A', label: 'F⁻' }, { p: [a, 0], color: '#0E9E7B', label: 'V⁺' }, { p: [-a, 0], color: '#0E9E7B', label: 'V⁻' }, { p: [0, 0], color: '#3B63F6', label: 'centre' }],
-        lines: [
-          [[-8, -8 * b / a], [8, 8 * b / a], '#D6820B'],
-          [[-8, 8 * b / a], [8, -8 * b / a], '#D6820B'],
+        markers: [
+          { p: [h, k], color: '#3B63F6', label: 'centre', drag: 'center' },
+          { p: [h + c, k], color: '#FF6B4A', label: 'F⁺', drag: 'focus+' },
+          { p: [h - c, k], color: '#FF6B4A', label: 'F⁻', drag: 'focus-' },
+          { p: [h + a, k], color: '#0E9E7B', label: 'V⁺', drag: 'vertex+' },
+          { p: [h - a, k], color: '#0E9E7B', label: 'V⁻', drag: 'vertex-' },
         ],
-        chips: [`a = ${fmt(a, 2)}`, `b = ${fmt(b, 2)}`, `c = ${fmt(c, 2)}`],
+        lines: [
+          [at([-8, -8 * b / a]), at([8, 8 * b / a]), '#D6820B'],
+          [at([-8, 8 * b / a]), at([8, -8 * b / a]), '#D6820B'],
+        ],
+        chips: [`centre (${fmt(h, 2)}, ${fmt(k, 2)})`, `a = ${fmt(a, 2)}`, `c = ${fmt(c, 2)}`],
       };
     }
-    // parabola y² = 4 p x
+    // parabola: (y − k)² = 4p(x − h)
     const p = conic.p;
     const yMax = Math.min(7.6, Math.sqrt(4 * p * 8.4));
     const pts = [];
     for (let i = 0; i <= 120; i++) {
       const y = -yMax + (i / 120) * 2 * yMax;
-      pts.push([y * y / (4 * p), y]);
+      pts.push(at([y * y / (4 * p), y]));
     }
+    const shiftH = (lead) => (Math.abs(h) < 1e-9 ? lead : `(${lead} ${h > 0 ? '−' : '+'} ${fmt(Math.abs(h), 2)})`);
     return {
-      equation: `y² = ${fmt(4 * p, 2)}x`,
-      center: 'vertex (0, 0)',
-      foci: `focus (${fmt(p, 2)}, 0)`,
-      extra: `4p = ${fmt(4 * p, 2)} · p = ${fmt(p, 2)} · directrix x = ${fmt(-p, 2)} · latus rectum 4p = ${fmt(4 * p, 2)}`,
-      note: 'Every point on the parabola is equidistant from the focus and the directrix. The vertex sits halfway between focus and directrix; the axis of symmetry is the x-axis.',
+      equation: `${shiftedY(k)} = ${fmt(4 * p, 2)}${shiftH('x')}`,
+      center: `vertex (${fmt(h, 2)}, ${fmt(k, 2)})`,
+      foci: `focus (${fmt(h + p, 2)}, ${fmt(k, 2)})`,
+      extra: `4p = ${fmt(4 * p, 2)} · p = ${fmt(p, 2)} · directrix x = ${fmt(h - p, 2)} · latus rectum 4p = ${fmt(4 * p, 2)}`,
+      note: 'Every point on the parabola is equidistant from the focus and the directrix. Drag the vertex, focus or the directrix line — the equation follows.',
       pts,
-      markers: [{ p: [p, 0], color: '#FF6B4A', label: 'focus' }, { p: [0, 0], color: '#3B63F6', label: 'vertex' }],
-      lines: [[[-p, -8], [-p, 8], '#D6820B']],
-      chips: [`p = ${fmt(p, 2)}`, `y² = ${fmt(4 * p, 2)}x`],
+      markers: [
+        { p: [h, k], color: '#3B63F6', label: 'vertex', drag: 'vertex' },
+        { p: [h + p, k], color: '#FF6B4A', label: 'focus', drag: 'focus' },
+        { p: [h - p, k + 1.8], color: '#D6820B', label: 'directrix', drag: 'directrix' },
+      ],
+      lines: [[[h - p, k - 8], [h - p, k + 8], '#D6820B']],
+      chips: [`vertex (${fmt(h, 2)}, ${fmt(k, 2)})`, `p = ${fmt(p, 2)}`, `${shiftedY(k)} = ${fmt(4 * p, 2)}${shiftH('x')}`],
     };
   }
+  function syncConicControls() {
+    const setRange = (id, val, min, max) => {
+      const el = root.querySelector(`#${id}`);
+      if (el) { if (min !== undefined) el.min = String(min); if (max !== undefined) el.max = String(max); el.value = String(val); }
+      const lab = root.querySelector(`#${id}-val`);
+      if (lab) lab.textContent = fmt(val, 2);
+    };
+    if (conic.type === 'circle' || conic.type === 'ellipse' || conic.type === 'hyperbola') setRange('geo-c-a', conic.a);
+    if (conic.type === 'ellipse' || conic.type === 'hyperbola') setRange('geo-c-b', conic.b, 1, conic.type === 'hyperbola' ? 4 : Math.max(1, Math.min(8, conic.a - 0.5)));
+    if (conic.type === 'parabola') setRange('geo-c-p', conic.p);
+    const centre = root.querySelector('#geo-conic-center');
+    if (centre) centre.textContent = `(${fmt(conic.h, 2)}, ${fmt(conic.k, 2)})`;
+  }
   function renderConicSvg() {
+    conicScale = conicScaleFor();
+    normalizeConic();
     const D = conicDef();
-    if (conic.type === 'circle') conicScale = Math.min(28, 300 / (conic.a + 0.8), 190 / (conic.a + 0.8));
-    else if (conic.type === 'ellipse') conicScale = Math.min(28, 300 / (conic.a + 0.8), 190 / (conic.b + 0.8));
-    else if (conic.type === 'hyperbola') conicScale = Math.min(28, 300 / (Math.hypot(conic.a, conic.b) + 1), 190 / 4.6);
-    else conicScale = Math.min(28, 300 / 8.8, 190 / 7.8);
+    conicHandles = [];
     let g = gridSVG(CV, 12, 8, 'conic');
     for (const [a, b, color] of D.lines) {
       const p = conToPx(a), q = conToPx(b);
@@ -499,18 +550,23 @@ export function mountGeometryLab(root, ctx, lab) {
     g += `<path d="${path}" fill="none" stroke="${lab.color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
     D.markers.forEach((m) => {
       const q = conToPx(m.p);
-      g += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="5.6" fill="${m.color}" stroke="var(--panel)" stroke-width="2"/>` +
-        `<text x="${(q[0] + 9).toFixed(1)}" y="${(q[1] - 9).toFixed(1)}" class="lab-svg-label" style="fill:${m.color}">${m.label}</text>`;
+      const draggable = Boolean(m.drag);
+      if (draggable) conicHandles.push({ x: q[0], y: q[1], kind: m.drag });
+      const r = draggable ? 6.6 : 5.2;
+      g += `${draggable ? `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${r + 5}" fill="${m.color}" opacity=".14"/>` : ''}` +
+        `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${r.toFixed(1)}" fill="${m.color}" stroke="var(--panel)" stroke-width="2"${draggable ? ` data-handle="${m.drag}" style="cursor:grab"` : ''}/>` +
+        `<text x="${(q[0] + 10).toFixed(1)}" y="${(q[1] - 9).toFixed(1)}" class="lab-svg-label" style="fill:${m.color}">${m.label}</text>`;
     });
-    g += `<text x="20" y="28" class="lab-svg-small muted">Standard position · grid = 1 unit</text>`;
+    g += `<text x="20" y="28" class="lab-svg-small muted">Drag centre, foci, vertices or directrix — equation follows · grid = 1 unit</text>`;
     svg.innerHTML = g;
-    root.querySelector('#geo-chips').innerHTML = D.chips.map((c, i) => `<span class="chip ${['green', 'amber', 'blue'][i % 3]}">${c}</span>`).join('');
-    root.querySelector('#geo-stage-title').textContent = `Analyse the ${conic.type} — equation, centre, foci`;
+    root.querySelector('#geo-chips').innerHTML = D.chips.map((c, i) => `<span class="chip ${['green', 'amber', 'blue', 'violet'][i % 4]}">${c}</span>`).join('');
+    root.querySelector('#geo-stage-title').textContent = `Drag the ${conic.type} handles — equation, centre and foci follow`;
     facts.innerHTML = `
-      <div class="lab-fact"><span class="fact-k">Equation</span><strong>${D.equation}</strong><small>standard position, centred at the origin</small></div>
+      <div class="lab-fact"><span class="fact-k">Equation</span><strong>${D.equation}</strong><small>live equation · drag handles to move and reshape</small></div>
       <div class="lab-fact"><span class="fact-k">Centre / vertex</span><strong>${D.center}</strong><small>symmetry centre of the curve</small></div>
       <div class="lab-fact"><span class="fact-k">Foci</span><strong>${D.foci}</strong><small>defining points of the conic</small></div>
       <div class="lab-fact"><span class="fact-k">Defining features</span><strong>${D.extra}</strong><small>${D.note}</small></div>`;
+    syncConicControls();
   }
   function renderConicControls() {
     const { type } = conic;
@@ -530,6 +586,8 @@ export function mountGeometryLab(root, ctx, lab) {
         <div class="seg-toggle" id="geo-conic-type">
           ${['circle', 'ellipse', 'parabola', 'hyperbola'].map((t) => `<button type="button" data-ct="${t}" class="${t === type ? 'is-active' : ''}">${t}</button>`).join('')}
         </div>
+        <span class="chip violet" id="geo-conic-center">(${fmt(conic.h, 2)}, ${fmt(conic.k, 2)})</span>
+        <button type="button" class="chip-btn" data-geo-act="reset-conic">Reset conic</button>
       </div>
       ${sliders}`;
     renderConicSvg();
@@ -742,13 +800,22 @@ export function mountGeometryLab(root, ctx, lab) {
       drag = { ws: 'triangle', key: best };
     } else if (workspace === 'segment') {
       let best = null, bd = 26;
-      for (const k of ['A', 'B']) {
-        const p = segToPx(seg[k]);
+      const P = [(seg.n * seg.A[0] + seg.m * seg.B[0]) / (seg.m + seg.n), (seg.n * seg.A[1] + seg.m * seg.B[1]) / (seg.m + seg.n)];
+      for (const [k, pt] of [['A', seg.A], ['B', seg.B], ['P', P]]) {
+        const p = segToPx(pt);
         const d = Math.hypot(p[0] - vp[0], p[1] - vp[1]);
         if (d < bd) { bd = d; best = k; }
       }
       if (!best) return;
       drag = { ws: 'segment', key: best };
+    } else if (workspace === 'conic') {
+      let best = null, bd = 30;
+      for (const h of conicHandles) {
+        const d = Math.hypot(h.x - vp[0], h.y - vp[1]);
+        if (d < bd) { bd = d; best = h; }
+      }
+      if (!best) return;
+      drag = { ws: 'conic', kind: best.kind };
     } else return;
     try { svg.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     e.preventDefault();
@@ -762,8 +829,71 @@ export function mountGeometryLab(root, ctx, lab) {
       renderTriangleSvg();
     } else if (drag?.ws === 'segment') {
       const [mx, my] = pxToMath(vp, SV);
-      seg[drag.key] = [clamp(Math.round(mx * 4) / 4, 0, 12.2), clamp(Math.round(my * 4) / 4, 0, 7.8)];
-      renderSegmentSvg();
+      if (drag.key === 'P') {
+        const dx = seg.B[0] - seg.A[0], dy = seg.B[1] - seg.A[1];
+        const len2 = dx * dx + dy * dy;
+        if (len2 > 1e-9) {
+          const t = clamp(((mx - seg.A[0]) * dx + (my - seg.A[1]) * dy) / len2, 0.08, 0.92);
+          const total = seg.m + seg.n;
+          const nextM = clamp(Math.round(t * total), 1, total - 1);
+          seg.m = nextM;
+          seg.n = total - nextM;
+          const mEl = root.querySelector('#geo-m');
+          const nEl = root.querySelector('#geo-n');
+          if (mEl) mEl.value = String(seg.m);
+          if (nEl) nEl.value = String(seg.n);
+          const mLab = root.querySelector('#geo-m-val');
+          const nLab = root.querySelector('#geo-n-val');
+          if (mLab) mLab.textContent = String(seg.m);
+          if (nLab) nLab.textContent = String(seg.n);
+          renderSegmentSvg();
+        }
+      } else {
+        seg[drag.key] = [clamp(Math.round(mx * 4) / 4, 0, 12.2), clamp(Math.round(my * 4) / 4, 0, 7.8)];
+        renderSegmentSvg();
+      }
+    } else if (drag?.ws === 'conic') {
+      const mx = (vp[0] - CV.cx) / conicScale;
+      const my = (CV.cy - vp[1]) / conicScale;
+      const snap = (v) => Math.round(v * 4) / 4;
+      const kind = drag.kind;
+      if (kind === 'center') {
+        conic.h = snap(mx);
+        conic.k = snap(my);
+        normalizeConic();
+      } else if (kind === 'radius') {
+        conic.a = clamp(Math.hypot(mx - conic.h, my - conic.k), 1.5, 6);
+        normalizeConic();
+      } else if (kind === 'vertex' || kind === 'vertex+' || kind === 'vertex-') {
+        if (conic.type === 'ellipse') {
+          conic.a = clamp(Math.abs(mx - conic.h), Math.max(2.5, conic.b + 0.5), 13);
+        } else if (conic.type === 'hyperbola') {
+          conic.a = clamp(Math.abs(mx - conic.h), 1.5, 4.5);
+        }
+        normalizeConic();
+      } else if (kind === 'focus+' || kind === 'focus-') {
+        if (conic.type === 'ellipse') {
+          const b = conic.b;
+          const maxC = Math.sqrt(Math.max(0, 13 * 13 - b * b));
+          const c = clamp(Math.abs(mx - conic.h), 0.25, maxC);
+          conic.a = clamp(Math.sqrt(c * c + b * b), Math.max(2.5, b + 0.5), 13);
+        } else if (conic.type === 'hyperbola') {
+          const c = Math.abs(mx - conic.h);
+          conic.b = clamp(Math.sqrt(Math.max(0, c * c - conic.a * conic.a)), 1, 4);
+        }
+        normalizeConic();
+      } else if (kind === 'focus') {
+        if (conic.type === 'parabola') {
+          conic.p = clamp(Math.abs(mx - conic.h), 0.5, 3);
+        }
+        normalizeConic();
+      } else if (kind === 'directrix') {
+        if (conic.type === 'parabola') {
+          conic.p = clamp(conic.h - mx, 0.5, 3);
+        }
+        normalizeConic();
+      }
+      renderConicSvg();
     }
   }
   svg.addEventListener('pointermove', (e) => {
@@ -798,6 +928,7 @@ export function mountGeometryLab(root, ctx, lab) {
     const ct = e.target.closest('[data-ct]');
     if (ct) {
       conic.type = ct.dataset.ct;
+      conic.h = 0; conic.k = 0;
       if (conic.type === 'circle') conic.a = clamp(conic.a, 1.5, 6);
       if (conic.type === 'ellipse') { conic.a = clamp(conic.a, 3, 6); conic.b = clamp(conic.b, 1, 4.5); }
       if (conic.type === 'hyperbola') { conic.a = clamp(conic.a, 2, 4); conic.b = clamp(conic.b, 1, 3); }
@@ -810,6 +941,14 @@ export function mountGeometryLab(root, ctx, lab) {
       if (act.dataset.geoAct === 'reset-tri') {
         tri.A = [1.5, 1]; tri.B = [12.5, 1]; tri.C = [5.5, 8];
         renderTriangleControls();
+      } else if (act.dataset.geoAct === 'reset-conic') {
+        conic.h = 0; conic.k = 0;
+        if (conic.type === 'circle') conic.a = 4;
+        if (conic.type === 'ellipse') { conic.a = 5; conic.b = 3; }
+        if (conic.type === 'hyperbola') { conic.a = 3; conic.b = 2; }
+        if (conic.type === 'parabola') conic.p = 1.5;
+        normalizeConic();
+        renderConicControls();
       } else if (act.dataset.geoAct === 'reset-plane') {
         plane.a = 2; plane.b = -3; plane.c = 6; plane.d = 14; plane.yaw = 0.65; plane.pitch = 0.38;
         renderPlaneControls();

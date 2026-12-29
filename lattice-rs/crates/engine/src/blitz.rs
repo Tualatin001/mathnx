@@ -179,11 +179,61 @@ pub struct Task {
     pub fields: Vec<String>,
 }
 
+/// Public task payload: the generated task plus a method hint and per-field
+/// accepted prefixes (used by clients for smart auto-check without failing
+/// while the learner is still typing the correct answer).
+#[derive(Clone, Debug, Serialize)]
+pub struct PublicTask {
+    #[serde(flatten)]
+    pub task: Task,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub hint: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub answer_prefixes: Vec<Vec<String>>,
+}
+
+impl std::ops::Deref for PublicTask {
+    type Target = Task;
+    fn deref(&self) -> &Task {
+        &self.task
+    }
+}
+
+impl std::ops::DerefMut for PublicTask {
+    fn deref_mut(&mut self) -> &mut Task {
+        &mut self.task
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct InternalTask {
     pub task: Task,
     pub expected: Vec<i64>,
     pub explanation: String,
+}
+
+/// Accepted numeric prefixes for one expected integer answer, e.g. -12 gives
+/// ["-", "-1", "-12"]; 0 gives ["0"]. Clients treat an entry matching one of
+/// these prefixes as still in progress rather than a miss.
+pub fn answer_prefixes_for(expected: i64) -> Vec<String> {
+    let text = expected.to_string();
+    let mut out = Vec::new();
+    for n in 1..=text.len() {
+        out.push(text[..n].to_string());
+    }
+    out
+}
+
+fn public_task(internal: &InternalTask) -> PublicTask {
+    PublicTask {
+        hint: quick_hint(&internal.task),
+        answer_prefixes: internal
+            .expected
+            .iter()
+            .map(|v| answer_prefixes_for(*v))
+            .collect(),
+        task: internal.task.clone(),
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -251,7 +301,7 @@ pub struct StartResponse {
     pub session_id: String,
     pub mode: String,
     pub duration_secs: u32,
-    pub task: Task,
+    pub task: PublicTask,
 }
 
 #[derive(Debug, Deserialize)]
@@ -299,7 +349,7 @@ pub struct AnswerResponse {
     pub accuracy: f64,
     pub level: u8,
     pub level_streak: u8,
-    pub next_task: Option<Task>,
+    pub next_task: Option<PublicTask>,
     pub finished: bool,
     pub late: bool,
     pub time_left_ms: u64,
@@ -345,6 +395,78 @@ pub struct BlitzSummary {
 
 fn ri(rng: &mut Rng, lo: i64, hi: i64) -> i64 {
     rng.range(lo, hi)
+}
+
+/// Random integer in [lo, hi] that is never 0 (generated data avoids zeros).
+fn nz(rng: &mut Rng, lo: i64, hi: i64) -> i64 {
+    if lo > 0 || hi < 0 {
+        return ri(rng, lo, hi);
+    }
+    loop {
+        let v = ri(rng, lo, hi);
+        if v != 0 {
+            return v;
+        }
+    }
+}
+
+/// Build a shuffled token tray for drag-and-drop answers. The expected values
+/// are always included, plus up to four plausible distractors.
+fn unique_tokens(rng: &mut Rng, expected: &[i64], extras: &[i64]) -> Vec<String> {
+    let target = expected.len() + 4;
+    let mut vals: Vec<i64> = Vec::new();
+    for &e in expected {
+        if !vals.contains(&e) {
+            vals.push(e);
+        }
+    }
+    for &e in extras {
+        if vals.len() >= target {
+            break;
+        }
+        if !vals.contains(&e) {
+            vals.push(e);
+        }
+    }
+    let mut offset = 1i64;
+    while vals.len() < target && offset < 40 {
+        for &e in expected {
+            let cand = e + offset;
+            if !vals.contains(&cand) {
+                vals.push(cand);
+                if vals.len() >= target {
+                    break;
+                }
+            }
+        }
+        offset += 1;
+    }
+    for i in (1..vals.len()).rev() {
+        let j = rng.below((i + 1) as u64) as usize;
+        vals.swap(i, j);
+    }
+    vals.iter().map(|v| v.to_string()).collect()
+}
+
+/// Find a nonzero vector orthogonal to `u` within [-lim, lim] (used so dot
+/// products cancel to 0 often while keeping every given component nonzero).
+fn orthogonal_nonzero(rng: &mut Rng, u: &[i64], lim: i64) -> Option<Vec<i64>> {
+    if u.len() == 2 {
+        let v = vec![-u[1], u[0]];
+        if v.iter().all(|x| *x != 0 && x.abs() <= lim) {
+            return Some(v);
+        }
+    }
+    for _ in 0..400 {
+        let mut v = Vec::with_capacity(u.len());
+        for _ in 0..u.len() {
+            v.push(nz(rng, -lim, lim));
+        }
+        if dot_i64(u, &v) == 0 {
+            return Some(v);
+        }
+    }
+    None
 }
 
 fn shape_scalar() -> AnswerShape {
@@ -398,6 +520,8 @@ fn kind_label(kind: &str) -> &'static str {
         "dot" => "Dot products",
         "cross" => "Cross products",
         "scalar_vec" => "Scalar × vector",
+        "vec_add" => "Vector addition",
+        "vec_sub" => "Vector subtraction",
         "matvec" => "Matrix × vector",
         "matmul" => "Matrix products",
         "arithmetic" => "Mental arithmetic",
@@ -439,10 +563,10 @@ fn system2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let limit = if level >= 3 { 5 } else { 4 };
     loop {
         let (a, b, c, d) = (
-            ri(rng, -limit, limit),
-            ri(rng, -limit, limit),
-            ri(rng, -limit, limit),
-            ri(rng, -limit, limit),
+            nz(rng, -limit, limit),
+            nz(rng, -limit, limit),
+            nz(rng, -limit, limit),
+            nz(rng, -limit, limit),
         );
         let det = a * d - b * c;
         if det == 0 || det.abs() < 2 {
@@ -466,14 +590,15 @@ fn system2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
             "x = {}, y = {}. Check: {ax} + {by} = {} and {cx} + {dy} = {}. Eliminate one variable, then back-substitute.",
             um(x), um(y), um(r1), um(r2)
         );
+        let tokens = unique_tokens(rng, &[x, y], &[-x, -y, x + 1, y - 1, x - y, y - x, x + y]);
         return InternalTask {
             task: Task {
                 id: id.to_string(),
                 kind: "system2".into(),
                 level,
                 title: "2 × 2 system".into(),
-                instruction: "Solve the system for x and y.".into(),
-                data: json!({ "matrix": [[a, b], [c, d]], "rhs": [r1, r2] }),
+                instruction: "Solve the system for x and y. Drag rows to reorder them, and drag a value tile into a cell (or type).".into(),
+                data: json!({ "matrix": [[a, b], [c, d]], "rhs": [r1, r2], "tokens": tokens }),
                 answer_shape: shape_vector(&["x", "y"]),
                 fields: vec_fields(&["x", "y"]),
             },
@@ -485,7 +610,7 @@ fn system2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
 
 fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let coeff_lim = if level >= 3 { 5 } else { 3 };
-    let zero_pct = if level >= 3 { 8 } else { 24 };
+    let zero_pct = if level >= 3 { 0 } else { 4 };
     loop {
         let mut m = vec![vec![0i64; 3]; 3];
         for row in m.iter_mut() {
@@ -493,7 +618,7 @@ fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
                 *cell = if (rng.below(100) as i64) < zero_pct as i64 {
                     0
                 } else {
-                    ri(rng, -coeff_lim, coeff_lim)
+                    nz(rng, -coeff_lim, coeff_lim)
                 };
             }
         }
@@ -515,8 +640,20 @@ fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
         let m2 = format!("{}·({})", um(m[0][2]), um(sol[2]));
         let explanation = format!(
             "x = {}, y = {}, z = {}. Check row 1: {m0} + {m1} + {m2} = {}. Use row operations to clear one variable at a time.",
-            um(sol[0]), um(sol[1]), um(sol[2]),
-            um(rhs[0])
+            um(sol[0]), um(sol[1]), um(sol[2]), um(rhs[0])
+        );
+        let tokens = unique_tokens(
+            rng,
+            &sol,
+            &[
+                -sol[0],
+                -sol[1],
+                -sol[2],
+                sol[0] + 1,
+                sol[1] - 1,
+                sol[2] + 1,
+                sol[0] - sol[1],
+            ],
         );
         return InternalTask {
             task: Task {
@@ -524,8 +661,8 @@ fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
                 kind: "system3".into(),
                 level,
                 title: "3 × 3 system".into(),
-                instruction: "Solve the system for x, y and z.".into(),
-                data: json!({ "matrix": m, "rhs": rhs }),
+                instruction: "Solve the system for x, y and z. Drag rows to reorder them for elimination, and drag a value tile into a cell (or type).".into(),
+                data: json!({ "matrix": m, "rhs": rhs, "tokens": tokens }),
                 answer_shape: shape_vector(&["x", "y", "z"]),
                 fields: vec_fields(&["x", "y", "z"]),
             },
@@ -538,8 +675,8 @@ fn system3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
 fn det2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     loop {
         let m = vec![
-            vec![ri(rng, -7, 7), ri(rng, -7, 7)],
-            vec![ri(rng, -7, 7), ri(rng, -7, 7)],
+            vec![nz(rng, -7, 7), nz(rng, -7, 7)],
+            vec![nz(rng, -7, 7), nz(rng, -7, 7)],
         ];
         let det = determinant_i128(&m) as i64;
         if det == 0 && rng.gen_bool(0.7) {
@@ -568,7 +705,7 @@ fn det2(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
 
 fn det3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
     let lim = if level >= 3 { 6 } else { 4 };
-    let zero_pct = if level >= 3 { 6 } else { 22 };
+    let zero_pct = if level >= 3 { 0 } else { 4 };
     loop {
         let mut m = vec![vec![0i64; 3]; 3];
         for row in m.iter_mut() {
@@ -576,7 +713,7 @@ fn det3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
                 *cell = if (rng.below(100) as i64) < zero_pct as i64 {
                     0
                 } else {
-                    ri(rng, -lim, lim)
+                    nz(rng, -lim, lim)
                 };
             }
         }
@@ -613,22 +750,22 @@ fn det3(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
 }
 
 fn det4(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
-    for _ in 0..400 {
+    for _ in 0..600 {
         let mut m = vec![vec![0i64; 4]; 4];
         let mut zeros = 0;
         for row in m.iter_mut() {
             for cell in row.iter_mut() {
-                if (rng.below(100) as i64) < 55 {
+                if (rng.below(100) as i64) < 16 {
                     *cell = 0;
                     zeros += 1;
                 } else {
-                    *cell = ri(rng, -3, 3);
+                    *cell = nz(rng, -3, 3);
                 }
             }
         }
-        let row_ok = m.iter().any(|r| r.iter().filter(|&&v| v == 0).count() >= 2);
-        let col_ok = (0..4).any(|c| (0..4).filter(|&r| m[r][c] == 0).count() >= 2);
-        if zeros < 6 || !row_ok || !col_ok {
+        let row_ok = m.iter().any(|r| r.contains(&0));
+        let col_ok = (0..4).any(|c| (0..4).any(|r| m[r][c] == 0));
+        if !(2..=6).contains(&zeros) || !row_ok || !col_ok {
             continue;
         }
         let det128 = determinant_i128(&m);
@@ -637,14 +774,14 @@ fn det4(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
         }
         let det = det128 as i64;
         let explanation = format!(
-            "det = {det}. Expand along a row or column with the most zeros; remember the cofactor signs + − + − and double-check each sign flip."
+            "det = {det}. Expand along a row or column with zeros; remember the cofactor signs + − + − and double-check each sign flip."
         );
         return InternalTask {
             task: Task {
                 id: id.to_string(),
                 kind: "det4".into(),
                 level,
-                title: "Sparse 4 × 4 determinant".into(),
+                title: "4 × 4 determinant".into(),
                 instruction:
                     "Evaluate the determinant. Pick the row or column with the most zeros.".into(),
                 data: json!({ "matrix": m }),
@@ -668,7 +805,7 @@ fn det4(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
             id: id.to_string(),
             kind: "det4".into(),
             level,
-            title: "Sparse 4 × 4 determinant".into(),
+            title: "4 × 4 determinant".into(),
             instruction: "Evaluate the determinant.".into(),
             data: json!({ "matrix": m }),
             answer_shape: shape_scalar(),
@@ -689,13 +826,8 @@ fn scalar_vec(
     v_lim: i64,
     level: u8,
 ) -> InternalTask {
-    let k = loop {
-        let v = ri(rng, -k_lim, k_lim);
-        if v != 0 {
-            break v;
-        }
-    };
-    let v: Vec<i64> = (0..dim).map(|_| ri(rng, -v_lim, v_lim)).collect();
+    let k = nz(rng, -k_lim, k_lim);
+    let v: Vec<i64> = (0..dim).map(|_| nz(rng, -v_lim, v_lim)).collect();
     let out: Vec<i64> = v.iter().map(|x| x * k).collect();
     let labels: Vec<&str> = if dim == 2 {
         vec!["x", "y"]
@@ -730,8 +862,14 @@ fn scalar_vec(
 }
 
 fn dot(rng: &mut Rng, id: &str, dim: usize, lim: i64, level: u8) -> InternalTask {
-    let u: Vec<i64> = (0..dim).map(|_| ri(rng, -lim, lim)).collect();
-    let v: Vec<i64> = (0..dim).map(|_| ri(rng, -lim, lim)).collect();
+    let u: Vec<i64> = (0..dim).map(|_| nz(rng, -lim, lim)).collect();
+    let mut v: Vec<i64> = (0..dim).map(|_| nz(rng, -lim, lim)).collect();
+    // Often make the dot product cancel cleanly to 0 while all components stay nonzero.
+    if rng.gen_bool(0.35) {
+        if let Some(orth) = orthogonal_nonzero(rng, &u, lim) {
+            v = orth;
+        }
+    }
     let value = dot_i64(&u, &v);
     let terms: Vec<String> = u
         .iter()
@@ -756,8 +894,18 @@ fn dot(rng: &mut Rng, id: &str, dim: usize, lim: i64, level: u8) -> InternalTask
 }
 
 fn cross(rng: &mut Rng, id: &str, lim: i64, level: u8) -> InternalTask {
-    let u = [ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim)];
-    let v = [ri(rng, -lim, lim), ri(rng, -lim, lim), ri(rng, -lim, lim)];
+    let u = [nz(rng, -lim, lim), nz(rng, -lim, lim), nz(rng, -lim, lim)];
+    let v = if rng.gen_bool(0.32) {
+        // Share the first two components with u so the k-component cancels to 0
+        // while keeping every given entry nonzero.
+        let mut v3 = nz(rng, -lim, lim);
+        while v3 == u[2] {
+            v3 = nz(rng, -lim, lim);
+        }
+        [u[0], u[1], v3]
+    } else {
+        [nz(rng, -lim, lim), nz(rng, -lim, lim), nz(rng, -lim, lim)]
+    };
     let w = cross_i64(&u, &v);
     let explanation = format!(
         "u × v = (u₂v₃ − u₃v₂, u₃v₁ − u₁v₃, u₁v₂ − u₂v₁) = ({}, {}, {}).",
@@ -783,10 +931,17 @@ fn matvec(rng: &mut Rng, id: &str, dim: usize, a_lim: i64, v_lim: i64, level: u8
     let mut a = vec![vec![0i64; dim]; dim];
     for row in a.iter_mut() {
         for cell in row.iter_mut() {
-            *cell = ri(rng, -a_lim, a_lim);
+            *cell = nz(rng, -a_lim, a_lim);
         }
     }
-    let v: Vec<i64> = (0..dim).map(|_| ri(rng, -v_lim, v_lim)).collect();
+    let mut v: Vec<i64> = (0..dim).map(|_| nz(rng, -v_lim, v_lim)).collect();
+    // Sometimes choose v perpendicular to the first row so the first output
+    // component cancels to 0 (all givens remain nonzero).
+    if rng.gen_bool(0.32) {
+        if let Some(perp) = orthogonal_nonzero(rng, &a[0], v_lim) {
+            v = perp;
+        }
+    }
     let out = mat_vec_i64(&a, &v);
     let labels: Vec<&str> = if dim == 2 {
         vec!["y₁", "y₂"]
@@ -834,7 +989,7 @@ fn matmul(
             *cell = if (rng.below(100) as i64) < zero_pct as i64 {
                 0
             } else {
-                ri(rng, -lim, lim)
+                nz(rng, -lim, lim)
             };
         }
     }
@@ -843,8 +998,17 @@ fn matmul(
             *cell = if (rng.below(100) as i64) < zero_pct as i64 {
                 0
             } else {
-                ri(rng, -lim, lim)
+                nz(rng, -lim, lim)
             };
+        }
+    }
+    // For square 2×2 products, sometimes make the (1,1) entry cancel to 0 by
+    // choosing the first column of B orthogonal to the first row of A.
+    if m == 2 && k == 2 && n == 2 && rng.gen_bool(0.34) && a[0][0] != 0 && a[0][1] != 0 {
+        let cand = [-a[0][1], a[0][0]];
+        if cand.iter().all(|x| *x != 0 && x.abs() <= lim) {
+            b[0][0] = cand[0];
+            b[1][0] = cand[1];
         }
     }
     let c = mat_mul_i64(&a, &b);
@@ -881,6 +1045,86 @@ fn matmul(
         },
         expected,
         explanation,
+    }
+}
+
+fn vector_op(
+    rng: &mut Rng,
+    id: &str,
+    dim: usize,
+    lim: i64,
+    subtract: bool,
+    level: u8,
+) -> InternalTask {
+    loop {
+        let u: Vec<i64> = (0..dim).map(|_| nz(rng, -lim, lim)).collect();
+        let mut v: Vec<i64> = (0..dim).map(|_| nz(rng, -lim, lim)).collect();
+        let cancel_idx = rng.below(dim as u64) as usize;
+        v[cancel_idx] = if subtract {
+            u[cancel_idx]
+        } else {
+            -u[cancel_idx]
+        };
+        let out: Vec<i64> = u
+            .iter()
+            .zip(v.iter())
+            .map(|(a, b)| if subtract { a - b } else { a + b })
+            .collect();
+        if !out.iter().any(|x| *x != 0) {
+            continue;
+        }
+        let labels: Vec<&str> = if dim == 2 {
+            vec!["x", "y"]
+        } else {
+            vec!["x", "y", "z"]
+        };
+        let op = if subtract { "−" } else { "+" };
+        let terms: Vec<String> = u
+            .iter()
+            .zip(v.iter())
+            .map(|(a, b)| format!("{} {op} {}", um(*a), um(*b)))
+            .collect();
+        let explanation = format!(
+            "({}) {op} ({}) = ({}) = ({}).",
+            u.iter().map(|x| um(*x)).collect::<Vec<_>>().join(", "),
+            v.iter().map(|x| um(*x)).collect::<Vec<_>>().join(", "),
+            terms.join(", "),
+            out.iter().map(|x| um(*x)).collect::<Vec<_>>().join(", ")
+        );
+        let mut extras: Vec<i64> = Vec::new();
+        extras.extend_from_slice(&u);
+        extras.extend_from_slice(&v);
+        for &x in &out {
+            extras.push(-x);
+        }
+        let tokens = unique_tokens(rng, &out, &extras);
+        let (title, instruction, kind) = if subtract {
+            (
+                "Vector subtraction",
+                "Subtract v from u. Drag a value tile into a cell (or type).",
+                "vec_sub",
+            )
+        } else {
+            (
+                "Vector addition",
+                "Add the vectors. Drag a value tile into a cell (or type).",
+                "vec_add",
+            )
+        };
+        return InternalTask {
+            task: Task {
+                id: id.to_string(),
+                kind: kind.into(),
+                level,
+                title: title.into(),
+                instruction: instruction.into(),
+                data: json!({ "u": u, "v": v, "op": if subtract { "sub" } else { "add" }, "tokens": tokens }),
+                answer_shape: shape_vector(&labels),
+                fields: vec_fields(&labels),
+            },
+            expected: out,
+            explanation,
+        };
     }
 }
 
@@ -1004,25 +1248,37 @@ fn percent_task(rng: &mut Rng, id: &str, level: u8) -> InternalTask {
 fn products_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     match level {
         1 => {
-            let pick = ri(rng, 0, 2);
+            let pick = ri(rng, 0, 3);
             let dim = if rng.gen_bool(0.5) { 2usize } else { 3usize };
+            let subtract = rng.gen_bool(0.5);
             match pick {
                 0 => scalar_vec(rng, id, dim, 4, 5, 1),
                 1 => dot(rng, id, dim, 5, 1),
-                _ => matvec(rng, id, 2, 4, 4, 1),
+                2 => matvec(rng, id, 2, 4, 4, 1),
+                _ => vector_op(rng, id, dim, 5, subtract, 1),
             }
         }
-        2 => match ri(rng, 0, 4) {
-            0 | 1 => matmul(rng, id, 2, 2, 2, 4, 15, 2),
+        2 => match ri(rng, 0, 5) {
+            0 | 1 => matmul(rng, id, 2, 2, 2, 4, 4, 2),
             2 => matvec(rng, id, 3, 3, 4, 2),
             3 => cross(rng, id, 5, 2),
-            _ => dot(rng, id, 3, 7, 2),
+            4 => dot(rng, id, 3, 7, 2),
+            _ => {
+                let dim = if rng.gen_bool(0.5) { 2 } else { 3 };
+                let subtract = rng.gen_bool(0.5);
+                vector_op(rng, id, dim, 6, subtract, 2)
+            }
         },
-        _ => match ri(rng, 0, 4) {
-            0 | 1 => matmul(rng, id, 2, 3, 2, 3, 10, 3),
-            2 => matmul(rng, id, 2, 2, 2, 6, 5, 3),
+        _ => match ri(rng, 0, 5) {
+            0 | 1 => matmul(rng, id, 2, 3, 2, 3, 3, 3),
+            2 => matmul(rng, id, 2, 2, 2, 6, 2, 3),
             3 => cross(rng, id, 6, 3),
-            _ => matvec(rng, id, 3, 4, 5, 3),
+            4 => matvec(rng, id, 3, 4, 5, 3),
+            _ => {
+                let dim = if rng.gen_bool(0.5) { 2 } else { 3 };
+                let subtract = rng.gen_bool(0.5);
+                vector_op(rng, id, dim, 7, subtract, 3)
+            }
         },
     }
 }
@@ -1256,15 +1512,15 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
                 _ => 6,
             };
             loop {
-                let (a, b, c, d) = (
-                    ri(rng, -lim, lim),
-                    ri(rng, -lim, lim),
-                    ri(rng, -lim, lim),
-                    ri(rng, -lim, lim),
-                );
-                if (a == 0 && b == 0) || (c == 0 && d == 0) {
-                    continue;
-                }
+                let a = nz(rng, -lim, lim);
+                let b = nz(rng, -lim, lim);
+                let (c, d) = match rng.below(4) {
+                    // Conjugate pair: (a+bi)(a−bi) = a²+b² (imaginary part 0).
+                    0 => (a, -b),
+                    // Swapped pair: (a+bi)(b+ai) = (a²+b²)i (real part 0).
+                    1 => (b, a),
+                    _ => (nz(rng, -lim, lim), nz(rng, -lim, lim)),
+                };
                 let re = a * c - b * d;
                 let im = a * d + b * c;
                 if re.abs() > 90 || im.abs() > 90 {
@@ -1311,18 +1567,21 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
                 _ => 6,
             };
             loop {
-                let c = ri(rng, -dlim, dlim);
-                let d = ri(rng, -dlim, dlim);
-                if c == 0 && d == 0 {
-                    continue;
-                }
-                let p = ri(rng, -qlim, qlim);
-                let q = ri(rng, -qlim, qlim);
-                if p == 0 && q == 0 {
-                    continue;
+                let c = nz(rng, -dlim, dlim);
+                let d = nz(rng, -dlim, dlim);
+                let (mut p, mut q) = (nz(rng, -qlim, qlim), nz(rng, -qlim, qlim));
+                match rng.below(4) {
+                    // Zero real or imaginary quotient component while keeping
+                    // every displayed integer nonzero.
+                    0 => p = 0,
+                    1 => q = 0,
+                    _ => {}
                 }
                 let a = c * p - d * q;
                 let b = c * q + d * p;
+                if a == 0 && b == 0 {
+                    continue;
+                }
                 if a.abs() > 90 || b.abs() > 90 {
                     continue;
                 }
@@ -1425,10 +1684,11 @@ fn cx_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
             } else {
                 let lim = if lvl >= 3 { 5 } else { 3 };
                 loop {
-                    let a = ri(rng, -lim, lim);
-                    let b = ri(rng, -lim, lim);
-                    if a == 0 && b == 0 {
-                        continue;
+                    let a = nz(rng, -lim, lim);
+                    let mut b = nz(rng, -lim, lim);
+                    // Sometimes pick |b| = |a| so the real part cancels to 0.
+                    if rng.gen_bool(0.3) {
+                        b = if rng.gen_bool(0.5) { a } else { -a };
                     }
                     let re = a * a - b * b;
                     let im = 2 * a * b;
@@ -1478,28 +1738,47 @@ const QUAT_ROT_CASES: &[(&str, &str, [i64; 3])] = &[
 ];
 
 fn rand_quat(rng: &mut Rng, lim: i64) -> [i64; 4] {
-    loop {
-        let q = [
-            ri(rng, -lim, lim),
-            ri(rng, -lim, lim),
-            ri(rng, -lim, lim),
-            ri(rng, -lim, lim),
-        ];
-        if q != [0, 0, 0, 0] {
-            return q;
-        }
-    }
+    [
+        nz(rng, -lim, lim),
+        nz(rng, -lim, lim),
+        nz(rng, -lim, lim),
+        nz(rng, -lim, lim),
+    ]
 }
 
 fn quat_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
     let lvl = level.clamp(1, 3);
     let roll = ri(rng, 0, 99);
     if roll < 30 {
-        // Add or subtract two quaternions.
+        // Add or subtract two quaternions. Cancel some components to 0 on
+        // purpose (rᵢ = ∓qᵢ) while keeping every displayed component nonzero.
         let lim = if lvl >= 3 { 6 } else { 5 };
-        let q = rand_quat(rng, lim);
-        let r = rand_quat(rng, lim);
         let sub = rng.gen_bool(0.5);
+        let (q, r): ([i64; 4], [i64; 4]) = loop {
+            let q = rand_quat(rng, lim);
+            let mut r = [0i64; 4];
+            for i in 0..4 {
+                if rng.gen_bool(0.45) {
+                    r[i] = if sub { q[i] } else { -q[i] };
+                } else {
+                    r[i] = nz(rng, -lim, lim);
+                    if sub && r[i] == q[i] {
+                        r[i] = if r[i] == lim { -lim } else { r[i] + 1 };
+                    }
+                    if !sub && r[i] == -q[i] {
+                        r[i] = if r[i] == lim { -lim } else { r[i] + 1 };
+                    }
+                }
+            }
+            let out: Vec<i64> = q
+                .iter()
+                .zip(r.iter())
+                .map(|(a, b)| if sub { a - b } else { a + b })
+                .collect();
+            if out.iter().any(|x| *x != 0) && r.iter().all(|x| *x != 0) {
+                break (q, r);
+            }
+        };
         let expected: Vec<i64> = q
             .iter()
             .zip(r.iter())
@@ -1524,7 +1803,7 @@ fn quat_task(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
                 level: lvl,
                 title: "Quaternion sum".into(),
                 instruction: instruction.into(),
-                data: json!({ "op": if sub { "sub" } else { "add" }, "q": q, "r": r, "expr": expr }),
+                data: json!({ "op": if sub { "sub" } else { "add" }, "q": q, "r": r, "expr": expr, "tokens": unique_tokens(rng, &expected, &[q[0], q[1], q[2], q[3], r[1], r[2]]) }),
                 answer_shape: shape_vector(&["1", "i", "j", "k"]),
                 fields: vec_fields(&["1", "i", "j", "k"]),
             },
@@ -1622,10 +1901,10 @@ fn geo_section(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
         _ => &[(1, 2), (2, 1), (2, 3), (3, 2), (1, 4), (4, 1), (3, 4)],
     };
     let (m, n) = *rng.pick(ratios).unwrap();
-    let (px, py) = (ri(rng, -4, 4), ri(rng, -4, 4));
+    let (px, py) = (nz(rng, -4, 4), nz(rng, -4, 4));
     let dlim = if m.max(n) >= 3 { 2 } else { 3 };
     let (dx, dy) = loop {
-        let cand = (ri(rng, -dlim, dlim), ri(rng, -dlim, dlim));
+        let cand = (nz(rng, -dlim, dlim), nz(rng, -dlim, dlim));
         if cand.0 != 0 || cand.1 != 0 {
             break cand;
         }
@@ -1870,7 +2149,7 @@ fn shift_sq(var: &str, c: i64) -> String {
 }
 
 fn geo_circle(rng: &mut Rng, level: u8, id: &str) -> InternalTask {
-    let (h, k) = (ri(rng, -5, 5), ri(rng, -5, 5));
+    let (h, k) = (nz(rng, -5, 5), nz(rng, -5, 5));
     let r = ri(rng, 1, if level >= 3 { 8 } else { 6 });
     let d = -2 * h;
     let e = -2 * k;
@@ -2246,13 +2525,17 @@ pub fn grade_expected(expected: &[i64], answers: &[String]) -> bool {
     if expected.len() != answers.len() {
         return false;
     }
-    expected
-        .iter()
-        .zip(answers.iter())
-        .all(|(e, a)| match parse_number(a) {
-            Some(v) => (v - *e as f64).abs() <= 1e-6,
-            None => false,
-        })
+    expected.iter().zip(answers.iter()).all(|(e, a)| {
+        // Empty answer fields assume value 0.
+        let parsed = if a.trim().is_empty() {
+            Some(0.0)
+        } else {
+            parse_number(a)
+        };
+        parsed
+            .map(|v| (v - *e as f64).abs() <= 1e-6)
+            .unwrap_or(false)
+    })
 }
 
 fn ratio_text(num: i64, den: i64) -> String {
@@ -2388,6 +2671,10 @@ pub fn quick_hint(task: &Task) -> String {
         "scalar_vec" => {
             let k = d.get("scalar").and_then(|v| v.as_i64()).unwrap_or(0);
             format!("Multiply every component of the vector by {k}. Carry the sign through — a negative scalar flips every direction.")
+        }
+        "vec_add" | "vec_sub" => {
+            let op = if task.kind == "vec_add" { "Add" } else { "Subtract" };
+            format!("{op} matching components (x with x, y with y, z with z). Carry every sign carefully; one component may cancel to 0.")
         }
         "matvec" => "Each output entry is one row of A dotted with the vector: row 1 gives the top entry, row 2 gives the next.".into(),
         "matmul" => {
@@ -2696,7 +2983,7 @@ impl BlitzStore {
             rng.next_u64() as u32
         );
         let internal = generate_task(&mode, 1, &format!("{id}-t1"), &mut rng);
-        let public = internal.task.clone();
+        let public = public_task(&internal);
         let session = BlitzSession {
             id: id.clone(),
             mode: mode.clone(),
@@ -2882,7 +3169,7 @@ impl BlitzStore {
         } else {
             None
         };
-        let next_task = next_internal.as_ref().map(|t| t.task.clone());
+        let next_task = next_internal.as_ref().map(public_task);
         session.current = next_internal;
         session.attempts_on_current = 0;
         session.task_elapsed_ms = 0;
@@ -3065,7 +3352,7 @@ mod tests {
             let resp = store
                 .answer(AnswerRequest {
                     session_id: sid.clone(),
-                    task_id: task.id,
+                    task_id: task.id.clone(),
                     answer: answers,
                     elapsed_ms: Some(1500),
                 })
@@ -3220,6 +3507,143 @@ mod tests {
         assert!(third.correct);
         assert_eq!(third.level, 1);
         assert_eq!(third.xp_gained, 5);
+    }
+
+    #[test]
+    fn empty_answer_fields_are_graded_as_zero() {
+        assert!(grade_expected(&[0], &["".to_string()]));
+        assert!(grade_expected(
+            &[3, 0, -2],
+            &["3".into(), "".into(), "-2".into()]
+        ));
+        assert!(!grade_expected(&[3], &["".into()]));
+    }
+
+    #[test]
+    fn public_tasks_include_hint_and_answer_prefixes() {
+        let mut store = BlitzStore::new();
+        let start = store
+            .start(StartRequest {
+                mode: "gauss".into(),
+                duration_secs: Some(300),
+                seed: Some(7),
+            })
+            .unwrap();
+        assert!(!start.task.hint.is_empty());
+        assert_eq!(start.task.answer_prefixes.len(), start.task.fields.len());
+        let prefixes = &start.task.answer_prefixes[0];
+        assert!(!prefixes.is_empty());
+        let expected = start
+            .task
+            .answer_prefixes
+            .iter()
+            .map(|p| p.last().unwrap().parse::<i64>().unwrap())
+            .collect::<Vec<_>>();
+        let solved = store
+            .answer(AnswerRequest {
+                session_id: start.session_id,
+                task_id: start.task.id.clone(),
+                answer: expected.iter().map(|v| v.to_string()).collect(),
+                elapsed_ms: Some(500),
+            })
+            .unwrap();
+        assert!(solved.correct);
+        let next = solved.next_task.unwrap();
+        assert!(!next.hint.is_empty());
+        assert!(!next.answer_prefixes.is_empty());
+    }
+
+    #[test]
+    fn new_vector_tasks_and_drag_tokens_are_generated() {
+        let mut rng = Rng::new(0x51a7);
+        let mut add_count = 0;
+        let mut sub_count = 0;
+        for i in 0..160 {
+            let level = (i % 3 + 1) as u8;
+            let t = generate_task("products", level, &format!("vec-{i}"), &mut rng);
+            if t.task.kind == "vec_add" || t.task.kind == "vec_sub" {
+                if t.task.kind == "vec_add" {
+                    add_count += 1;
+                } else {
+                    sub_count += 1;
+                }
+                assert!(t.task.fields.len() >= 2);
+                // Every vector sum/sub task cancels at least one component to 0
+                // while the displayed components stay nonzero.
+                assert!(t.expected.contains(&0));
+                let tokens = t
+                    .task
+                    .data
+                    .get("tokens")
+                    .and_then(|v| v.as_array())
+                    .expect("tokens");
+                assert!(tokens.len() >= t.task.fields.len() + 2);
+                for e in &t.expected {
+                    let es = e.to_string();
+                    assert!(
+                        tokens.iter().any(|v| v.as_str() == Some(es.as_str())),
+                        "missing token {es}"
+                    );
+                }
+                if let Some(u) = t.task.data.get("u").and_then(|v| v.as_array()) {
+                    assert!(u.iter().all(|v| v.as_i64().unwrap_or(0) != 0));
+                }
+                if let Some(v) = t.task.data.get("v").and_then(|v| v.as_array()) {
+                    assert!(v.iter().all(|v| v.as_i64().unwrap_or(0) != 0));
+                }
+            }
+        }
+        assert!(
+            add_count > 0 && sub_count > 0,
+            "expected both vector add/sub tasks"
+        );
+        for mode in ["gauss"] {
+            for level in 1..=3u8 {
+                let t = generate_task(mode, level, "gauss-tokens", &mut rng);
+                let tokens = t
+                    .task
+                    .data
+                    .get("tokens")
+                    .and_then(|v| v.as_array())
+                    .expect("SLE tokens");
+                assert!(tokens.len() >= t.expected.len() + 2);
+                assert!(!t.task.instruction.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn generated_data_uses_fewer_zeros_and_clean_cancellations() {
+        let mut rng = Rng::new(0x0c7a);
+        let mut matrix_cells = 0usize;
+        let mut zero_cells = 0usize;
+        for i in 0..120 {
+            let level = (i % 3 + 1) as u8;
+            for mode in ["gauss", "det", "products"] {
+                let t = generate_task(mode, level, &format!("{mode}-{i}"), &mut rng);
+                for key in ["matrix", "a", "b"] {
+                    if let Some(rows) = t.task.data.get(key).and_then(|v| v.as_array()) {
+                        if rows.first().and_then(|r| r.as_array()).is_some() {
+                            for row in rows {
+                                if let Some(cells) = row.as_array() {
+                                    for cell in cells {
+                                        matrix_cells += 1;
+                                        if cell.as_i64() == Some(0) {
+                                            zero_cells += 1;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let ratio = zero_cells as f64 / matrix_cells.max(1) as f64;
+        assert!(
+            ratio < 0.12,
+            "matrix task data still contains too many zeros: {ratio:.3}"
+        );
     }
 
     #[test]

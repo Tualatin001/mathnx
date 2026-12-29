@@ -9,6 +9,7 @@ import { esc } from '../ui.js';
 import { renderMathText, renderInlineMathText } from '../math/tex.js';
 import { parseNumericAnswer, questionAnswerCorrect, diagnoseMistake } from './core.js';
 import { recordAnswer } from '../store.js';
+import { autoCheckState, normalizeNumericText } from './answer-guide.js';
 
 const LETTERS = 'ABCDEFGH';
 const AUTO_MS = 320;
@@ -63,11 +64,13 @@ export function mountInlineCheck(container, {
 
   function focusInput() {
     if (!current || current.type === 'choice' || st?.phase === 'success') return;
-    setTimeout(() => {
+    const apply = () => {
       if (destroyed) return;
       const inp = container.querySelector('.ic-input');
       if (inp && !inp.disabled) { try { inp.focus({ preventScroll: true }); } catch { inp.focus(); } }
-    }, 25);
+    };
+    apply();
+    setTimeout(apply, 25);
   }
 
   function autoLineText() {
@@ -116,7 +119,7 @@ export function mountInlineCheck(container, {
     if (st.phase !== 'success') {
       if (st.showSolution) quietTip = 'Enter to continue';
       else if (isChoice) quietTip = 'A–D choose';
-      else quietTip = `<span id="quiz-autoline">${esc(autoLineText())}</span>${hints.length ? ' · H hint' : ''}`;
+      else quietTip = `<span id="quiz-autoline">${esc(autoLineText())}</span>${hints.length ? ' · <b>H</b> hint' : ''}`;
     }
     const quietRow = (hintHTML || quietTip)
       ? `<div class="quiz-quiet-row">${hintHTML || '<span></span>'}<span class="quiz-quiet-tip">${quietTip}</span></div>`
@@ -200,14 +203,16 @@ export function mountInlineCheck(container, {
   }
 
   function scheduleAuto() {
-    if (!st || st.phase === 'success') return;
+    if (!st || st.phase === 'success' || st.showSolution) return;
     clearAuto();
     if (st.phase !== 'answering' || st.attempts > 0) { updateAutoLine(); return; }
-    if (!isCompleteNumber(st.raw)) { updateAutoLine(); return; }
+    const state = autoCheckState(current, st.raw);
+    if (state === 'empty') { updateAutoLine(); return; }
+    if (state === 'pending') { updateAutoLine('Keep typing…'); return; }
     updateAutoLine('Checking…');
     autoTimer = setTimeout(() => {
       autoTimer = null;
-      if (!destroyed && st && st.phase === 'answering' && st.attempts === 0 && isCompleteNumber(st.raw)) submitNumeric();
+      if (!destroyed && st && st.phase === 'answering' && st.attempts === 0 && autoCheckState(current, st.raw) === 'ready') submitNumeric();
     }, AUTO_MS);
   }
 
@@ -219,9 +224,11 @@ export function mountInlineCheck(container, {
       updateAutoLine('Edit, then Enter to check');
       return;
     }
-    const raw = String(st.raw || '').trim();
+    const rawInput = String(st.raw || '').trim();
+    // Empty fields assume value 0 when submitted explicitly (Enter/Check).
+    const raw = rawInput === '' ? '0' : rawInput;
     const parsed = parseNumericAnswer(raw);
-    if (!isCompleteNumber(raw) || parsed == null) {
+    if (normalizeNumericText(raw) === '' || !isCompleteNumber(raw) || parsed == null) {
       const inp = container.querySelector('.ic-input');
       if (inp) { inp.classList.add('is-invalid'); inp.focus(); }
       updateAutoLine('Enter a number (integer, decimal or fraction).');
@@ -357,9 +364,10 @@ export function mountInlineCheck(container, {
       }
       return;
     }
-    if ((e.key === 'h' || e.key === 'H') && st.phase !== 'success' && !typing && !onControl) {
+    if ((e.key === 'h' || e.key === 'H') && st.phase !== 'success' && !st.showSolution) {
       const hintCount = current.hints?.length || 0;
       if (st.hintsShown < hintCount) {
+        // Work even while the numeric input or a button has focus.
         e.preventDefault();
         st.hintsShown += 1;
         render();
@@ -377,7 +385,7 @@ export function mountInlineCheck(container, {
       if (i >= 0 && i < current.options.length) { e.preventDefault(); submitChoice(i); }
       return;
     }
-    if (current.type !== 'choice' && !typing && !onControl && /^[aA]$/.test(e.key)) {
+    if (current.type !== 'choice' && !typing && !onControl && /^(?:[aA]|[qQ1])$/.test(e.key)) {
       e.preventDefault();
       focusInput();
     }

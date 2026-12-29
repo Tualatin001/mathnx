@@ -113,7 +113,7 @@ pub fn Home() -> Element {
                             }
                         }
                         div { class: "hero-graph-foot",
-                            span { "11 YAML-backed Studio recipes · 57 templates · 36 curated gems" }
+                            span { "12 YAML-backed Studio recipes · 57 templates · 36 curated gems" }
                             button { onclick: move |_| ctx.navigate("#/studio/orbit"), "Open in Studio →" }
                         }
                     }
