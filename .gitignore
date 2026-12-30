@@ -1,6 +1,5 @@
-/target
-/server/target/
-/tools/lattice-tui/target/
-lattice-progress.json
+/target/
+/dist/
+/saves/
 *.log
-aux/extensions/out/.aux-selftest-state.json
+/.DS_Store

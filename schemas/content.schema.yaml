@@ -1,0 +1,268 @@
+# Lattice canonical content schemas (JSON Schema 2020-12 expressed in YAML).
+# Every canonical file in data/ or config/ starts with the envelope fields
+# `schema` and `version`. Runtime loaders and the Rust CLI verifier enforce them
+# across all assets.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://lattice.local/schemas/content.schema.yaml
+title: Lattice canonical YAML content
+description: Shared envelope + task, template, course and exam shapes.
+
+$defs:
+  envelope:
+    type: object
+    required: [schema, version]
+    properties:
+      schema:
+        type: string
+        pattern: '^lattice\.'
+      version:
+        type: integer
+        minimum: 1
+    additionalProperties: true
+
+  mistake:
+    type: object
+    required: [value, reason]
+    properties:
+      value: { type: string, description: 'Expression evaluated with template variables' }
+      tag: { type: string }
+      reason: { type: string }
+      hint: { type: string }
+
+  concept:
+    type: object
+    properties:
+      label: { type: string }
+      formula: { type: string }
+
+  task:
+    allOf:
+      - $ref: '#/$defs/envelope'
+      - type: object
+        required: [id, type, prompt, hints, solution]
+        properties:
+          id: { type: string }
+          type: { enum: [numeric, choice] }
+          topic: { type: string }
+          unit: { type: [string, 'null'] }
+          subtopic: { type: string }
+          title: { type: string }
+          prompt: { type: string }
+          difficulty: { type: integer, minimum: 1, maximum: 3 }
+          answer: { type: number }
+          answer_display: { type: string }
+          tolerance: { type: number, minimum: 0 }
+          options:
+            type: array
+            items:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string }
+                reason: { type: string }
+          correct_index: { type: integer, minimum: 0 }
+          hints: { type: array, items: { type: string } }
+          solution: { type: string }
+          explain: { type: string }
+          mistakes: { type: array, items: { $ref: '#/$defs/mistake' } }
+          concept: { $ref: '#/$defs/concept' }
+          meta: { type: object }
+        oneOf:
+          - required: [answer]
+            properties: { type: { const: numeric } }
+          - required: [options, correct_index]
+            properties: { type: { const: choice } }
+
+  task_set:
+    allOf:
+      - $ref: '#/$defs/envelope'
+      - type: object
+        required: [tasks]
+        properties:
+          schema: { const: lattice.tasks.curated }
+          tasks: { type: array, minItems: 1, items: { $ref: '#/$defs/task' } }
+
+  template_variable:
+    type: object
+    required: [name, kind]
+    properties:
+      name: { type: string }
+      kind: { enum: [int, float, choice] }
+      min: { type: number }
+      max: { type: number }
+      step: { type: number }
+      choices: { type: array, items: { type: number } }
+
+  task_template:
+    type: object
+    required: [id, topic, category, prompt, answer, hints, solution]
+    properties:
+      id: { type: string }
+      topic: { type: string }
+      unit: { type: [string, 'null'] }
+      category: { type: string }
+      title: { type: string }
+      variables: { type: array, items: { $ref: '#/$defs/template_variable' } }
+      derived:
+        type: array
+        items:
+          type: object
+          required: [name, expr]
+          properties: { name: { type: string }, expr: { type: string } }
+      prompt: { type: string }
+      answer: { type: string }
+      answer_display: { type: string }
+      tolerance: { type: number, minimum: 0 }
+      hints: { type: array, items: { type: string } }
+      solution: { type: string }
+      explain: { type: string }
+      mistakes: { type: array, items: { $ref: '#/$defs/mistake' } }
+      concept: { $ref: '#/$defs/concept' }
+
+  templates_file:
+    allOf:
+      - $ref: '#/$defs/envelope'
+      - type: object
+        required: [schema, templates]
+        properties:
+          schema: { const: lattice.tasks.templates }
+          templates: { type: array, minItems: 1, items: { $ref: '#/$defs/task_template' } }
+
+  calculus_unit:
+    type: object
+    required: [id, n, title, lesson]
+    properties:
+      id: { type: string }
+      n: { type: integer, minimum: 1 }
+      title: { type: string }
+      blurb: { type: string }
+      lesson:
+        type: object
+        required: [title, intro, big_ideas, formulas, example, pitfalls]
+        properties:
+          title: { type: string }
+          intro: { type: string }
+          big_ideas: { type: array, items: { type: string } }
+          formulas: { type: array, items: { type: string } }
+          example: { type: object }
+          pitfalls: { type: array, items: { type: string } }
+          animations: { type: array, items: { type: string } }
+          deep_dive_lessons: { type: array, items: { type: string } }
+
+  calculus_course:
+    allOf:
+      - $ref: '#/$defs/envelope'
+      - type: object
+        required: [schema, units, final]
+        properties:
+          schema: { const: lattice.courses.calculus }
+          units: { type: array, minItems: 1, items: { $ref: '#/$defs/calculus_unit' } }
+          final:
+            type: object
+            required: [id, title, blurb, minutes]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              blurb: { type: string }
+              minutes: { type: integer, minimum: 1 }
+
+  deep_lesson:
+    type: object
+    required: [id, order, module, title, sections, objectives]
+    properties:
+      id: { type: string }
+      order: { type: integer }
+      module: { type: string }
+      title: { type: string }
+      subtitle: { type: string }
+      minutes: { type: integer, minimum: 1 }
+      level: { type: string }
+      objectives: { type: array, items: { type: string } }
+      sections:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          required: [kind, heading, body]
+          properties:
+            kind: { type: string }
+            heading: { type: string }
+            body: { type: string }
+            bullets: { type: array, items: { type: string } }
+      examples: { type: array, items: { type: object } }
+      common_mistakes: { type: array, items: { type: object } }
+      recap: { type: array, items: { type: string } }
+
+  deep_lessons_file:
+    allOf:
+      - $ref: '#/$defs/envelope'
+      - type: object
+        required: [schema, groups, inline_checks]
+        properties:
+          schema: { const: lattice.courses.deep_lessons }
+          groups:
+            type: array
+            minItems: 1
+            items:
+              type: object
+              required: [id, title, lessons]
+              properties:
+                id: { type: string }
+                title: { type: string }
+                lessons: { type: array, items: { $ref: '#/$defs/deep_lesson' } }
+          inline_checks:
+            type: object
+            additionalProperties:
+              type: array
+              items: { type: string }
+
+  exam_question:
+    type: object
+    required: [id, topic, skill, difficulty, type, prompt, display, solution, suggestion_wrong, suggestion_right]
+    properties:
+      id: { type: string }
+      topic: { type: string }
+      skill: { type: string }
+      difficulty: { type: string }
+      type: { enum: [numeric, choice] }
+      prompt: { type: string }
+      hints: { type: array, items: { type: string } }
+      options: { type: array, items: { type: string } }
+      answer: { type: number }
+      answer_index: { type: integer, minimum: 0 }
+      display: { type: string }
+      tolerance: { type: number, minimum: 0 }
+      solution: { type: string }
+      suggestion_wrong: { type: string }
+      suggestion_right: { type: string }
+
+  exam:
+    type: object
+    required: [id, title, subtitle, description, source, duration_minutes, difficulty, topics, questions]
+    properties:
+      id: { type: string }
+      title: { type: string }
+      subtitle: { type: string }
+      description: { type: string }
+      source: { type: string }
+      duration_minutes: { type: integer, minimum: 1 }
+      difficulty: { type: string }
+      accent: { type: string }
+      topics: { type: array, items: { type: string } }
+      formula_sheet:
+        type: array
+        items:
+          type: object
+          properties:
+            title: { type: string }
+            lines: { type: array, items: { type: string } }
+      questions: { type: array, minItems: 1, items: { $ref: '#/$defs/exam_question' } }
+
+  exams_file:
+    allOf:
+      - $ref: '#/$defs/envelope'
+      - type: object
+        required: [schema, exams]
+        properties:
+          schema: { const: lattice.exams }
+          exams: { type: array, minItems: 1, items: { $ref: '#/$defs/exam' } }

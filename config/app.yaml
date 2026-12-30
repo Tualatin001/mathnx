@@ -1,0 +1,100 @@
+# Lattice (Rust + Dioxus) — application config.
+schema: lattice.config.app
+version: 1
+app:
+  name: Lattice
+  tagline: "See the math. Then solve it."
+  edition: "Rust + Dioxus"
+  version: "0.5.0"
+  subtitle: "Pure Rust math studio, trainer, calculus, labs, exams, Polymath STEM studio & simulations"
+save:
+  key: lattice.rs.save.v1
+  format: yaml
+  autosave_ms: 300
+  server_sync: true
+daily:
+  goal_xp: 60
+server:
+  host: 127.0.0.1
+  port: 4180
+  static_dir: dist
+  saves_dir: saves
+  api_media_type: application/yaml
+theme:
+  default: paper
+  paper:
+    bg: "#F2EEE6"
+    ink: "#1A2521"
+    ink2: "#46554F"
+    muted: "#7A8681"
+    line: "#E6E0D4"
+    line_strong: "#D1C9B8"
+    panel: "#FFFDF9"
+    panel2: "#F7F4EE"
+    accent: "#3B63F6"
+    accent_soft: "#EBEFFF"
+    coral: "#FF6B4A"
+    emerald: "#0E9E7B"
+    amber: "#E29212"
+    violet: "#855CF8"
+  midnight:
+    bg: "#0B1116"
+    ink: "#EEF4F8"
+    ink2: "#B6C4CE"
+    muted: "#8393A0"
+    line: "#22303B"
+    line_strong: "#334553"
+    panel: "#121B22"
+    panel2: "#0F171D"
+    accent: "#6B8BFF"
+    accent_soft: "#182444"
+    coral: "#FF8366"
+    emerald: "#2BC49B"
+    amber: "#F0B23C"
+    violet: "#A183FF"
+routes:
+  - id: practice
+    label: Practice
+    icon: "✦"
+    hash: "#/practice"
+  - id: calculus
+    label: Calculus
+    icon: "∫"
+    hash: "#/calculus"
+  - id: studio
+    label: Studio
+    icon: "∿"
+    hash: "#/studio"
+  - id: transform
+    label: Transform
+    icon: "▱"
+    hash: "#/transform"
+  - id: library
+    label: Library
+    icon: "▤"
+    hash: "#/library"
+  - id: simulations
+    label: STEM
+    icon: "⚛"
+    hash: "#/simulations"
+  - id: polymath
+    label: Polymath
+    icon: "◈"
+    hash: "#/polymath"
+  - id: marathons
+    label: Marathons
+    icon: "⚡"
+    hash: "#/marathons"
+  - id: labs
+    label: Labs
+    icon: "◎"
+    hash: "#/labs"
+  - id: exams
+    label: Exams
+    icon: "★"
+    hash: "#/exams"
+features:
+  focus_mode: true
+  yaml_api: true
+  offline_local_generation: true
+  server_save_sync: true

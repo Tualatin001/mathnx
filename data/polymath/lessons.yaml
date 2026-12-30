@@ -1,0 +1,1015 @@
+# Polymath explorations — 14 lessons, 70 interactive steps (explore/challenge/choice/numeric/insight).
+schema: lattice.polymath.lessons
+version: 1
+lessons:
+- id: shape-of-change
+  world: math
+  order: 1
+  title: The Shape of Change
+  subtitle: Derivatives, integrals, and the trick of zooming in
+  minutes: 7
+  level: Foundation
+  hook: Zoom in far enough on any smooth curve and it looks straight. That single trick lets us measure change at an instant — and then add it back up.
+  outcomes:
+  - Read a derivative as an instant rate of change
+  - See an integral as accumulated area
+  - Use the Fundamental Theorem to connect slopes and totals
+  steps:
+  - type: explore
+    scene: curve
+    config:
+      mode: secant
+      fn: square
+    title: A curve, under a microscope
+    body: |-
+      Drag the point $a$ and shrink the gap $h$. The dashed **secant** joins two nearby points on $y=\frac{x^2}{4}$. Its slope is $\frac{f(a+h)-f(a)}{h}$.
+
+      As $h$ shrinks, something remarkable happens: the secant settles onto a single line — the **tangent**. That limiting slope is the derivative $f'(a)$.
+  - type: challenge
+    scene: curve
+    config:
+      mode: tangent
+      targetSlope: 2
+      tol: 0.08
+    title: Find where the slope is 2
+    body: |-
+      For $f(x)=\frac{x^2}{4}$, the tangent slope at $x=a$ is $f'(a)=\frac{a}{2}$. Move the point until the tangent has slope exactly **2**.
+
+      This is what a derivative measures: the slope of the curve at one instant.
+    goal: Set the tangent slope to 2.00
+    hint: Differentiate $f(x)=\frac{x^2}{4}$ to get $f'(x)=\frac{x}{2}$. Set that equal to 2.
+    success: At $a=4$, the tangent slope is exactly 2. A limiting process just measured an instantaneous rate.
+  - type: choice
+    panel:
+      label: Derivative as a rate
+      formula: s'(t)=\lim_{h\to0}\frac{s(t+h)-s(t)}{h}
+      caption: The slope of the tangent to a position-time graph is instantaneous velocity.
+    title: What does a derivative mean?
+    question: A car's position is $s(t)$. What does $s'(5)$ tell you?
+    options:
+    - text: How far the car has travelled by $t=5$
+      wrong: That's $s(5)$ — a position, not a rate. The derivative keeps the instantaneous speed.
+    - text: The car's speed at the instant $t=5$
+      correct: true
+      feedback: 'Exactly: the derivative of position with respect to time is instantaneous velocity.'
+    - text: The average speed over the first 5 seconds
+      wrong: That is $\frac{s(5)-s(0)}{5}$ — a secant slope. The derivative is the tangent slope at one instant.
+    - text: The car's acceleration at $t=5$
+      wrong: Acceleration is the derivative of velocity, so it would be $s''(5)$.
+    explain: A derivative gives the slope of the tangent — how fast the output changes at a single instant.
+  - type: challenge
+    scene: curve
+    config:
+      mode: riemann
+      tolerance: 0.015
+    title: Accumulate the area
+    body: |-
+      Derivatives shrink a gap to zero. Integrals do the opposite: add up infinitely many thin slices. Here rectangles approximate the area under $f(x)=0.25x^2+1$ from $x=0$ to $x=4$.
+
+      Increase the number of slices until the estimate is within **1.5%** of the exact integral.
+    goal: Error ≤ 1.5%
+    hint: More rectangles means less missed area. The exact value is $\int_0^4(0.25x^2+1)\,dx=\frac{16}{3}+4\approx9.33$.
+    success: 'As the slices get thinner, the sum converges to the integral: $9.33\ldots$'
+  - type: insight
+    title: Two sides of one coin
+    body: |-
+      Differentiation and integration are inverse operations. If $A(x)$ is the area accumulated under $f$ up to $x$, then $A'(x)=f(x)$ — the rate at which area grows is the height of the curve.
+
+      This **Fundamental Theorem of Calculus** turns hard area problems into antiderivative bookkeeping.
+    insight:
+      label: The big idea
+      formula: \int_a^b f(x)\,dx = F(b)-F(a) \quad\text{where}\quad F'=f
+      text: Zoom in to find the slope; add up slices to find the total; then jump between them with the Fundamental Theorem.
+      remember: Derivative = instant slope. Integral = accumulated area. FTC links them.
+- id: maps-of-space
+  world: math
+  order: 2
+  title: Maps of Stretch & Spin
+  subtitle: Matrices as machines that reshape the plane
+  minutes: 7
+  level: Foundation
+  hook: 'A matrix is not a grid of numbers to memorize. It is a verb: a machine that stretches, shears, rotates and reflects the plane.'
+  outcomes:
+  - Read matrix columns as images of basis vectors
+  - Interpret determinant as area scale and orientation
+  - Recognize rotations and singular maps
+  steps:
+  - type: explore
+    scene: matrix
+    config:
+      mode: explore
+    title: A machine for space
+    body: |-
+      Drag the entries of $A=\begin{pmatrix}a&b\\c&d\end{pmatrix}$. The grid shears and stretches; the glowing parallelogram is the image of the unit square.
+
+      Its area is $|\det A|=|ad-bc|$ — the **determinant** tells you how much the map scales area. Try the preset buttons to feel familiar moves.
+  - type: challenge
+    scene: matrix
+    config:
+      mode: determinant
+      target: 6
+      tol: 0.2
+    title: Set the area scale to 6
+    body: Tune the four entries until $|\det A|=6$. There are infinitely many answers — find one that stretches space without flipping orientation (keep $\det A$ positive).
+    goal: det(A) = +6.00
+    hint: 'Start from the stretch preset $a=3, d=2, b=c=0$: the determinant is $3\cdot2-0=6$.'
+    success: 'Stretch the axes by 3 and 2: area multiplies by 6. Any matrix with determinant 6 does the same.'
+  - type: choice
+    panel:
+      label: Zero area
+      formula: \det A = 0 \;\Longleftrightarrow\; \text{columns are linearly dependent}
+      caption: A map that collapses area loses a dimension and cannot be undone.
+    title: When a map collapses
+    question: A linear map has $\det A=0$. What must be true?
+    options:
+    - text: The map rotates the plane by 90°
+      wrong: That is a rigid rotation with $\det=1$ — area and orientation are preserved.
+    - text: It collapses the whole plane onto a line or a point
+      correct: true
+      feedback: Yes — determinant zero means the columns are dependent, so the image has zero area and the map is not invertible.
+    - text: It doubles every area
+      wrong: Area scale is $|\det A|$; doubling would need $|\det A|=2$.
+    - text: It is the identity map
+      wrong: The identity has $\det=1$ and leaves every vector unchanged.
+    explain: Zero determinant = zero area scale = lost dimension = no inverse.
+  - type: challenge
+    scene: matrix
+    config:
+      mode: matrix
+      target:
+      - 0
+      - -1
+      - 1
+      - 0
+      tol: 0.12
+    title: Rotate the plane a quarter turn
+    body: 'Set the entries so the basis vectors land exactly where a $90^\circ$ counterclockwise rotation sends them: $e_1=(1,0)\mapsto(0,1)$ and $e_2=(0,1)\mapsto(-1,0)$.'
+    goal: Match e₁→(0,1) and e₂→(-1,0)
+    hint: The columns of a matrix are the images of the basis vectors — the first column is $(a,c)$, the second is $(b,d)$.
+    success: 'The rotation matrix is $\begin{pmatrix}0&-1\\1&0\end{pmatrix}$: determinant 1, trace 0, area preserved.'
+  - type: insight
+    title: Columns are destinations
+    body: 'Read a matrix column by column: each column tells you where a basis vector lands. Composition becomes matrix multiplication, invertibility means $\det A\ne0$, and eigenvectors are the special directions that emerge unchanged — stretched by an eigenvalue $\lambda$.'
+    insight:
+      label: The geometry of A
+      formula: A\mathbf{x}=\lambda\mathbf{x},\qquad \det(A-\lambda I)=0
+      text: Determinant scales area; trace is the sum of eigenvalues; eigenvectors name the directions a map does not turn.
+      remember: Columns = images of basis vectors. det = area scale. Av = λv = pure stretch.
+- id: art-of-the-throw
+  world: physics
+  order: 1
+  title: The Art of the Throw
+  subtitle: Projectile motion as two simple motions in one
+  minutes: 6
+  level: Foundation
+  hook: 'Ignore air resistance and every thrown object obeys one absurdly simple rule: horizontal motion stays constant while vertical motion falls at $g$.'
+  outcomes:
+  - Separate horizontal and vertical motion
+  - Predict range and complementary launch angles
+  - See why 45° maximizes range
+  steps:
+  - type: explore
+    scene: projectile
+    config:
+      mode: explore
+      speed: 22
+    title: Two motions, one arc
+    body: |-
+      Drag the angle and speed. The projectile's horizontal velocity never changes; its vertical velocity steadily drops under gravity. Together they trace a parabola.
+
+      Watch how range, peak height and flight time respond. What stays fixed when you only change the angle?
+  - type: challenge
+    scene: projectile
+    config:
+      mode: target
+      speed: 22
+      target: 45
+      tol: 1.5
+    title: Hit the flag at 45 m
+    body: |-
+      The launcher is fixed at $22\,\text{m/s}$. Adjust the angle and fire. Without air resistance the range is $R=\frac{v^2\sin(2\theta)}{g}$.
+
+      Find an angle that lands within **1.5 m** of the flag.
+    goal: Land within 1.5 m of the flag
+    hint: 'There are two solutions between $0^\circ$ and $90^\circ$: $\sin(2\theta)=\frac{Rg}{v^2}\approx0.911$. Try near $33^\circ$ or $57^\circ$.'
+    success: About 33° (or 57°) lands at 45 m. Complementary angles give the same range.
+  - type: choice
+    panel:
+      label: Range formula
+      formula: R=\frac{v^2\sin(2\theta)}{g}
+      caption: For a fixed launch speed on level ground, range depends on the angle only through sin(2θ).
+    title: The sweet spot
+    question: For a fixed launch speed, which angle maximizes horizontal range on flat ground with no air resistance?
+    options:
+    - text: 30°
+      wrong: \sin(2\theta) peaks at 90^\circ, not 60^\circ, so 30^\circ falls short.
+    - text: 45°
+      correct: true
+      feedback: Yes — $\sin(2\theta)$ is largest at $90^\circ$, so $\theta=45^\circ$ maximizes range.
+    - text: 60°
+      wrong: This wins in height, but range depends on $\sin(2\theta)$; $60^\circ$ and $30^\circ$ share a shorter range.
+    - text: 90°
+      wrong: Straight up gives zero horizontal velocity — the range is zero.
+    explain: Range $R=\frac{v^2\sin(2\theta)}{g}$ is maximized when $\sin(2\theta)=1$.
+  - type: challenge
+    scene: projectile
+    config:
+      mode: target
+      speed: 20
+      target: 36
+      tol: 1.2
+      minAngle: 46
+    title: Find the twin arc
+    body: 'At $20\,\text{m/s}$, one launch angle lands at 36 m. Your job: find the **other** launch angle — the high arc. Fire from above $46^\circ$ and land within **1.2 m** of the flag.'
+    goal: High-arc landing within 1.2 m
+    hint: 'The low arc is around $31^\circ$. Complementary angles have the same range: $90^\circ-31^\circ\approx59^\circ$.'
+    success: The twin angle is about 59°. Same horizontal range, much higher flight — symmetry in sin(2θ).
+  - type: insight
+    title: Independence of axes
+    body: 'Projectile motion is two simple motions glued together. Horizontal: constant velocity. Vertical: constant acceleration $-g$. Time is the shared variable, so eliminating it gives the parabola $y=x\tan\theta-\frac{gx^2}{2v^2\cos^2\theta}$.'
+    insight:
+      label: Parabolic path
+      formula: R=\frac{v^2\sin(2\theta)}{g},\qquad y=x\tan\theta-\frac{gx^2}{2v^2\cos^2\theta}
+      text: Horizontal motion is steady; vertical motion accelerates. Their shared clock draws a parabola.
+      remember: Split the motion. Constant x-velocity, falling y-velocity. Range peaks at 45°.
+- id: keplers-clockwork
+  world: physics
+  order: 2
+  title: Kepler's Clockwork
+  subtitle: Gravity, orbits, and a law written in the planets
+  minutes: 7
+  level: Core
+  hook: 'Eight planets, wildly different sizes and distances — yet they all obey one relation discovered before we knew why: $T^2 propto a^3$. Newton later explained it with a single inverse-square law.'
+  outcomes:
+  - Read real NASA planetary data
+  - Apply Kepler’s third law T² = a³
+  - Connect orbital distance with speed and period
+  steps:
+  - type: explore
+    scene: orbit
+    config:
+      mode: explore
+    title: Meet the solar system
+    body: This is real NASA data for the eight planets. Click planets or use the selector to compare distance, orbital period and speed. Inner planets race around; distant giants take human lifetimes to complete one orbit.
+  - type: choice
+    panel:
+      label: Gravity’s grip
+      formula: F=\frac{GMm}{r^2} \qquad v_{\text{orbit}}=\sqrt{\frac{GM}{r}}
+      caption: The closer a planet is to the Sun, the stronger the gravitational pull — and the faster it must move to stay in orbit.
+    title: Who moves fastest?
+    question: Which planet has the greatest orbital speed around the Sun?
+    options:
+    - text: Mercury
+      correct: true
+      feedback: Yes — at 47.4 km/s, Mercury is the fastest planet because it orbits closest to the Sun.
+    - text: Venus
+      wrong: Venus orbits at 35.0 km/s — fast, but Mercury is faster.
+    - text: Earth
+      wrong: Earth orbits at 29.8 km/s, slower than both Mercury and Venus.
+    - text: Neptune
+      wrong: 'Neptune is far from the Sun, so it moves slowly: only 5.4 km/s.'
+    explain: 'Orbital speed falls with distance: $v\approx\sqrt{GM/r}$. Mercury is closest, so it moves fastest.'
+  - type: numeric
+    panel:
+      label: Kepler’s third law
+      formula: \left(\frac{T_1}{T_2}\right)^2=\left(\frac{a_1}{a_2}\right)^3
+      caption: 'In units of AU and Earth years the constant of proportionality is 1: T² = a³.'
+    title: Predict Jupiter’s year
+    question: Jupiter is about $5.2\,\text{AU}$ from the Sun. Using $T^2=a^3$ with $T$ in Earth years and $a$ in AU, estimate Jupiter's orbital period in years.
+    answer: 11.86
+    tolerance: 0.35
+    unit: years
+    hints:
+    - Start with $T^2=5.2^3$.
+    - $5.2^3=140.608$, so $T=\sqrt{140.608}$.
+    solution: $T=\sqrt{5.2^3}\approx11.9$ years. NASA's measured period is 4,331 days ≈ 11.86 years.
+  - type: challenge
+    scene: orbit
+    config:
+      mode: kepler
+      distance: 4
+      targetPeriod: 8
+      tol: 0.25
+    title: Balance a new orbit
+    body: Imagine an object circling the Sun at $a=4\,\text{AU}$. Kepler's law says $T^2=a^3$. Adjust its assumed period until the orbit is balanced — when $T^2=a^3$, both sides agree.
+    goal: Balance T² = a³ for a = 4 AU
+    hint: $4^3=64$, so you need $T^2=64$. What positive number squares to 64?
+    success: T = 8 years. An object at four times Earth’s distance takes eight times as long — not four.
+  - type: insight
+    title: The music of the spheres
+    body: 'Kepler''s third law says $T^2\propto a^3$. Newton''s law of gravity supplies the missing constant: $T^2=\frac{4\pi^2}{GM}a^3$. The same rule governs planets, moons and satellites — and lets astronomers weigh stars from the dance of their planets.'
+    insight:
+      label: Kepler + Newton
+      formula: T^2=\frac{4\pi^2}{GM}a^3
+      text: Farther orbits are longer and slower. The ratio T²/a³ is the same for every planet orbiting the same star.
+      remember: T² ∝ a³. Double the distance? Period grows by about 2.83×. Four times the distance? Eight times the period.
+- id: periodic-landscape
+  world: chemistry
+  order: 1
+  title: The Periodic Landscape
+  subtitle: Reading electron patterns across all 118 elements
+  minutes: 7
+  level: Foundation
+  hook: The periodic table is a map of electrons. Once you see the repeating pattern — rows filling shells, columns sharing outer electrons — thousands of chemical facts collapse into one landscape.
+  outcomes:
+  - Read periodic trends for real elements
+  - Explain why a group shares chemical behavior
+  - Use electronegativity to compare atoms
+  steps:
+  - type: explore
+    scene: periodic
+    config:
+      mode: explore
+    title: A map of repeating behavior
+    body: 'Every cell is a real element. Switch the heatmap property and watch patterns ripple across the table: electronegativity climbs toward fluorine, density peaks in heavy transition metals, melting points trace the bonds inside each solid. Click any element to inspect it.'
+  - type: challenge
+    scene: periodic
+    config:
+      mode: compare
+      prop: electronegativity
+      pair:
+      - O
+      - Cl
+    title: Oxygen or chlorine?
+    body: Both are nonmetals in the upper-right region of the table. Click the element with the higher **Pauling electronegativity** — the stronger pull on shared electrons. Use the periodic trend to reason before you click.
+    goal: Pick the more electronegative element
+    hint: Electronegativity generally increases left to right and decreases down a group. Oxygen is one period above chlorine, but its pull is stronger (3.44 vs 3.16).
+    success: Oxygen wins (3.44 vs 3.16). Moving down a group adds an electron shell, shielding the nucleus and weakening the pull.
+  - type: choice
+    panel:
+      label: Why groups behave alike
+      formula: \text{reactivity} \sim \text{valence electron configuration}
+      caption: Elements in one column share the number and arrangement of their outermost electrons.
+    title: Family resemblance
+    question: Why do elements in the same column of the periodic table behave similarly?
+    options:
+    - text: They have the same number of neutrons
+      wrong: Neutron count varies between isotopes and does not organize chemical families.
+    - text: They have the same number of valence electrons
+      correct: true
+      feedback: Yes — bonding and reactivity are governed mainly by the outermost shell.
+    - text: They have identical atomic masses
+      wrong: Masses increase dramatically down a group — carbon and lead share a column but not a mass.
+    - text: They are all metals
+      wrong: Columns cut across metals, metalloids and nonmetals (e.g. carbon, silicon, germanium, tin, lead).
+    explain: A group shares valence-shell structure, so atoms form similar bonds and ions.
+  - type: challenge
+    scene: periodic
+    config:
+      mode: find
+      prop: electronegativity
+      period: 3
+      target: Cl
+    title: Spot the strongest pull in period 3
+    body: Explore the third row of the table, from sodium to argon. Click the element with the highest electronegativity in that period.
+    goal: Find the period-3 maximum
+    hint: Across a period, added protons pull the same shell tighter. The trend rises from left to right until the noble gas argon — which barely bonds.
+    success: Chlorine (3.16) tops period 3. Argon's filled shell makes its electronegativity undefined, which is why noble gases sit outside the trend.
+  - type: insight
+    title: The periodic law
+    body: Arrange the elements by atomic number and properties repeat because **valence electron configurations** repeat. Groups share outer-shell patterns; periods track the filling of new shells. Electronegativity, reactivity and typical ion charge all flow from this one architecture.
+    insight:
+      label: Structure → properties
+      formula: '\text{Periodic law: } \text{properties recur with } Z'
+      text: Rows add a new electron shell; columns share the outer-shell electron count. That repeating blueprint is the whole map.
+      remember: 'Across a period: nuclear pull rises, size shrinks, electronegativity rises. Down a group: shielding grows, size grows, electronegativity falls.'
+- id: equilibrium-push-pull
+  world: chemistry
+  order: 2
+  title: The Push and Pull
+  subtitle: Acid–base equilibria and the shape of a titration curve
+  minutes: 7
+  level: Core
+  hook: Acids and bases don't simply use each other up — they negotiate. A titration curve is a live recording of that negotiation, with a sharp jump at the equivalence point.
+  outcomes:
+  - Read buffer, equivalence and excess regions of a titration
+  - Use the Henderson–Hasselbalch relation
+  - Explain why weak-acid salts are basic
+  steps:
+  - type: explore
+    scene: titration
+    config:
+      mode: explore
+      pKa: 4.76
+    title: Watch a titration happen
+    body: |-
+      A weak acid (acetic acid, $pK_a=4.76$) is titrated with strong base. Move the volume slider to add base.
+
+      Below equivalence the curve climbs slowly through a **buffer region**; near 25 mL it shoots upward almost vertically; beyond it, excess base takes over.
+  - type: challenge
+    scene: titration
+    config:
+      mode: target
+      targetVolume: 25
+      tol: 0.6
+    title: Land on the equivalence point
+    body: The equivalence point is where moles of added base equal the initial moles of acid — here at 25.0 mL. Move the slider until you hit it; the steepest jump in pH marks the spot.
+    goal: Equivalence volume = 25.0 mL
+    hint: The pH jumps from roughly 6 to 11 across a tiny volume range. Watch the curve's steepest point.
+    success: At 25.0 mL the acid is exactly neutralized. The salt of a weak acid is slightly basic, so equivalence pH is above 7 — about 8.7.
+  - type: choice
+    panel:
+      label: Buffer region
+      formula: pH=pK_a+\log_{10}\frac{[A^-]}{[HA]}
+      caption: This is the Henderson–Hasselbalch equation for a weak acid and its conjugate base.
+    title: Why pH = pKa at half-neutralization?
+    question: At the halfway point of a weak-acid titration, the pH equals pKa. Why?
+    options:
+    - text: Half the acid has been turned into its conjugate base, so their concentrations are equal
+      correct: true
+      feedback: Yes — when $[A^-]=[HA]$, the log term is $\log_{10}(1)=0$, leaving $pH=pK_a$.
+    - text: The solution is neutral because half the acid remains
+      wrong: Neutral means pH 7, not necessarily equal to pKa (acetic acid has pKa 4.76).
+    - text: All the water has evaporated
+      wrong: Water is the solvent and remains present throughout the titration.
+    - text: The strong base has been completely neutralized
+      wrong: At half-equivalence only half the acid has reacted; buffer components are both present.
+    explain: 'Henderson–Hasselbalch: $pH=pK_a+\log_{10}([A^-]/[HA])$. Equal concentrations make the log zero.'
+  - type: numeric
+    panel:
+      label: Buffer question
+      formula: pH=pK_a+\log_{10}\frac{[A^-]}{[HA]}
+      caption: Equal concentrations of a weak acid and its conjugate base sit at the acid’s pKa.
+    title: Calculate a buffer pH
+    question: A buffer contains equal concentrations of acetic acid ($pK_a=4.76$) and acetate. What is its pH?
+    answer: 4.76
+    tolerance: 0.05
+    unit: pH
+    hints:
+    - Equal concentrations means the ratio $[A^-]/[HA]=1$.
+    - $\log_{10}(1)=0$, so $pH=pK_a$.
+    solution: $pH=4.76+\log_{10}(1)=4.76$.
+  - type: insight
+    title: Equilibrium is dynamic
+    body: 'Chemical equilibrium is dynamic: forward and reverse reactions continue at equal rates. Adding strong base pulls the acid-base equilibrium to the right by removing $H^+$; at the equivalence point all acid has become its conjugate base, whose hydrolysis makes the solution basic. The buffer equation summarizes the flat part of the curve.'
+    insight:
+      label: Buffers & equivalence
+      formula: pH=pK_a+\log_{10}\frac{[A^-]}{[HA]}
+      text: A buffer resists pH change by converting added acid or base into its partner. At equivalence, the conjugate base hydrolyzes water and tips pH above 7.
+      remember: 'Halfway to equivalence: pH = pKa. Equivalence of weak acid + strong base: pH > 7.'
+- id: contagion-curves
+  world: biology
+  order: 1
+  title: 'Contagion: Flattening the Curve'
+  subtitle: Feedback, exponential growth and herd immunity
+  minutes: 7
+  level: Core
+  hook: 'An outbreak is a feedback loop: more infections create more infectious contacts. That loop makes early growth exponential — and makes small changes in transmission surprisingly powerful.'
+  outcomes:
+  - Interpret SIR curves and R₀
+  - See how vaccination lowers effective transmission
+  - Calculate a herd-immunity threshold
+  steps:
+  - type: explore
+    scene: sir
+    config:
+      mode: explore
+      r0: 3
+    title: A contagion in motion
+    body: |-
+      Simulate an outbreak in a population of 1,000. $R_0$ is the average number of people one infected person would infect in a fully susceptible population.
+
+      Watch the curves: **S**usceptible, **I**nfectious, **R**ecovered. Raise $R_0$ and see how peak infections and final size change.
+  - type: challenge
+    scene: sir
+    config:
+      mode: flatten
+      r0: 3
+      capacity: 0.08
+    title: Flatten the curve
+    body: 'Hospitals have limited capacity: the dashed line is set at **8%** of the population infectious at once. Use the $R_0$ and vaccination sliders to keep peak infections below capacity.'
+    goal: Peak infections ≤ 8% of population
+    hint: 'Effective transmission drops with vaccination: $R_{\text{eff}}=R_0(1-v)$. Lower $R_0$ or raise coverage until the peak clears the dashed line.'
+    success: You kept the peak under capacity. The total number infected may still be large — but slowing spread buys time and protects health systems.
+  - type: choice
+    panel:
+      label: Herd immunity threshold
+      formula: v_c = 1-\frac{1}{R_0}
+      caption: The fraction immune needed to push the effective reproduction number below 1.
+    title: The herd-immunity threshold
+    question: For a disease with $R_0=3$, roughly what fraction of a population must be immune to stop sustained spread?
+    options:
+    - text: About 33%
+      wrong: That leaves $R_{\text{eff}}\approx2$; not enough. Solve $R_0(1-v)<1$.
+    - text: About 50%
+      wrong: $3(1-0.5)=1.5>1$, so cases still grow.
+    - text: About 67%
+      correct: true
+      feedback: 'Yes: $v>1-1/R_0=1-1/3\approx66.7\%$.'
+    - text: About 90%
+      wrong: This would suffice, but it is higher than the threshold $1-1/R_0$.
+    explain: Herd-immunity threshold $v_c=1-1/R_0$.
+  - type: challenge
+    scene: sir
+    config:
+      mode: threshold
+      r0: 4
+    title: Cross the herd-immunity threshold
+    body: Now set $R_0=4$. Adjust vaccination coverage until each infected person infects fewer than one other person on average ($R_{\text{eff}}<1$). Watch the effective reproduction number.
+    goal: Make R_eff < 1.00
+    hint: $R_{\text{eff}}=R_0(1-v)=4(1-v)$. To get below 1 you need $1-v<0.25$, so $v>75\%$.
+    success: At 75% coverage, $R_{\text{eff}}=1$; just above it, outbreaks shrink. The threshold rises with $R_0$.
+  - type: insight
+    title: The SIR loop
+    body: The SIR model splits a population into Susceptible, Infectious and Recovered compartments. Transmission rate is $\beta$, recovery rate is $\gamma$, and $R_0=\beta/\gamma$. Early on, $I$ grows approximately exponentially; eventually susceptibles run out and the curve peaks. Vaccination lowers the susceptible fraction, giving $R_{\text{eff}}=R_0(1-v)$.
+    insight:
+      label: Contagion in one line
+      formula: R_{\text{eff}}=R_0(1-v),\qquad v_c=1-\frac{1}{R_0}
+      text: Outbreaks grow while each infection creates more than one new case. Reducing contacts or raising immunity pushes R_eff below 1.
+      remember: R₀ = how many a case would infect in a fully susceptible population. Herd immunity threshold = 1 − 1/R₀.
+- id: genetic-shuffle
+  world: biology
+  order: 2
+  title: The Genetic Shuffle
+  subtitle: Mendelian inheritance as probability in a 2×2 grid
+  minutes: 6
+  level: Foundation
+  hook: You don't inherit a copy of your parents — you inherit a shuffled deck. Mendel's peas reveal how alleles separate, combine and show up as predictable ratios.
+  outcomes:
+  - Use Punnett squares with dominant and recessive alleles
+  - Predict 3:1 and 1:1 phenotype ratios
+  - Connect segregation to probability
+  steps:
+  - type: explore
+    scene: genetics
+    config:
+      mode: explore
+    title: The inheritance machine
+    body: |-
+      Each parent carries two alleles for flower color: $A$ (purple, dominant) or $a$ (white, recessive). Choose their genotypes and watch the Punnett square fill in.
+
+      The four cells are equally likely offspring. Follow how the phenotype ratio changes.
+  - type: challenge
+    scene: genetics
+    config:
+      mode: target
+      ratio:
+      - 3
+      - 1
+    title: 'Make a 3 : 1 ratio'
+    body: Set the two parent genotypes so that **three-quarters** of the offspring are purple and **one-quarter** are white.
+    goal: 'Purple : white = 3 : 1'
+    hint: 'Both parents must be heterozygous: Aa × Aa. Each parent can pass A or a, giving AA, Aa, Aa, aa.'
+    success: 'Aa × Aa produces a 3 : 1 purple : white ratio. The hidden recessive allele reappears in one quarter of offspring.'
+  - type: choice
+    panel:
+      label: Probability from a Punnett square
+      formula: P(\text{white})=\frac{1\ \text{aa cell}}{4\ \text{equally likely cells}}=\frac14
+      caption: Each offspring gets one allele from each parent independently at random.
+    title: The hidden quarter
+    question: Two purple-flowered Aa plants are crossed. What fraction of their offspring are expected to be white?
+    options:
+    - text: '0'
+      wrong: The recessive allele a is still present in both parents and can meet in one quarter of pairings.
+    - text: 1/4
+      correct: true
+      feedback: Yes — only aa is white, and one of the four equally likely cells is aa.
+    - text: 1/2
+      wrong: Half carry at least one A (AA or Aa) plus another quarter are Aa — 3/4 are purple.
+    - text: 3/4
+      wrong: 3/4 is the purple fraction; white is the remaining 1/4.
+    explain: 'Aa × Aa gives 3 purple : 1 white; the white chance is 1/4.'
+  - type: challenge
+    scene: genetics
+    config:
+      mode: target
+      ratio:
+      - 1
+      - 1
+    title: Design a test cross
+    body: 'A breeder wants to know whether a purple plant is AA or Aa. Cross it with a white plant (aa). If the mystery plant is Aa, what phenotype ratio should appear? Set the parents to produce a **1 : 1** ratio.'
+    goal: 'Purple : white = 1 : 1'
+    hint: 'Use Aa × aa: half the offspring receive A, half receive a.'
+    success: 'Aa × aa gives 1 : 1. If all offspring are purple, the mystery parent was probably AA.'
+  - type: insight
+    title: Segregation is a probability rule
+    body: 'Mendel''s first law: the two alleles for a gene segregate during gamete formation, so each parent passes one at random. With two parents the four gamete pairings are equally likely, turning inheritance into probability. Dominance determines the phenotype; the Punnett square is just a multiplication table for chance.'
+    insight:
+      label: Mendel’s first law
+      formula: Aa\times Aa \;\to\; 3:1 \text{ phenotype}
+      text: Alleles separate into gametes. Random pairing produces predictable ratios, not guaranteed outcomes for each individual.
+      remember: 'Dominant allele masks phenotype; recessive shows only in aa. Aa × Aa → 3 : 1. Test cross Aa × aa → 1 : 1.'
+- id: logic-of-bits
+  world: cs
+  order: 1
+  title: Building with Bits
+  subtitle: Logic gates and binary numbers from the ground up
+  minutes: 6
+  level: Foundation
+  hook: Every phone, calculator and spacecraft is built from a handful of gates that answer yes-or-no questions — and from numbers written with only two symbols.
+  outcomes:
+  - Read truth tables for common logic gates
+  - Select gates to match a rule (NAND, XOR…)
+  - Encode decimal numbers in binary
+  steps:
+  - type: explore
+    scene: logic
+    config:
+      mode: gates
+    title: Truth machines
+    body: Flip inputs A and B and switch the gate in the middle. Each gate is a tiny machine that takes true/false inputs and returns one output. Watch the truth table update row by row — the lamp only lights when the output is **1**.
+  - type: challenge
+    scene: logic
+    config:
+      mode: gates
+      targetGate: NAND
+    title: Build a NAND gate
+    body: A **NAND** gate outputs 0 only when *both* inputs are 1; otherwise it outputs 1. Select the gate that matches that rule, then verify with the switches.
+    goal: Select NAND
+    hint: NAND means 'NOT AND' — it is the opposite of AND, which is 1 only when A and B are both 1.
+    success: NAND flips AND's output. Surprisingly, any digital circuit can be built from NAND gates alone.
+  - type: choice
+    panel:
+      label: Place value
+      formula: b_3 2^3 + b_2 2^2 + b_1 2^1 + b_0 2^0
+      caption: Each binary digit weights a power of two, just as decimal digits weight powers of ten.
+    title: Decode binary
+    question: What decimal number does the binary value 1011 represent?
+    options:
+    - text: '9'
+      wrong: $1001_2=8+1=9$; here the 2-place bit is also on.
+    - text: '10'
+      wrong: $1010_2=8+2=10$; this number has the 1-place bit on instead.
+    - text: '11'
+      correct: true
+      feedback: Yes — 8 + 0 + 2 + 1 = 11.
+    - text: '13'
+      wrong: $1101_2=8+4+0+1=13$; check the positions again.
+    explain: 'Sum the place values where the bit is 1: 8 + 2 + 1 = 11.'
+  - type: challenge
+    scene: logic
+    config:
+      mode: bits
+      target: 42
+    title: Write 42 in binary
+    body: Flip the eight switches to match decimal **42**. Each switch is a power of two — the readout shows the binary, decimal and hex values live.
+    goal: Decimal value = 42
+    hint: 42 = 32 + 8 + 2. Turn on the 32, 8 and 2 switches (bits 5, 3 and 1).
+    success: '42 = 00101010₂ = 2A₁₆. Positional notation: each bit is a power of two.'
+  - type: insight
+    title: Boolean logic meets binary
+    body: 'Boolean logic reduces reasoning to two values: 0 and 1. Gates such as AND, OR, NOT and XOR implement truth tables, and combinations of gates build adders, memory and processors. Binary represents numbers in base 2, so each bit is a power of two and eight bits form a byte (0–255).'
+    insight:
+      label: Digital foundations
+      formula: N=\sum_i b_i 2^i \qquad g:\{0,1\}^n\to\{0,1\}
+      text: Logic gates compute decisions; binary encodes values as patterns of bits. Layer enough simple gates and you can build any computable machine.
+      remember: 'NAND = not-AND; XOR = different inputs. Binary weights: 128 64 32 16 8 4 2 1.'
+- id: order-from-chaos
+  world: cs
+  order: 2
+  title: Order from Chaos
+  subtitle: Algorithms, comparisons and Big-O intuition
+  minutes: 7
+  level: Core
+  hook: Computers don't sort with intuition — they follow tiny, repetitive rules. Watching those rules play out reveals why some algorithms finish in a blink and others drown in comparisons.
+  outcomes:
+  - Compare bubble, insertion, selection and merge sort
+  - Relate loop structure to growth rates
+  - Use logarithms to estimate search cost
+  steps:
+  - type: explore
+    scene: sort
+    config:
+      mode: explore
+    title: Watch an algorithm think
+    body: Pick an algorithm and press play. Compare the highlighted bars, watch swaps and comparisons accumulate, and check the complexity label. Bubble sort repeatedly swaps neighbours; insertion sort builds a sorted prefix; merge sort divides and conquers.
+  - type: challenge
+    scene: sort
+    config:
+      mode: solve
+      size: 8
+      seed: 17
+    title: Bring order to the bars
+    body: 'Your job: sort these bars from shortest to tallest. Choose any algorithm, step through or press play, and watch the list resolve into order.'
+    goal: Sorted — no swaps left
+    hint: If you're in a hurry, merge sort uses far fewer comparisons on larger lists. Smaller n means all algorithms finish fast; use Step to watch each decision.
+    success: Sorted! The precise sequence of comparisons depends on the algorithm, but the sorted result is unique.
+  - type: choice
+    panel:
+      label: Asymptotic growth
+      formula: O(1)\subset O(\log n)\subset O(n)\subset O(n\log n)\subset O(n^2)\subset O(2^n)
+      caption: Big-O compares how work grows as input size n increases, ignoring constant factors.
+    title: Choose the winner
+    question: As n grows very large, which running time usually wins?
+    options:
+    - text: O(n²)
+      wrong: n² grows faster than n log n; doubling n roughly quadruples the work.
+    - text: O(n log n)
+      correct: true
+      feedback: Yes — divide-and-conquer algorithms like merge sort achieve O(n log n) comparisons.
+    - text: O(2ⁿ)
+      wrong: Exponential growth is far worse than polynomial or linearithmic time.
+    - text: O(n!)
+      wrong: Factorial growth is catastrophic even for small n (10! = 3.6 million).
+    explain: 'For large n, lower growth dominates: O(n log n) beats O(n²).'
+  - type: numeric
+    panel:
+      label: Halving the search space
+      formula: 2^k \ge n \;\Rightarrow\; k\ge\lceil\log_2 n\rceil
+      caption: Each comparison in binary search cuts the remaining possibilities in half.
+    title: How many guesses?
+    question: A binary search halves a sorted list each step. About how many comparisons are needed to find one item among 1,000? Give the smallest integer k such that 2^k ≥ 1000.
+    answer: 10
+    tolerance: 0
+    unit: comparisons
+    hints:
+    - $2^9=512$ is too small.
+    - $2^{10}=1024\ge1000$.
+    solution: $2^9=512$ and $2^{10}=1024$, so at most 10 comparisons — that is $O(\log n)$.
+  - type: insight
+    title: Cost is a shape, not a stopwatch
+    body: 'An algorithm is a precise recipe whose cost we measure in steps (comparisons or swaps), not seconds. Big-O ignores constants and lower terms: binary search $O(\log n)$, merge sort $O(n\log n)$, bubble and insertion sort $O(n^2)$. Choosing the right algorithm is often a bigger win than faster hardware.'
+    insight:
+      label: Big-O in one breath
+      formula: T_{\text{merge}}(n)=2T(n/2)+O(n)=O(n\log n)
+      text: Divide-and-conquer splits work into halves and merges in linear time. Quadratic sorts re-compare the same elements again and again.
+      remember: Binary search O(log n); merge sort O(n log n); simple nested loops O(n²). Growth class beats micro-optimization.
+- id: reading-evidence
+  world: data
+  order: 1
+  title: Reading the Evidence
+  subtitle: Bayes' rule, base rates and positive tests
+  minutes: 7
+  level: Core
+  hook: When a test says 'positive,' should you believe it? The answer depends less on the test than on how rare the condition was to begin with.
+  outcomes:
+  - Use natural frequencies to compute predictive value
+  - See why base rates dominate rare conditions
+  - Apply Bayes’ theorem qualitatively and numerically
+  steps:
+  - type: explore
+    scene: bayes
+    config:
+      mode: explore
+      prevalence: 0.01
+      sensitivity: 0.95
+      fpr: 0.05
+    title: A thousand people
+    body: Each dot below is a person. Adjust prevalence (how common the condition is), sensitivity (true-positive rate), and false-positive rate. True positives glow bright; false positives glow warm. The readout shows $P(\text{condition}\mid +)$ — the chance a positive result is real.
+  - type: challenge
+    scene: bayes
+    config:
+      mode: target
+      prevalence: 0.01
+      sensitivity: 0.95
+      fpr: 0.05
+      targetPpv: 0.75
+    title: Earn trust for a positive result
+    body: |-
+      Start with a rare condition (1% prevalence) and a pretty good test (95% sensitivity, 5% false positives). The positive predictive value is only about 16%.
+
+      Tune the sliders — prevalence, sensitivity and false-positive rate — until a positive result is right at least **75%** of the time.
+    goal: P(condition | positive) ≥ 75%
+    hint: 'False positives come from the huge healthy group. Lower the false-positive rate dramatically and/or raise prevalence. For example: prevalence 5%, sensitivity 99%, false-positive rate 0.5%.'
+    success: Now a positive result is trustworthy. You changed the base rate and the false-positive burden — not just the test.
+  - type: choice
+    panel:
+      label: Natural frequencies
+      formula: \frac{\text{true positives}}{\text{true positives}+\text{false positives}}
+      caption: With rare conditions, false positives from the healthy majority can dwarf true positives.
+    title: A rare disease test
+    question: A disease affects 1 in 1,000 people. A test is 99% sensitive and has a 5% false-positive rate. Roughly what fraction of positive tests come from people who actually have the disease?
+    options:
+    - text: About 2%
+      correct: true
+      feedback: 'Yes — out of 1,000 people: ~1 true positive and ~50 false positives → 1/51 ≈ 2%.'
+    - text: About 17%
+      wrong: 17% ignores how rare the disease is; compute natural frequencies out of 1,000.
+    - text: About 50%
+      wrong: When prevalence is 0.1%, false positives vastly outnumber true positives.
+    - text: About 94%
+      wrong: That would require high prevalence; 1 in 1,000 makes false positives dominate.
+    explain: 'Out of 1,000 people: ~1 true positive and ~50 false positives → PPV ≈ 2%.'
+  - type: numeric
+    panel:
+      label: Posterior from counts
+      formula: P(D\mid +)=\frac{TP}{TP+FP}
+      caption: Bayes’ rule is just the true-positive share of all positives.
+    title: Compute the posterior
+    question: Out of 1,000 people, 10 have a condition. A test catches 9 of them and falsely flags 5% of the 990 healthy people. What percentage of positive tests are true positives? Round to the nearest percent.
+    answer: 15
+    tolerance: 2
+    unit: '%'
+    hints:
+    - How many healthy people get falsely flagged? 0.05 × 990 = 49.5 ≈ 50.
+    - 'Total positives ≈ 9 + 50 = 59. Share that are true positives: 9/59.'
+    solution: 9 / (9 + 49.5) = 15.4%, about 15%. This is Bayes’ rule in natural-frequency form.
+  - type: insight
+    title: Update, don’t just trust the label
+    body: Bayes' theorem updates a prior probability with evidence. For a positive test, the true-positive rate is diluted by false positives from the much larger healthy population. Natural frequencies — picture 1,000 people — make the arithmetic transparent.
+    insight:
+      label: Bayes’ theorem
+      formula: P(D\mid +)=\frac{P(+\mid D)P(D)}{P(+)}
+      text: Prior base rate × test likelihoods → posterior probability. When the prior is tiny, even a good test needs a very low false-positive rate to be convincing.
+      remember: 'Count people, not percentages: TP / (TP + FP). Rare conditions make false positives loom large.'
+- id: finding-signal
+  world: data
+  order: 2
+  title: Finding the Signal
+  subtitle: Least squares, residuals and 67 years of real CO₂ measurements
+  minutes: 8
+  level: Core
+  hook: Data rarely arrives as a clean law. It arrives as scatter. Regression is how we draw the most honest straight line through the noise — and how we notice when a straight line is not enough.
+  outcomes:
+  - Fit a line by least squares
+  - Interpret slope, intercept and residuals
+  - Spot when a linear model is incomplete
+  steps:
+  - type: explore
+    scene: regression
+    config:
+      mode: explore
+    title: Fit a line to the real world
+    body: These points are actual annual average CO₂ measurements from Mauna Loa Observatory, Hawaii (NOAA), from 1959 to 2025. Move the line with the sliders, or press **Fit least squares** to see the best straight line. The vertical sticks are residuals — errors the line leaves behind.
+  - type: challenge
+    scene: regression
+    config:
+      mode: fit
+      tolerance: 5.2
+    title: Tune the line
+    body: The trend is not drawn for you — find it yourself. Adjust slope and intercept until the root-mean-square error (RMSE) drops below **5.2 ppm**. The least-squares solution is nearby; the readout tells you how well you are doing.
+    goal: RMSE ≤ 5.2 ppm
+    hint: The trend rises about 1.6–1.7 ppm per year. Set slope near 1.65, then adjust the intercept so the line passes through the middle of the cloud around 1992 (near 365 ppm).
+    success: 'You''ve found a strong linear trend: roughly +1.67 ppm per year. Notice the residuals are not random — the points curve upward, hinting that the rise is accelerating.'
+  - type: choice
+    panel:
+      label: Read the residuals
+      formula: r_i = y_i-\hat y_i
+      caption: If residuals curve systematically, the straight line is missing structure.
+    title: When a line is not enough
+    question: The CO₂ points bend upward slightly, so a straight line…
+    options:
+    - text: Proves CO₂ growth is constant
+      wrong: A straight-line fit is an approximation; curved residuals suggest the rate itself is increasing.
+    - text: Captures an average trend but misses acceleration
+      correct: true
+      feedback: Yes — upward-curving residuals mean the slope is growing over time; a quadratic or exponential model fits better.
+    - text: Is invalid and shows no relationship
+      wrong: The strong upward trend is real; curvature just means a line is not the whole story.
+    - text: Shows that temperature causes CO₂
+      wrong: A trend in CO₂ over time says nothing by itself about cause and effect with temperature.
+    explain: Always inspect residuals. Systematic curvature tells you the model is incomplete.
+  - type: numeric
+    panel:
+      label: Average rate
+      formula: \text{slope}\approx\frac{\Delta y}{\Delta t}
+      caption: A regression slope is an average rate — the total change divided by elapsed time for a roughly linear trend.
+    title: Estimate the average rise
+    question: Using the endpoints 1959 (315.98 ppm) and 2025 (427.35 ppm), estimate the average increase in atmospheric CO₂ per year. Round to one decimal place.
+    answer: 1.7
+    tolerance: 0.15
+    unit: ppm/year
+    hints:
+    - 'Find the total change: 427.35 − 315.98 = 111.37 ppm.'
+    - The elapsed time is 2025 − 1959 = 66 years. Divide.
+    solution: 111.37 / 66 ≈ 1.69 ppm per year — close to the least-squares slope of 1.67 ppm/year.
+  - type: insight
+    title: The least-squares bargain
+    body: Ordinary least squares chooses the line $y=mx+b$ minimizing the sum of squared residuals $\sum(y_i-\hat y_i)^2$. Squaring penalizes big misses and makes the model sensitive to outliers. A high $R^2$ means the line explains much of the variance — but residuals, domain knowledge and experimental design still matter.
+    insight:
+      label: Regression
+      formula: m=\frac{\sum (x_i-\bar x)(y_i-\bar y)}{\sum (x_i-\bar x)^2},\qquad b=\bar y-m\bar x
+      text: 'Real data: NOAA Mauna Loa annual CO₂ is rising ≈ 1.67 ppm/year. The upward-curving residuals reveal acceleration beyond a straight line.'
+      remember: Least squares minimizes Σ residual². Slope = rate of change. Always plot residuals to check the model.
+- id: drawing-with-waves
+  world: engineering
+  order: 1
+  title: Drawing with Waves
+  subtitle: Fourier synthesis with five harmonics you can hear
+  minutes: 6
+  level: Core
+  hook: Any repeating shape — a square, a sawtooth, a musical note — can be built by adding pure sine waves. Change the amplitudes and you are literally synthesizing a waveform from scratch.
+  outcomes:
+  - Understand superposition and harmonics
+  - Build a square wave from odd harmonics
+  - Connect Fourier synthesis to sound and signals
+  steps:
+  - type: explore
+    scene: waves
+    config:
+      mode: explore
+    title: Synthesize a shape
+    body: Five sine waves are stacked on top of each other. Faint curves are the individual harmonics; the bright curve is their sum. Slide the amplitudes, try the presets, and press **Hear it** to listen. Notice how adding higher harmonics sharpens the wave and creates ripples.
+  - type: challenge
+    scene: waves
+    config:
+      mode: match
+      target: square
+      tolerance: 0.1
+    title: Build the square wave
+    body: 'The dashed ghost is a square-ish wave built from five odd harmonics. Adjust the five sliders to match it. Clue: even harmonics are zero, and amplitudes fall off as 1/n for odd n.'
+    goal: Match the ghost waveform
+    hint: Use harmonics 1, 3 and 5 only — leave 2 and 4 at zero. Start with harmonic 1 at 1.0, then try 0.33 for harmonic 3 and 0.20 for harmonic 5.
+    success: A square wave is proportional to sin x + (1/3) sin 3x + (1/5) sin 5x + … . Odd harmonics stack up constructively at the edges.
+  - type: choice
+    panel:
+      label: Superposition
+      formula: f(x)=\sum_{n=1}^{N} A_n\sin(nx)
+      caption: Adding sine waves of different frequencies shapes the resulting periodic wave.
+    title: Why higher harmonics sharpen the edge
+    question: Why does adding more harmonics make the wave look more “square”?
+    options:
+    - text: The fundamental frequency increases
+      wrong: Adding harmonics does not change the fundamental; it adds higher-frequency components that sharpen transitions.
+    - text: Higher frequencies add fast wiggles that build steep edges
+      correct: true
+      feedback: Yes — high-frequency terms can change quickly, approximating the vertical jumps.
+    - text: The wave's amplitude goes to zero
+      wrong: Amplitude stays finite; the shape changes and gets flatter on top with steeper sides.
+    - text: They cancel the fundamental
+      wrong: They combine with the fundamental; the main sine stays.
+    explain: Fourier synthesis builds sharp features from many frequencies; sharp edges require high-frequency content.
+  - type: numeric
+    panel:
+      label: Square-wave amplitudes
+      formula: A_n \propto \frac{1}{n}\quad (n=1,3,5,\dots)
+      caption: Only odd harmonics appear in an ideal square wave, with amplitudes falling as 1/n.
+    title: Amplitude of the fifth harmonic
+    question: For an ideal square wave, the harmonic amplitude for frequency n (odd) is proportional to 1/n. If the fundamental (n = 1) has amplitude 1, what is the amplitude of the 5th harmonic?
+    answer: 0.2
+    tolerance: 0.02
+    unit: ''
+    hints:
+    - Use 1/n with n = 5.
+    - 1/5 = 0.2.
+    solution: 1/5 = 0.2. The 3rd harmonic is 1/3 ≈ 0.33, which is why it needed the larger slider.
+  - type: insight
+    title: The Fourier idea
+    body: The Fourier series idea says many periodic signals can be written as a sum of sines and cosines. The fundamental sets the pitch or repetition period; higher harmonics shape the timbre and detail. This is the foundation of MP3 compression, medical imaging, radio and control theory.
+    insight:
+      label: Fourier synthesis
+      formula: f(x)\sim\sum_{n=1}^{\infty} A_n\sin(nx+\phi_n)
+      text: Simple waves add into complex shapes. Odd harmonics at 1/n build a square; the same principle lets us analyze and compress real signals.
+      remember: 'Square wave: odd harmonics only, amplitude ∝ 1/n. Higher frequencies = sharper detail.'
+- id: systems-that-correct
+  world: engineering
+  order: 2
+  title: Systems That Correct
+  subtitle: Feedback loops, integral action and tuning a thermostat
+  minutes: 7
+  level: Core
+  hook: A thermostat doesn't know the future. It senses the present, compares it with a target, and acts on the difference — then does it again. That loop is feedback, and it keeps everything from rooms to rockets on course.
+  outcomes:
+  - Understand proportional and integral control
+  - Tune PI gains for fast settling without overshoot
+  - Explain steady-state error and oscillation
+  steps:
+  - type: explore
+    scene: feedback
+    config:
+      mode: explore
+    title: A room with a thermostat
+    body: 'The heater warms a room that leaks heat to a cool outdoor evening. The controller measures the error $e=\text{target}-T$ and sets heater power from it. Try only proportional gain ($k_i=0$) first: the room warms up, then stalls below the target. Why?'
+  - type: challenge
+    scene: feedback
+    config:
+      mode: tune
+      setpoint: 25
+      targetTime: 45
+      tolerance: 0.4
+      maxPeak: 26.2
+    title: Tune the controller
+    body: Add integral action ($k_i$) so the controller learns to push past persistent error. Find gains that settle within **0.4°C** of the $25^\circ\text{C}$ target by **45 seconds**, without overshooting past **26.2°C**.
+    goal: Settle within 0.4°C by 45 s · peak ≤ 26.2°C
+    hint: Try kp ≈ 2 and raise ki carefully — around 0.5 to 0.8. Too much gain makes the heater overshoot and oscillate.
+    success: Settled! Integral action accumulates past error until the heater supplies exactly enough power to cover heat loss. This is a classic PI controller.
+  - type: choice
+    panel:
+      label: Negative feedback
+      formula: u(t)=k_p\,e(t)+k_i\int_0^t e(\tau)\,d\tau
+      caption: Proportional action reacts to present error; integral action accumulates past error.
+    title: Why feedback can oscillate
+    question: Why can too much proportional gain make a feedback system oscillate?
+    options:
+    - text: The sensor has no power
+      wrong: Sensors measure the output; lack of power is not the cause of overshoot.
+    - text: The controller overcorrects before the effect of its action is felt
+      correct: true
+      feedback: Yes — delay and thermal inertia cause overshoot; high gain then swings back too hard.
+    - text: Negative feedback becomes impossible
+      wrong: Feedback stays negative; excessive loop gain plus lag destabilizes it.
+    - text: Heat travels faster than electricity
+      wrong: Heat transport is slower; lag is exactly part of why high gain overshoots.
+    explain: High gain reacts strongly to small errors. With delay or inertia, the correction arrives late and overshoots, then swings back.
+  - type: numeric
+    panel:
+      label: Steady-state error
+      formula: e_{ss}=\text{target}-T_{\text{final}}
+      caption: With proportional control alone, the room can settle permanently short of the target if heat loss persists.
+    title: Measure the residual error
+    question: 'Set kp = 2 and ki = 0 in the simulator: the room settles near 19.4°C instead of 25°C. What is the steady-state error in °C?'
+    answer: 5.6
+    tolerance: 0.4
+    unit: °C
+    hints:
+    - Error = target − actual.
+    - 25 − 19.4 = 5.6.
+    solution: e = 25 − 19.4 = 5.6°C. Proportional control alone leaves a persistent error; integral action removes it.
+  - type: insight
+    title: The feedback loop
+    body: Feedback compares a measured output with a desired setpoint and uses the error to drive an actuator. Proportional response is fast but leaves steady-state error; integral response removes that error but can cause overshoot if tuned aggressively. Feedback is how thermostats, cruise control, amplifiers and biological homeostasis work.
+    insight:
+      label: PI control
+      formula: u(t)=k_p e(t)+k_i\int_0^t e(\tau)\,d\tau
+      text: Proportional action reacts to the current error; integral action remembers persistent error and eliminates offset. Tune both for speed without oscillation.
+      remember: P is fast but leaves steady-state error. I removes the error but too much causes overshoot. Negative feedback corrects deviations.

@@ -1,149 +1,94 @@
-# Lattice
+# Lattice — pure Rust math studio + STEM simulations
 
-Visual math studio · procedural trainer · calculus course · labs · blitz · exams.
-Zero-build ESM frontend + Rust `axum` API/static host. State and in-progress sessions persist in versioned `localStorage` snapshots.
+A **Rust + Dioxus + YAML + WebAssembly** rebuild of Lattice, with no handwritten JavaScript application code, no Node/npm build, and no client-side runtime data fetch. Everything — math studio, adaptive quizzes, calculus course, labs, blitz arena, exams, guided paths, trainer challenges, Polymath STEM studio and 21 computational-physics simulations — is implemented in Rust and compiled to WebAssembly; content and configuration are canonical YAML embedded at compile time.
 
----
-
-## Run
+## Quick start
 
 ```bash
 cd /opt/goinfre/julianal/math
-python3 serve.py                 # build-if-needed + serve → http://127.0.0.1:4173
-python3 serve.py 8080            # custom port
-
-cargo run --manifest-path server/Cargo.toml --release --locked             # direct
-cargo run --manifest-path server/Cargo.toml --release --locked -- 8080
+cargo xtask build                    # wasm release + wasm-bindgen → dist/
+cargo run -p lattice-server --locked # http://127.0.0.1:4180
 ```
 
-Backend offline → Marathons, Labs and Exam Hall show an offline panel; other routes work.
+Requirements: pinned Rust `1.100.1` (see `rust-toolchain.toml`), the `wasm32-unknown-unknown` target, and `wasm-bindgen-cli 0.2.130` matching `Cargo.lock`.
 
-## Verify
+## Verify everything from the CLI
+
+The browser is for people; exercises are verified headlessly and deterministically by Rust code:
 
 ```bash
-cargo fmt --manifest-path server/Cargo.toml --all -- --check
-cargo fmt --manifest-path tools/lattice-tui/Cargo.toml --all -- --check
-cargo clippy --manifest-path server/Cargo.toml --all-targets --locked -- -D warnings
-cargo clippy --manifest-path tools/lattice-tui/Cargo.toml --all-targets --locked -- -D warnings
-node --test tests/*.test.mjs                                  # 23 tests: engine + session/SVG/copy
-cargo test --manifest-path server/Cargo.toml --locked
-cargo test --manifest-path tools/lattice-tui/Cargo.toml --locked
-(cd lattice-rs && cargo xtask build && python3 scripts/check_drift.py)
-node tests/e2e.mjs                                            # Chromium E2E (both editions)
-# optional content audits
-node aux/polish/audit_content.mjs
-node aux/newversion/generators/selftest.mjs
-node aux/newversion/integrations/selftest_integrations.mjs
+cargo test --workspace --locked          # unit, integration, content & simulation tests
+cargo run -p lattice-cli --locked -- verify --seeds 2
+# or after building: ./target/debug/lattice verify -v
 ```
 
----
+`lattice verify` audits every canonical YAML file and exercises:
 
-## System map
+- all **147 procedural quiz families** + **36 curated gems** across 12 topics, 3 levels and seeded runs (answers, mistakes, hints, worked solutions, grading);
+- the **7-unit calculus course** (20-question practice, 24-question/40-minute tests, 32-question final), **18 deep lessons** and **36 inline checks**;
+- **7 guided paths**, **7 interactive labs / 161 drills**, **56 exam questions**, **9 blitz modes** (generation, grading, sessions, summaries);
+- **6 trainers** (interactive Forge / Systems / Matrix Forge / Number Line challenge banks + Mental/NT generators);
+- **12 Studio recipes**, **14 animations**, **7 trainings metadata**, **9 playbooks**;
+- **Polymath** (7 worlds, 14 lessons / 70 steps, 21 challenges, 14 checks, 14 numeric prompts, 4 paths, 20 Daily Sparks, 118 elements, 8 planets, 67 NOAA CO₂ years, dataset invariants, all scene/content wiring);
+- all **21 STEM simulation models** from the KINETICA core (presets, actions, parameter extremes, fixed-step stability, finite telemetry, paint-list output, scene serialization).
+
+Other CLI commands:
+
+```bash
+lattice list
+lattice quiz generate --topic linearalgebra --count 5 --seed demo
+lattice lab check linearalgebra la-det2d-1 5
+lattice exam check linear-algebra-midterm la1 3
+lattice blitz task gauss --level 2 --seed 7 --show-answer
+lattice sim list
+lattice sim run orrery --steps 240
+lattice polymath audit
+```
+
+In-progress quiz, daily mix, exam and blitz sessions persist to versioned YAML snapshots in `localStorage` and restore after reload; progress uses versioned YAML save envelopes synced through the YAML API (`application/yaml`).
+
+## Architecture
 
 ```text
-Browser                                    Rust server (server/)
-┌───────────────────────────────┐          ┌──────────────────────────────┐
-│ index.html                    │          │ main.rs  routes + static host│
-│ js/app.js  hash router        │          │  ├─ /api/health              │
-│  ├─ views/*  8 workspaces     │  fetch   │  ├─ /api/blitz/*  blitz.rs   │
-│  ├─ quiz/*   banks + runner   │ ───────▶ │  ├─ /api/exams/*  exams      │
-│  ├─ labs/*   workbench+drills │          │  └─ lattice-engine crate     │
-│  ├─ animations/* (14)         │          │     blitz · exams · linalg ·  │
-│  ├─ math/*   parser+TeX       │          │     tex  (shared Rust core)   │
-│  └─ store.js · arena-store.js │          └──────────────────────────────┘
-│  ├─ graph/*  canvas stages    │                        ▲
-│  └─ store.js · arena-store.js │                        │ static files
-│     course-store.js · theme   │          repo root: index.html · css/ · js/
-└───────────────────────────────┘          assets/ · allow-listed static root
+math/
+├── Cargo.toml                 workspace: engine · core · sim · cli · server · web · xtask
+├── config/app.yaml            app, theme, routes, save & server config (YAML)
+├── data/                      ALL canonical content (versioned YAML, embedded at compile time)
+│   ├── tasks/                 curated gems, 57 procedural templates, trainer sets, scope
+│   ├── courses/               7 calculus units + 18 deep lessons
+│   ├── labs.yaml / lab_lessons.yaml / exams.yaml / marathons.yaml / playbooks.yaml
+│   ├── presets.yaml / animations.yaml / paths.yaml / trainers.yaml
+│   ├── trainer_challenges.yaml   Forge / Systems / Matrix / Number Line puzzle banks
+│   └── polymath/              worlds, 14 lessons, paths, sparks, sources, 3 real datasets
+├── schemas/ · api/            schema + openapi YAML assets
+├── crates/
+│   ├── engine/                shared Rust engines: blitz, exams, linalg, TeX/HTML renderer
+│   ├── core/                  YAML loaders, quiz + native generators, labs, saves, expression/geometry
+│   │                          engine, trainer challenge solvers, Polymath content/audit, math helpers
+│   ├── sim/                   pure-Rust KINETICA core: 21 STEM models, fixed-step World runtime,
+│   │                          catalog, paint-list/gfx, software 3D helpers
+│   ├── cli/                   `lattice` headless verifier / exercise CLI + integration tests
+│   ├── server/                axum YAML API + static host for dist/ + revisioned save sync
+│   ├── web/                   Dioxus 0.6 WASM application (all views, SVG/Canvas drawn in Rust)
+│   └── xtask/                 single build path: wasm → wasm-bindgen → dist/ (CSS bundle + fonts)
+├── crates/web/assets/         CSS design system (tokens/components/app/views) bundled by xtask
+├── assets/fonts/              self-hosted Fraunces · Manrope · JetBrains Mono
+├── tests/                     Rust integration tests (no Node/browser runner required)
+└── docs/                      ARCHITECTURE · API · COURSES · CREDITS
 ```
 
-```text
-QuizRunner / DrillRunner ─▶ feedback → store.recordAnswer() ─▶ XP · streak · daily · modes
-Calculus views ─▶ course-store (units · tests · final · deep lessons)
-Exams / Blitz ─▶ API grade ─▶ arena-store bests + store results
-Focus shell (js/focus.js) ─▶ body.focus-mode during active sessions (hides topbar/aside)
-```
+### Routes
 
----
+`#/practice` (Home · Daily Mix · Auto Quiz · Guided Paths · 6 trainers) · `#/calculus` (units · deep lessons · tests · final) · `#/studio` (interactive Graph Studio) · `#/transform` (2D/3D Transform Lab) · `#/library` (recipes) · `#/marathons` (9 blitz modes) · `#/labs` (7 labs · 161 drills) · `#/exams` (7 papers) · `#/polymath` (STEM studio: explore/worlds/lessons/paths/atlas/notes) · `#/simulations` (21 live STEM simulations).
 
-## Routes
+### Shared object contracts
 
-| Hash | Workspace | Core modules |
-| --- | --- | --- |
-| `#/practice` | Home · trainers · Daily · Quiz · Paths | `views/trainer.js`, `views/quiz.js`, `views/paths.js`, `trainer/*` |
-| `#/calculus` | 7-unit course · tests · final · 18 deep lessons | `views/calculus.js`, `quiz/calculus.js`, `quiz/calc_course.js`, `quiz/extra_lessons.js` |
-| `#/studio` | Graph Studio | `views/studio.js`, `math/*`, `graph/graph-canvas.js` |
-| `#/transform` | 2×2 & 3×3 linear map lab (3D examples) | `views/transform.js`, `graph/matrix-canvas.js`, `graph/matrix3-canvas.js` |
-| `#/library` | 11 editable recipes | `views/library.js`, `data/presets.js` |
-| `#/marathons` | 9-mode timed blitz arena | `views/marathons.js`, `arena-store.js`, `/api/blitz/*` |
-| `#/labs` | 7 interactive labs · 161 drills | `views/labs.js`, `labs/*` |
-| `#/exams` | 7 mock papers · instant reports | `views/exams.js`, `/api/exams/*` |
+Matrices are rendered as real bracket/grid value tables everywhere (`\begin{pmatrix}...\end{pmatrix}` and legacy `[[a,b],[c,d]]` notation both normalize to the same `.tex-matrix > .mat-bracket + .mat-grid > .mat-cell` DOM); editable matrices share one `.matrix-input` component (`Transform Lab`, `Matrix Forge`, `Linear Algebra Lab`, Blitz answer grids). Rust `tex_html` mirrors the legacy TeX-subset renderer and the CSS design tokens/components are a single source bundled into every page.
 
-Nested: `#/practice/quiz`, `#/practice/daily`, `#/practice/paths/:id`, `#/practice/:mode`,
-`#/calculus/lessons/:id`, `#/calculus/:unit`, `#/calculus/:unit/practice|test`, `#/calculus/final`, `#/labs/:id`, `#/exams/:id`.
+### Reuse & credits
 
----
+See [`docs/CREDITS.md`](docs/CREDITS.md): KINETICA simulation core (MIT), MathViz 3D camera/matrix helpers (MIT), complex-systems-rs Dioxus/WASM/YAML framework patterns, plus the Polymath datasets (periodic table, NASA planets, NOAA CO₂). Reference folders `RE`, `CS`, `new` were not modified.
 
-## Shipped content
+## YAML everywhere
 
-| Area | Numbers |
-| --- | --- |
-| Quiz engine | 147 procedural + 36 curated = 183 families · 12 topics · seeded · 3 levels · 5/10/15 tasks |
-| Calculus course | 7 units · 75 procedural families · 10 mapped animations · 20-question practice · 24-question unit tests (40 min) · 32-question final (80 min) |
-| Deep-dive library | 18 lessons (12 calculus + 6 beyond) · 36 inline checks · auto-completion |
-| Guided paths | 7 paths · 43 linked steps |
-| Labs | 7 labs · 161 drills · 6 mini-lessons · 4 embedded animation folds |
-| Blitz arena | 9 modes · 3 durations · adaptive tiers · playbook + review |
-| Exam hall | 7 papers · 56 questions · worked solutions · targeted next moves |
-| Animations | 14 interactive canvas/SVG explanations |
-| Studio | 12 recipes · functions/implicit/inequalities/parametric/polar/geometry/transforms |
-| Trainers | 6 visual grounds: Forge · Systems · Matrix · Number Line · Mental · Number Theory |
-
-Task engine: auto-check first try → miss pauses auto-check + one diagnosis/hint → 2nd miss unlocks worked answer (Continue or retype) → summary with mistake review.
-Keyboard: `1–8` routes · `?` field guide · `Enter` check/next · `H` hint · `A–D/1–4` choices · `Esc` leave.
-
----
-
-## Documentation
-
-| Doc | Contents |
-| --- | --- |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module index · interaction maps · stores · focus/design layer · extension points |
-| [`docs/API.md`](docs/API.md) | REST contracts · blitz/exam payloads · task schema · TeX subset · Rust modules |
-| [`docs/COURSES.md`](docs/COURSES.md) | Course map · units · deep dives · paths · labs · exams · quiz banks · provenance |
-
-Tertiary: `aux/` (research, content packs, audits, prototypes) · `tools/lattice-tui/README.md` (debug TUI).
-
-Pure Rust + Dioxus + YAML edition: [`lattice-rs/README.md`](lattice-rs/README.md).
-Shared Rust engines: `lattice-rs/crates/engine` (`blitz`, `exams`, `linalg`, `tex`) consumed by this server, the TUI and the Dioxus server. Canonical content YAML + schemas + explicit scope: `lattice-rs/data/`, `lattice-rs/schemas/`, drift check `python3 lattice-rs/scripts/check_drift.py`. The Rust edition can import legacy JS localStorage progress into its versioned YAML save.
-
----
-
-## Persistence keys
-
-`lattice.progress.v2` · `lattice.course.v1` · `lattice.blitz.v1` · `lattice.exams.v1` · `lattice.theme` · `lattice.arena.duration` · `lattice.arena.playbook.*` · `lattice.daily.attempt.v1` · in-progress sessions under `lattice.session.v1.*` (auto quiz, Daily Mix, exam papers, blitz runs).
-Shapes: `docs/ARCHITECTURE.md` §4. Reset: clear site data.
-
-## Layout
-
-```text
-index.html · css/{styles,animations}.css · assets/fonts/
-js/{app,api,focus,icons,store,theme,ui,arena-store}.js
-js/{views,quiz,quiz/auxgen,animations,labs,trainer,math,graph,data}/
-server/{Cargo.toml,src/main.rs} · lattice-rs/crates/engine/ (shared engines)
-tests/quiz.test.mjs · tools/lattice-tui/ · aux/ · docs/
-```
-
-## Quick cheats
-
-- **Add quiz family** → generator `{id, gen(rng, level)}` in `js/quiz/{banks,calculus}.js`; register in `RAW_BANKS` / `CALC_GENERATORS`.
-- **Add curated gem** → append def in `js/quiz/curated.js`.
-- **Add lesson/animation/lab/path** → see `docs/ARCHITECTURE.md` §6.
-- **Add exam paper** → edit canonical `lattice-rs/data/exams.yaml` (schema `lattice.exams`); restart server.
-- **Expression syntax** → Studio `?` → *Graph syntax* tab (operators, implicit multiplication, functions, param/polar, transforms).
-
-## Credits
-
-Original content + curated variants styled after standard courses (Strang/Lay/OpenStax, AMC/AIME & olympiad NT, AP Calculus BC, Rosen/AoPS).
-Reference-only: CLP-1 (UBC, CC BY-NC-SA 4.0), Active Calculus, MIT OCW 18.01SC. MATH Level 4–5 paper: MIT-licensed dataset — see `aux/extensions/NOTICE.md`.
-Fonts: Fraunces, Manrope, JetBrains Mono (SIL OFL), self-hosted in `assets/fonts/`.
+All content and configuration is canonical YAML under `config/` and `data/`, validated at startup and by `lattice verify`. Saves are versioned YAML envelopes (`schema: lattice.save`, `version: 1`, `revision`, `updated_at`) persisted locally and synced to `saves/<profile>.yaml` through the strict `application/yaml` API. Request bodies require YAML content-type, reject unknown fields, and enforce size limits; responses carry CSP and hardening headers.

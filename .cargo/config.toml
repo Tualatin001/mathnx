@@ -1,2 +1,2 @@
 [alias]
-xtask = "run --quiet --manifest-path lattice-rs/xtask/Cargo.toml --"
+xtask = "run --quiet --manifest-path xtask/Cargo.toml --"

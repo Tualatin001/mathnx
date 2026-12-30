@@ -1,0 +1,885 @@
+schema: lattice.trainer_challenges
+version: 1
+modes:
+  mental:
+    mode: mental
+    title: Mental Math
+    eyebrow: MENTAL MATH
+    icon: calculator
+    color: '#E29212'
+    total: 10
+    xp: 10
+    desc: Quick arithmetic with a visual scratchpad.
+  numbertheory:
+    mode: numbertheory
+    title: Number Theory
+    eyebrow: NUMBER THEORY
+    icon: shapes
+    color: '#0E9E7B'
+    total: 8
+    xp: 15
+    desc: Factors, primes, gcds & remainders.
+  forge:
+    mode: forge
+    title: Function Forge
+    eyebrow: FUNCTION FORGE · BLOCK BUILDER
+    icon: function
+    color: '#3B63F6'
+    total: 4
+    xp: 20
+    desc: Build a function to match the target curve.
+  systems:
+    mode: systems
+    title: System Detective
+    eyebrow: SYSTEM DETECTIVE · VISUAL QUIZ
+    icon: orbit
+    color: '#855CF8'
+    total: 5
+    xp: 15
+    desc: Read the live system and choose its property.
+  matrix:
+    mode: matrix
+    title: Matrix Forge
+    eyebrow: MATRIX FORGE · LINEAR ALGEBRA
+    icon: transform
+    color: '#FF6B4A'
+    total: 5
+    xp: 20
+    desc: Write the matrix behind each transformation.
+  numberline:
+    mode: numberline
+    title: Number Line
+    eyebrow: NUMBER LINE · DRAG & MATCH
+    icon: numberLine
+    color: '#0D9FBD'
+    total: 5
+    xp: 15
+    desc: Reposition, stretch, flip and shear a number line.
+tracks:
+- mode: forge
+  title: Function Forge
+  tag: Block builder
+  icon: function
+  color: '#3B63F6'
+  desc: Stack transformation blocks on basic functions until your curve lands on the target.
+  meta: 4 curve puzzles
+  preview: forge
+- mode: systems
+  title: System Detective
+  tag: Visual quiz
+  icon: orbit
+  color: '#855CF8'
+  desc: Read live orbits and systems like a detective — then pick the property that must be true.
+  meta: 5 visual cases
+  preview: systems
+- mode: matrix
+  title: Matrix Forge
+  tag: Linear algebra
+  icon: transform
+  color: '#FF6B4A'
+  desc: Read a transformed plane and write the 2×2 matrix that produces it. Watch your answer move the grid.
+  meta: 5 matrix puzzles
+  preview: matrix
+- mode: numberline
+  title: Number Line
+  tag: Drag & match
+  icon: numberLine
+  color: '#0D9FBD'
+  desc: Reposition, stretch, reflect and shear a number line by dragging its endpoints onto the target.
+  meta: 5 drag challenges
+  preview: numberline
+- mode: mental
+  title: Mental Math
+  tag: Speed sprint
+  icon: calculator
+  color: '#E29212'
+  desc: Add, subtract, multiply and divide in your head while a visual scratchpad shows the structure.
+  meta: 10 questions · speed bonus
+  preview: mental
+- mode: numbertheory
+  title: Number Theory
+  tag: Pattern hunt
+  icon: shapes
+  color: '#0E9E7B'
+  desc: Primes, factors, gcds, lcms and remainders — see why numbers behave the way they do.
+  meta: 8 questions
+  preview: numbertheory
+base_shapes:
+- id: square
+  label: x²
+  expr: x^2
+  display: x²
+- id: abs
+  label: '|x|'
+  expr: abs(x)
+  display: '|x|'
+- id: sqrt
+  label: √x
+  expr: sqrt(x)
+  display: √x
+- id: sin
+  label: sin x
+  expr: sin(x)
+  display: sin(x)
+- id: cos
+  label: cos x
+  expr: cos(x)
+  display: cos(x)
+- id: recip
+  label: 1/x
+  expr: 1/x
+  display: 1/x
+- id: cubic
+  label: x³
+  expr: x^3
+  display: x³
+- id: exp2
+  label: 2ˣ
+  expr: 2^x
+  display: 2ˣ
+block_defs:
+  shiftR:
+    label: Shift right
+    arrow: →
+    group: move
+    has_value: true
+    default: 1
+    verb: right {v}
+  shiftL:
+    label: Shift left
+    arrow: ←
+    group: move
+    has_value: true
+    default: 1
+    verb: left {v}
+  shiftU:
+    label: Shift up
+    arrow: ↑
+    group: move
+    has_value: true
+    default: 1
+    verb: up {v}
+  shiftD:
+    label: Shift down
+    arrow: ↓
+    group: move
+    has_value: true
+    default: 1
+    verb: down {v}
+  scaleV:
+    label: Scale y
+    arrow: ↕
+    group: scale
+    has_value: true
+    default: 2
+    min: 0.05
+    verb: ×{v} vertically
+  scaleH:
+    label: Scale x
+    arrow: ↔
+    group: scale
+    has_value: true
+    default: 2
+    min: 0.05
+    verb: ×{v} horizontally
+  reflectX:
+    label: Flip x-axis
+    arrow: ⇅
+    group: flip
+    has_value: false
+    verb: flip over x-axis
+  reflectY:
+    label: Flip y-axis
+    arrow: ⇄
+    group: flip
+    has_value: false
+    verb: flip over y-axis
+forge:
+- id: parabola
+  title: Uphill parabola
+  brief: A parabola with its vertex at (2, −1).
+  hint: Base x² → shift right 2 → shift down 1.
+  base: square
+  blocks:
+  - type: shiftR
+    value: 2
+  - type: shiftD
+    value: 1
+  target_expr: (x - 2)^2 - 1
+  view:
+    x_min: -3.4
+    x_max: 6.4
+    y_min: -3.2
+    y_max: 7.6
+- id: arch
+  title: Flipped arch
+  brief: An upside-down parabola peaking at (−1, 4).
+  hint: Base x² → flip over the x-axis → shift left 1 → shift up 4.
+  base: square
+  blocks:
+  - type: reflectX
+  - type: shiftL
+    value: 1
+  - type: shiftU
+    value: 4
+  target_expr: (-(x + 1)^2) + 4
+  view:
+    x_min: -5.6
+    x_max: 3.6
+    y_min: -5.2
+    y_max: 5.4
+- id: vshape
+  title: Stretched V
+  brief: A steep V with its point at (1, −2).
+  hint: Base |x| → scale y ×3 → shift right 1 → shift down 2.
+  base: abs
+  blocks:
+  - type: scaleV
+    value: 3
+  - type: shiftR
+    value: 1
+  - type: shiftD
+    value: 2
+  target_expr: 3 * abs(x - 1) - 2
+  view:
+    x_min: -4.2
+    x_max: 6.2
+    y_min: -4.2
+    y_max: 7.8
+- id: wave
+  title: Wave rider
+  brief: A sine wave with amplitude 2, shifted to (1, 1).
+  hint: Base sin x → scale y ×2 → shift right 1 → shift up 1.
+  base: sin
+  blocks:
+  - type: scaleV
+    value: 2
+  - type: shiftR
+    value: 1
+  - type: shiftU
+    value: 1
+  target_expr: 2 * sin(x - 1) + 1
+  view:
+    x_min: -6.6
+    x_max: 6.6
+    y_min: -2.4
+    y_max: 4.2
+- id: radical
+  title: Radical shift
+  brief: A square-root curve starting at (−3, −2).
+  hint: Base √x → shift left 3 → shift down 2.
+  base: sqrt
+  blocks:
+  - type: shiftL
+    value: 3
+  - type: shiftD
+    value: 2
+  target_expr: sqrt(x + 3) - 2
+  view:
+    x_min: -5.6
+    x_max: 6.4
+    y_min: -4.4
+    y_max: 3.8
+- id: hyperbola
+  title: Mirror hyperbola
+  brief: The reciprocal curve 1/x, moved to (−1, 1) and stretched ×2.
+  hint: Base 1/x → shift left 1 → scale y ×2 → shift up 1.
+  base: recip
+  blocks:
+  - type: shiftL
+    value: 1
+  - type: scaleV
+    value: 2
+  - type: shiftU
+    value: 1
+  target_expr: 2 * 1/(x + 1) + 1
+  view:
+    x_min: -6.6
+    x_max: 4.6
+    y_min: -4.4
+    y_max: 6.2
+- id: cubic
+  title: Cubic valley
+  brief: A gentle S-curve with a plateau at (2, 1).
+  hint: Base x³ → shift right 2 → scale y ×0.25 → shift up 1.
+  base: cubic
+  blocks:
+  - type: shiftR
+    value: 2
+  - type: scaleV
+    value: 0.25
+  - type: shiftU
+    value: 1
+  target_expr: 0.25 * (x - 2)^3 + 1
+  view:
+    x_min: -2.4
+    x_max: 6.4
+    y_min: -3.2
+    y_max: 5.2
+- id: cosine
+  title: Cosine stretch
+  brief: A cosine wave stretched to period 4π, amplitude 2, shifted down 1.
+  hint: Base cos x → scale x ×2 → scale y ×2 → shift down 1.
+  base: cos
+  blocks:
+  - type: scaleH
+    value: 2
+  - type: scaleV
+    value: 2
+  - type: shiftD
+    value: 1
+  target_expr: 2 * cos(x / 2) - 1
+  view:
+    x_min: -7.8
+    x_max: 7.8
+    y_min: -3.8
+    y_max: 2.8
+systems:
+- id: orbit
+  title: Orbital paths
+  tag: Orbital system · e = 0.68
+  intro: A planet moves around its sun along
+  formula: P(a) = (4 cos a, 4√(1 − e²) sin a)
+  question: What best describes the path of the planet?
+  options:
+  - A circle
+  - An ellipse
+  - A parabola
+  - A hyperbola
+  correct: 1
+  explanation: Squashing only the y-coordinate turns the circle into an ellipse. Since 0 < e < 1, the path stays closed around the sun — open the Elliptical Orbit recipe in Graph Studio to drag e and watch the orbit flatten.
+  view:
+    x_min: -5.4
+    x_max: 5.4
+    y_min: -4
+    y_max: 4
+  items:
+  - id: e1
+    text: a = 0.6
+    color: '#64748B'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+    slider:
+      min: 0
+      max: 6.283
+      step: 0.005
+      value: 0.6
+      speed: 0.55
+      loop: true
+      animate: true
+  - id: e2
+    text: e = 0.68
+    color: '#E29212'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+    slider:
+      min: 0.05
+      max: 0.85
+      step: 0.01
+      value: 0.68
+      speed: 0.15
+      loop: false
+      animate: false
+  - id: e3
+    text: Orbit = (4 cos(t), 4 sqrt(1 - e^2) sin(t))
+    color: '#3B63F6'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e4
+    text: P = (4 cos(a), 4 sqrt(1 - e^2) sin(a))
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 6.5
+  - id: e5
+    text: M = (4 cos(a) + 0.72 cos(7a), 4 sqrt(1 - e^2) sin(a) + 0.72 sin(7a))
+    color: '#855CF8'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 4.5
+  - id: e6
+    text: S = (4e, 0)
+    color: '#E29212'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 6.5
+  - id: e7
+    text: Segment(S, P)
+    color: '#64748B'
+    hidden: false
+    dash:
+    - 4
+    - 5
+    line_width: 1.8
+    point_radius: 5.5
+  - id: e8
+    text: Segment(P, M)
+    color: '#855CF8'
+    hidden: false
+    dash:
+    - 2
+    - 4
+    line_width: 1.8
+    point_radius: 5.5
+  autoplay: true
+- id: symmetry
+  title: Hidden symmetry
+  tag: Six-fold flower · petals from one shape
+  intro: The outer flower is built by rotating one petal by 60° repeatedly around O.
+  formula: Petal, Rotate(Petal, 60°, O), Rotate(Petal, 120°, O), …
+  question: What is the rotational symmetry order of the full outer flower?
+  options:
+  - '3'
+  - '4'
+  - '6'
+  - '12'
+  correct: 2
+  explanation: A 60° turn maps the flower onto itself, and 360° ÷ 60° = 6. Drag A, B or C on the canvas — every rotated copy updates and the six-fold symmetry survives.
+  view:
+    x_min: -4.4
+    x_max: 4.4
+    y_min: -4.1
+    y_max: 4.1
+  items:
+  - id: e21
+    text: a = 0
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+    slider:
+      min: 0
+      max: 6.283
+      step: 0.005
+      value: 0.5
+      speed: 0.32
+      loop: true
+      animate: true
+  - id: e22
+    text: O = (0, 0)
+    color: '#64748B'
+    hidden: true
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e23
+    text: A = (1.9, 0.2)
+    color: '#64748B'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e24
+    text: B = (3.1, 1.3)
+    color: '#64748B'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e25
+    text: C = (1.3, 2.0)
+    color: '#64748B'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e26
+    text: Petal = Polygon(O, A, B, C)
+    color: '#3B63F6'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e27
+    text: Rotate(Petal, 60°, O)
+    color: '#855CF8'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e28
+    text: Rotate(Petal, 120°, O)
+    color: '#0D9FBD'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e29
+    text: Rotate(Petal, 180°, O)
+    color: '#0E9E7B'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e30
+    text: Rotate(Petal, 240°, O)
+    color: '#E44C8C'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e31
+    text: Rotate(Petal, 300°, O)
+    color: '#E29212'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e32
+    text: D = (1.1, 0.7)
+    color: '#64748B'
+    hidden: true
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e33
+    text: E = (1.75, 1.35)
+    color: '#64748B'
+    hidden: true
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e34
+    text: F = (0.6, 1.05)
+    color: '#64748B'
+    hidden: true
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e35
+    text: Heart = Polygon(O, D, E, F)
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e36
+    text: Rotate(Heart, a, O)
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  autoplay: true
+- id: tangent
+  title: A touching pair
+  tag: Two circles · one shared point?
+  intro: 'Two circles share a plane:'
+  formula: x² + y² = 9   and   (x − 5)² + y² = 4
+  question: How many points satisfy both equations at once?
+  options:
+  - 0 — they miss each other
+  - 1 — they are tangent
+  - 2 — they cross twice
+  - Infinitely many
+  correct: 1
+  explanation: 'Their centres are 5 apart, while the radii are 3 and 2. Because 5 = 3 + 2, the circles touch externally at exactly one point: T = (3, 0).'
+  view:
+    x_min: -4.9
+    x_max: 8.7
+    y_min: -4
+    y_max: 4
+  items:
+  - text: x^2 + y^2 = 9
+    color: '#3B63F6'
+    id: t1
+  - text: (x - 5)^2 + y^2 = 4
+    color: '#FF6B4A'
+    id: t2
+  - text: O = (0, 0)
+    color: '#64748B'
+    point_radius: 4.5
+    id: t3
+  - text: C = (5, 0)
+    color: '#FF6B4A'
+    point_radius: 4.5
+    id: t4
+  - text: T = (3, 0)
+    color: '#E29212'
+    point_radius: 6
+    id: t5
+  - text: Segment(O, C)
+    color: '#64748B'
+    dash:
+    - 4
+    - 5
+    line_width: 1.8
+    id: t6
+  autoplay: false
+- id: parabola
+  title: Line meets parabola
+  tag: Nonlinear system · count the crossings
+  intro: 'A line and a parabola share one plane:'
+  formula: y = x² − 2   and   y = 2x + 1
+  question: How many real solutions (x, y) does this system have?
+  options:
+  - '0'
+  - '1'
+  - '2'
+  - '3'
+  correct: 2
+  explanation: 'Set the right sides equal: x² − 2 = 2x + 1 → x² − 2x − 3 = 0 → (x − 3)(x + 1) = 0. So x = −1 and x = 3: two intersection points, (−1, −1) and (3, 7). Pan or zoom to check both.'
+  view:
+    x_min: -4.4
+    x_max: 5
+    y_min: -4.2
+    y_max: 8.6
+  items:
+  - text: y = x^2 - 2
+    color: '#3B63F6'
+    id: p1
+  - text: y = 2x + 1
+    color: '#FF6B4A'
+    id: p2
+  autoplay: false
+- id: rose
+  title: Counting petals
+  tag: Polar rose · k = 4
+  intro: 'A polar curve winds around the origin:'
+  formula: r = 3 cos(4θ)
+  question: How many petals does this rose have?
+  options:
+  - '4'
+  - '6'
+  - '8'
+  - '16'
+  correct: 2
+  explanation: For r = a cos(kθ), an odd k gives exactly k petals, while an even k gives 2k petals because the negative-radius half-turn draws a second copy of each petal. Here k = 4 is even, so the rose shown has 2·4 = 8 petals and closes only after a full 0→2π angle sweep. (The k = 3 curve in the library closes after half a turn with 3 petals.)
+  view:
+    x_min: -3.8
+    x_max: 3.8
+    y_min: -3.6
+    y_max: 3.6
+  items:
+  - id: e37
+    text: a = 3
+    color: '#3B63F6'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+    slider:
+      min: 1
+      max: 4
+      step: 0.1
+      value: 3
+      speed: 0.2
+      loop: true
+      animate: false
+  - id: e38
+    text: k = 4
+    color: '#E29212'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+    slider:
+      min: 1
+      max: 9
+      step: 1
+      value: 4
+      speed: 0.3
+      loop: true
+      animate: false
+  - id: e39
+    text: b = 0
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+    slider:
+      min: 0
+      max: 6.283
+      step: 0.005
+      value: 0.7
+      speed: 0.8
+      loop: true
+      animate: true
+  - id: e40
+    text: Guide = (a cos(t), a sin(t))
+    color: '#E29212'
+    hidden: false
+    dash:
+    - 3
+    - 6
+    line_width: 1.8
+    point_radius: 5.5
+  - id: e41
+    text: r = a cos(k theta)
+    color: '#3B63F6'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 5.5
+  - id: e42
+    text: P = (a cos(k b) cos(b), a cos(k b) sin(b))
+    color: '#FF6B4A'
+    hidden: false
+    dash: null
+    line_width: 2.6
+    point_radius: 6
+  autoplay: false
+  lock_sliders: true
+matrix:
+- id: rot90
+  title: Quarter turn
+  prompt: Write the matrix that rotates the plane 90° counter-clockwise.
+  hint: Where does î = (1, 0) land? Where does ĵ = (0, 1) land? Those two landing points are the columns of the matrix.
+  target:
+  - - 0
+    - -1
+  - - 1
+    - 0
+  explanation: A 90° turn sends î = (1, 0) to (0, 1) and ĵ = (0, 1) to (−1, 0). Putting those images in as columns gives [[0, −1], [1, 0]].
+  verdict: 'det = 1: a pure rotation preserves area and orientation.'
+- id: stretch
+  title: Stretch east–west
+  prompt: Write the matrix that doubles every x-coordinate and leaves y unchanged.
+  hint: (x, y) ↦ (2x, y). Track what happens to the two basis vectors.
+  target:
+  - - 2
+    - 0
+  - - 0
+    - 1
+  explanation: î stretches to (2, 0) while ĵ stays at (0, 1). As columns that is [[2, 0], [0, 1]]. The determinant 2 says areas double.
+  verdict: 'det = 2: areas grow by a factor of 2.'
+- id: shearx
+  title: Horizontal shear
+  prompt: Write the matrix for the shear (x, y) ↦ (x + y, y).
+  hint: The x-coordinate gets y added to it. î stays put; ĵ slides one unit to the right.
+  target:
+  - - 1
+    - 1
+  - - 0
+    - 1
+  explanation: 'î = (1, 0) ↦ (1, 0) and ĵ = (0, 1) ↦ (1, 1). As columns: [[1, 1], [0, 1]]. A shear keeps area unchanged but slants the grid.'
+  verdict: 'det = 1: shear is area-preserving.'
+- id: reflect
+  title: Mirror across y = x
+  prompt: Write the matrix that reflects every point across the line y = x.
+  hint: 'Reflection swaps the coordinates: (x, y) ↦ (y, x). Follow î and ĵ.'
+  target:
+  - - 0
+    - 1
+  - - 1
+    - 0
+  explanation: 'î = (1, 0) ↦ (0, 1) and ĵ = (0, 1) ↦ (1, 0), so the columns swap: [[0, 1], [1, 0]]. The determinant is −1, which flags a mirror flip.'
+  verdict: 'det = −1: orientation flips, area is preserved.'
+- id: diag
+  title: Rotate and grow
+  prompt: Write the matrix that sends î to (1, 1) and ĵ to (−1, 1).
+  hint: The image of î is the first column, and the image of ĵ is the second column. Read the amber arrows!
+  target:
+  - - 1
+    - -1
+  - - 1
+    - 1
+  explanation: 'Columns are the images of î and ĵ: (1, 1) and (−1, 1), so A = [[1, −1], [1, 1]]. It rotates by 45° and stretches lengths by √2, so area doubles: det = 2.'
+  verdict: 'det = 2: rotate by 45° and scale by √2.'
+numberline:
+- id: reposition
+  title: Slide to the right
+  kind: Reposition
+  prompt: Move the whole number line so every marker sits on its amber target.
+  hint: Keep the length and direction the same — shift both endpoints 2 units right.
+  start:
+    x: 0
+    y: 0
+  end:
+    x: 4
+    y: 0
+  target:
+    a:
+      x: 2
+      y: 0
+    b:
+      x: 6
+      y: 0
+  explanation: Both endpoints moved by (2, 0), so the rule is T(n) = (2 + n, 0). The length and direction stayed exactly the same.
+- id: stretch
+  title: Stretch it out
+  kind: Scale
+  prompt: Move the endpoints so the markers match the amber target.
+  hint: Keep marker 0 at the origin. Pull marker 4 from x = 4 to x = 6.
+  start:
+    x: 0
+    y: 0
+  end:
+    x: 4
+    y: 0
+  target:
+    a:
+      x: 0
+      y: 0
+    b:
+      x: 6
+      y: 0
+  explanation: 'Every unit step grew from 1 to 1.5: T(n) = (1.5n, 0). That is a uniform stretch by a factor of 3/2.'
+- id: reflect
+  title: Flip direction
+  kind: Reflection
+  prompt: Move the endpoints so the markers match the amber target.
+  hint: Marker 0 stays at the origin, but the positive direction now points left.
+  start:
+    x: 0
+    y: 0
+  end:
+    x: 4
+    y: 0
+  target:
+    a:
+      x: 0
+      y: 0
+    b:
+      x: -4
+      y: 0
+  explanation: 'Each positive number moved to its negative: T(n) = (−n, 0). The line was reflected across 0.'
+- id: shear
+  title: Tilt it like a shear
+  kind: Shear
+  prompt: Move the endpoints so the markers match the amber target.
+  hint: Leave marker 0 at the origin and drag marker 4 up to (4, 2).
+  start:
+    x: 0
+    y: 0
+  end:
+    x: 4
+    y: 0
+  target:
+    a:
+      x: 0
+      y: 0
+    b:
+      x: 4
+      y: 2
+  explanation: 'Each unit step now moves (1, 0.5): T(n) = (n, 0.5n). The horizontal spacing stayed the same while height drifted upward — that is a shear.'
+- id: composite
+  title: Move, squash & tilt
+  kind: Composite
+  prompt: Move the endpoints so the markers match the amber target.
+  hint: Marker 0 belongs at (−1.5, −0.5) and marker 4 at (1.5, 1.5).
+  start:
+    x: 0
+    y: 0
+  end:
+    x: 4
+    y: 0
+  target:
+    a:
+      x: -1.5
+      y: -0.5
+    b:
+      x: 1.5
+      y: 1.5
+  explanation: The rule is T(n) = (−1.5, −0.5) + n·(0.75, 0.5). It combines a shift with a shorter, tilted step — a shear plus a scale.
