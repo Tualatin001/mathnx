@@ -901,10 +901,31 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
     });
 
     let mode_submit = mode.clone();
+    let mode_advance = mode.clone();
     let submit = {
         move || {
             if checking() || summary.read().is_some() {
                 return;
+            }
+            // Once a task is solved, Enter / Check advances instead of
+            // re-submitting the old task id (which the server has already
+            // replaced with the next task -> HTTP 409).
+            let fb_now = feedback.read().clone();
+            if let Some(fb_now) = fb_now {
+                if fb_now.correct {
+                    if fb_now.finished {
+                        if let Some(sid) = session_id.read().clone() {
+                            finish_blitz(ctx, mode_advance.clone(), sid, summary, submitting);
+                        }
+                    } else if let Some(nt) = fb_now.next_task.clone() {
+                        let fl = field_labels(&nt);
+                        inputs.set(vec![String::new(); fl.len()]);
+                        feedback.set(None);
+                        hint_open.set(false);
+                        task.set(Some(nt));
+                    }
+                    return;
+                }
             }
             let Some(t) = task.read().clone() else {
                 return;
@@ -1089,6 +1110,7 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
     let labels = field_labels(&t);
     let vals = inputs();
     let fb = feedback();
+    let fb_correct = fb.as_ref().map(|f| f.correct).unwrap_or(false);
     let st = stats();
     let rem = remaining().max(0.0);
     let clock = format!("{:02}:{:02}", rem as u32 / 60, rem as u32 % 60);
@@ -1218,6 +1240,7 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
                                                             input {
                                                                 class: "blitz-input ans-cell blitz-field-input",
                                                                 r#type: "text",
+                                                                disabled: fb_correct,
                                                                 inputmode: "decimal",
                                                                 autocomplete: "off",
                                                                 ondragover: move |e| { e.prevent_default(); },
@@ -1268,6 +1291,7 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
                                                                 input {
                                                                     class: "blitz-input ans-cell blitz-field-input",
                                                                     r#type: "text",
+                                                                    disabled: fb_correct,
                                                                     inputmode: "decimal",
                                                                     autocomplete: "off",
                                                                     aria_label: "{aria}",
@@ -1313,6 +1337,7 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
                                                 input {
                                                     class: "answer-input blitz-field-input",
                                                     r#type: "text",
+                                                    disabled: fb_correct,
                                                     inputmode: "decimal",
                                                     autocomplete: "off",
                                                     aria_label: "{aria}",
@@ -1390,11 +1415,11 @@ pub fn BlitzRunnerView(mode: String, duration: u32, #[props(default)] run: Strin
                         }
                         if !is_multi {
                             div { class: "answer-row-action",
-                                button { class: "btn btn-primary check-btn", disabled: checking(), onclick: { let s = submit_btn.clone(); move |_| (s.borrow_mut())() }, "Check" }
+                                button { class: "btn btn-primary check-btn", disabled: checking() || fb_correct, onclick: { let s = submit_btn.clone(); move |_| (s.borrow_mut())() }, "Check" }
                             }
                         } else {
                             div { class: "answer-row-action",
-                                button { class: "btn btn-primary check-btn", disabled: checking(), onclick: { let s = submit_btn.clone(); move |_| (s.borrow_mut())() }, "Check all" }
+                                button { class: "btn btn-primary check-btn", disabled: checking() || fb_correct, onclick: { let s = submit_btn.clone(); move |_| (s.borrow_mut())() }, "Check all" }
                             }
                         }
                         div { class: "quiet-row",
