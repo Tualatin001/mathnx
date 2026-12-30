@@ -36,6 +36,7 @@ fn symbol(cmd: &str) -> Option<&'static str> {
         "to" | "rightarrow" => "→",
         "leftarrow" | "gets" => "←",
         "leftrightarrow" => "↔",
+        "Longleftrightarrow" | "longleftrightarrow" => "&lt;-&gt;",
         "Rightarrow" | "implies" => "⇒",
         "Leftarrow" => "⇐",
         "iff" | "Leftrightarrow" => "⇔",
@@ -1035,6 +1036,13 @@ mod tests {
         assert!(html.contains("tex-display"));
         assert!(html.contains("tex-frac"));
         assert!(!html.contains("\\begin"));
+    }
+
+    #[test]
+    fn long_left_right_arrow_renders_as_ascii_arrow() {
+        let html = render_math(r"\det A = 0 \;\Longleftrightarrow\; x");
+        assert!(html.contains("&lt;-&gt;"));
+        assert!(!html.contains("Longleftrightarrow"));
     }
 
     #[test]

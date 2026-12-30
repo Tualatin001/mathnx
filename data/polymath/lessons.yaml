@@ -117,7 +117,7 @@ lessons:
   - type: choice
     panel:
       label: Zero area
-      formula: \det A = 0 \;\Longleftrightarrow\; \text{columns are linearly dependent}
+      formula: \det A = 0 \;\text{<->}\; \text{columns are linearly dependent}
       caption: A map that collapses area loses a dimension and cannot be undone.
     title: When a map collapses
     question: A linear map has $\det A=0$. What must be true?

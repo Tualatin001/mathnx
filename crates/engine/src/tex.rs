@@ -351,6 +351,7 @@ impl Parser {
             "to" | "rightarrow" => "→".to_string(),
             "leftarrow" | "gets" => "←".to_string(),
             "leftrightarrow" => "↔".to_string(),
+            "Longleftrightarrow" | "longleftrightarrow" => "<->".to_string(),
             "Rightarrow" | "implies" => "⇒".to_string(),
             "Leftarrow" => "⇐".to_string(),
             "Leftrightarrow" | "iff" => "⇔".to_string(),
