@@ -1,5 +1,5 @@
 # Periodic table reference data — all 118 elements with source metadata.
-schema: lattice.polymath.elements
+schema: mathnx.polymath.elements
 version: 1
 meta:
   title: Periodic table reference data (118 elements)

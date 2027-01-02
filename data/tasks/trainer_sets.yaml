@@ -1,5 +1,5 @@
 # Hand-authored YAML task sets for the four visual training grounds.
-schema: lattice.tasks.trainer_sets
+schema: mathnx.tasks.trainer_sets
 version: 1
 sets:
   forge:

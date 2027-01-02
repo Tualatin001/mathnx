@@ -1,0 +1,27 @@
+[package]
+name = "mathnx-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MathNX Dioxus 0.6 web application (MathNX UI): pure Rust + YAML + WebAssembly."
+
+[[bin]]
+name = "mathnx-web"
+path = "src/main.rs"
+
+[dependencies]
+mathnx-content = { path = "../content" }
+mathnx-runtime = { path = "../runtime" }
+mathnx-viz = { path = "../viz" }
+mathnx-sim = { path = "../sim" }
+mathnx-gfx = { path = "../gfx" }
+dioxus = { workspace = true, features = ["web"] }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+js-sys = { workspace = true }
+gloo-net = { workspace = true }
+gloo-timers = { workspace = true }
+serde = { workspace = true }
+serde_yaml_ng = { workspace = true }
+serde_json = { workspace = true }
+web-sys = { workspace = true, features = ["Window", "Storage", "StorageEvent", "Location", "Document", "Element", "HtmlElement", "EventTarget", "Event", "KeyboardEvent", "Performance", "DomTokenList", "Navigator", "Clipboard", "NodeList", "HtmlCanvasElement", "CanvasRenderingContext2d", "CanvasGradient", "ImageData", "TextMetrics"] }

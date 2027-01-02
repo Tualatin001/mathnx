@@ -1,19 +1,15 @@
 #![allow(clippy::all)]
-//! Pure-Rust STEM simulation core, adapted from the KINETICA project
-//! (MIT licensed, see LICENSE-KINETICA). All 21 computational-physics models
-//! run deterministically in native Rust and WebAssembly without JavaScript.
+//! MathNX pure-Rust simulation core: 18 KINETICA computational-physics models
+//! (MIT licensed, see LICENSE-KINETICA) plus two MathViz world simulations
+//! (lattice explorer and Prisoner's Kaleidoscope). All 20 models run
+//! deterministically in native Rust with no browser or script runtime.
 mod catalog;
-mod engine3d;
-pub mod gfx;
-mod models;
-
-pub mod runtime;
+pub mod models;
 
 pub use catalog::{ActionDef, ModelMeta, ParamDef, PresetDef};
-pub use gfx::{Col, Painter};
-pub use runtime::{World, WorldError, WorldStats, ABI_VERSION};
+pub use models::{Metric, Sim};
 
-use gfx::*;
+use mathnx_gfx::*;
 
 pub const SCOPE_CAP: usize = 220;
 
@@ -54,6 +50,10 @@ pub fn catalog() -> Vec<ModelMeta> {
     catalog::catalog()
 }
 
+pub fn catalog_yaml() -> String {
+    catalog::catalog_yaml()
+}
+
 pub fn catalog_json() -> String {
     catalog::catalog_json()
 }
@@ -66,7 +66,7 @@ pub fn model_at(index: usize) -> Option<ModelMeta> {
     catalog::catalog().into_iter().nth(index)
 }
 
-fn draw_scope_panel(
+pub fn draw_scope_panel(
     p: &mut Painter,
     hist: &[std::collections::VecDeque<f64>],
     scope_lo: &mut f64,

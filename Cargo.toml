@@ -1,23 +1,48 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/engine",
-  "crates/core",
+  "crates/math",
+  "crates/gfx",
   "crates/sim",
-  "crates/cli",
-  "crates/server",
-  "crates/web",
+  "crates/viz",
+  "crates/scene",
+  "crates/runtime",
+  "crates/app",
+  "crates/native",
+  "crates/content",
+  "crates/desktop",
   "xtask",
 ]
+exclude = ["vendor/egui"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.7.0"
 edition = "2021"
+license = "MIT"
 
 [workspace.dependencies]
+# Core data / content
 serde = { version = "1", features = ["derive"] }
-serde_yaml_ng = "0.10"
+serde_yaml_ng = "=0.10.0"
 serde_json = "1"
+# Web / Dioxus runtime (exact pins; wasm-bindgen must match Cargo.lock + xtask)
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "=0.4.80"
+web-sys = "=0.3.107"
+js-sys = "=0.3.107"
+dioxus = "=0.6.3"
+gloo-net = { version = "=0.6.0", default-features = false, features = ["http"] }
+gloo-timers = { version = "=0.3.0", features = ["futures"] }
+# Math kernels (MathViz core)
+rustfft = "=6.4.1"
+frfft1d = "=0.4.0"
+num-bigint = "=0.4.8"
+num-integer = "=0.1.47"
+num-traits = "=0.2.19"
+# Native server
+axum = "=0.8.9"
+tokio = { version = "=1.54.2", features = ["rt-multi-thread", "macros", "net", "fs", "time", "sync"] }
+mime_guess = "=2.0.5"
 
 [profile.release]
 opt-level = "s"

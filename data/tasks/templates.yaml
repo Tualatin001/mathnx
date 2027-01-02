@@ -1,6 +1,6 @@
 # Procedural task templates — YAML task sets with variables, expressions, hints,
-# mistake-specific diagnosis and worked solutions. Evaluated by lattice-core.
-schema: lattice.tasks.templates
+# mistake-specific diagnosis and worked solutions. Evaluated by mathnx-core.
+schema: mathnx.tasks.templates
 version: 1
 templates:
   # ── Limits ────────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 # Polymath worlds — seven disciplines. Canonical YAML for the Rust + Dioxus edition.
-schema: lattice.polymath.worlds
+schema: mathnx.polymath.worlds
 version: 1
 worlds:
 - id: math

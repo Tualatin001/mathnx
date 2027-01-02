@@ -1,5 +1,5 @@
 # Graph Studio / Library presets.
-schema: lattice.presets
+schema: mathnx.presets
 version: 1
 presets:
 - id: orbit

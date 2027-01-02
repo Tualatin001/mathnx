@@ -1,5 +1,5 @@
 # Cross-disciplinary Polymath constellations.
-schema: lattice.polymath.paths
+schema: mathnx.polymath.paths
 version: 1
 paths:
 - id: shape-of-change

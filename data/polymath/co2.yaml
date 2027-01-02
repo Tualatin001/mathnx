@@ -1,5 +1,5 @@
 # NOAA Mauna Loa annual mean CO₂ observations, 1959-2025, with metadata.
-schema: lattice.polymath.co2
+schema: mathnx.polymath.co2
 version: 1
 meta:
   title: Atmospheric CO₂ at Mauna Loa Observatory — annual means

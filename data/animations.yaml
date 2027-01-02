@@ -1,5 +1,5 @@
 # Animated explanation registry (14).
-schema: lattice.animations
+schema: mathnx.animations
 version: 1
 animations:
 - id: limit-approach

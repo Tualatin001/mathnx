@@ -1,5 +1,5 @@
 # Exam Hall — 7 papers / 56 questions with hints, solutions, suggestions, formula sheets.
-schema: lattice.exams
+schema: mathnx.exams
 version: 1
 exams:
 - id: linear-algebra-midterm
@@ -819,9 +819,9 @@ exams:
 - id: labs-checkpoint
   title: Trig, Complex & Geometry Checkpoint
   subtitle: Trigonometry · complex numbers · quaternions · geometry · graphs
-  description: 'A cross-lab checkpoint matching the five Lattice labs: identity and equation fluency, complex powers and roots
+  description: 'A cross-lab checkpoint matching the five MathNX labs: identity and equation fluency, complex powers and roots
     of unity, the quaternion rotation angle, circumcircles and plane distances, and Euler''s formula with components.'
-  source: Original paper aligned with the five Lattice labs (trig, complex, quaternion, geometry, graphs)
+  source: Original paper aligned with the five MathNX labs (trig, complex, quaternion, geometry, graphs)
   duration_minutes: 30
   difficulty: Core
   accent: '#8B5CF6'

@@ -1,14 +1,14 @@
-# Lattice (Rust + Dioxus) — application config.
-schema: lattice.config.app
+# MathNX (Rust + Dioxus) — application config.
+schema: mathnx.config.app
 version: 1
 app:
-  name: Lattice
+  name: MathNX
   tagline: "See the math. Then solve it."
   edition: "Rust + Dioxus"
   version: "0.5.0"
   subtitle: "Pure Rust math studio, trainer, calculus, labs, exams, Polymath STEM studio & simulations"
 save:
-  key: lattice.rs.save.v1
+  key: mathnx.rs.save.v1
   format: yaml
   autosave_ms: 300
   server_sync: true

@@ -1,0 +1,39 @@
+title: "Mind — completion trajectories"
+default_prompt: intelligence_is
+prompts:
+  - { id: intelligence_is, label: "Intelligence is …", start: "Intelligence is ", file: "intelligence_is.json" }
+  - { id: when, label: "When …", start: "When ", file: "when.json" }
+  - { id: chatgpt_is, label: "Chatgpt is …", start: "Chatgpt is ", file: "chatgpt_is.json" }
+  - { id: best_thing_about_ai_is, label: "The best thing about AI is its ability to …", start: "The best thing about AI is its ability to ", file: "best_thing_about_ai_is.json" }
+  - { id: santiago_ortiz_is, label: "Santiago Ortiz is …", start: "Santiago Ortiz is ", file: "santiago_ortiz_is.json" }
+  - { id: my_dream, label: "My dream …", start: "My dream ", file: "my_dream.json" }
+  - { id: tell_me_a_story, label: "Tell me a story: …", start: "Tell me a story: ", file: "tell_me_a_story.json" }
+  - { id: erp, label: "ERP c'est …", start: "ERP c'est ", file: "erp.json" }
+labels:
+  semantic_space: Semantic space (3D PCA)
+  tree_view: Completion tree
+  temperature: Temperature
+  info: Info
+  close: Close
+  hover_hint: Hover a node in either view to highlight its trajectory
+  cube_hint: Drag to rotate · scroll to zoom · double-click to reset
+  tree_hint: Drag to pan · scroll to zoom · hover/click a node
+  sample_label: Sampled continuation
+  help_title: Look into the machine's mind
+help:
+  - heading: The data
+    paragraphs:
+      - "Using the ChatGPT API, the same completion prompt was run hundreds of times at a high temperature (1.6) for diverse responses. Given a text, a language model assigns a probability for the next word (token) and repeats this process until a completion is produced."
+      - "Every collected completion and every word-prefix of those completions is a node in the tree."
+  - heading: Semantic space (behind)
+    paragraphs:
+      - "Each text has an embedding: a position in a 1536-dimensional space (s²₁₅₃₆). For each response there is a trajectory through that space, one point per word sub-sequence: 'Intelligence is ' → 'Intelligence is the' → 'Intelligence is the ability' → … → the full completion."
+      - "The 1536 dimensions are compressed to a viewable s²₃ using Principal Component Analysis, which finds the most important linear directions in the data. The cube shows the same tree of trajectories projected into that 3D space."
+  - heading: The tree visualization
+    paragraphs:
+      - "The right view visualizes all collected completions as a prefix tree. It also represents the approximate probability of a word following a text (a small sample is a good approximation only for the first levels)."
+      - "Hovering a word selects that sub-sequence. In the cube, the trajectory from the prompt to all completions starting with that sub-sequence is highlighted, and a completion is sampled after it. Drag to rotate the cube, scroll to zoom, and use the temperature slider to make the sampled continuation more conservative or more diverse."
+  - heading: Controls
+    paragraphs:
+      - "Choose a prompt from the menu. Both views are linked: hover or click a node in the completion tree to highlight the corresponding points and trajectory in the 3D semantic cube, and hover a point in the cube to update the tree."
+      - "The temperature slider changes how strongly a node's children are weighted by their subtree sizes when sampling a continuation."

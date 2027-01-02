@@ -1,0 +1,53 @@
+title: Sum of two complex exponentials
+colors:
+  a: "#3dfe00"
+  b: "#fe3d00"
+  sum: "#ffffff"
+  grid: "#334155"
+  background_top: "#07111f"
+  background_bottom: "#0f172a"
+defaults:
+  freq_a: 5
+  amp_a: 1.0
+  phase_a: 0.0
+  freq_b: -5
+  amp_b: 1.0
+  phase_b: 0.0
+  show_b: true
+  show_sum: false
+  playback_speed: 1.0
+  speed_a: 1.0
+  speed_b: 1.0
+samples: 1000
+periodicity_note: If all frequencies of a signal have a least common denominator (LCD), this LCD is called the fundamental frequency. The frequencies can then be expressed as integer multiples of the LCD. Signals with such a fundamental frequency are periodic; the period length is the inverse of the fundamental. For such signals the timeline can be thought of as being folded into a circle with a circumference equal to the period length.
+controls:
+  oscillation_a: Oscillation A
+  oscillation_b: Oscillation B
+  enable: Enable
+  conjugate: Conjugate of A
+  same_as_a: Same as A
+  sum: Sum
+  show_sum: Show Sum
+  hide_parts: Hide individuals
+  periodicity: Periodicity
+  single_period: Show only one period
+  wrap_axis: Wrap time axis
+  play: Play
+  animate_phase: Animate Phase
+  playback_speed: Playback speed
+  speed_a: propagation speed A
+  speed_b: propagation speed B
+  more: More
+  show_grid: Show Grid
+  explanation: Explanation
+  frequency: Frequency
+  amplitude: Amplitude
+  phase: Phase
+explanation:
+  - Explore how two complex waves or oscillations interfere constructively or destructively. Use the controls to set frequency, amplitude and phase. Enable both waves or only one, and show or hide the sum.
+  - If one wave has the opposite (negative) frequency of the other, their sum oscillates in only one direction because the opposite direction is cancelled by destructive interference. The difference between their phases determines the direction of that interference; changing the phase of only one wave rotates the sum.
+  - If neither frequency nor amplitude of the two waves matches, their sum can look quite wild. Try enabling only the sum and hiding the two individual waves for a clearer view.
+  - Drag to orbit the 3D view, scroll or pinch to zoom, and double-click to reset the camera.
+footer:
+  label: More educational tools
+  url: "https://tools.laszlokorte.de"

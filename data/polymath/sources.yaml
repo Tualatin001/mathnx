@@ -1,5 +1,5 @@
 # Provenance, dataset credits and learning-design notes.
-schema: lattice.polymath.sources
+schema: mathnx.polymath.sources
 version: 1
 sources:
 - group: Real-world datasets used in the simulations
@@ -26,12 +26,12 @@ sources:
     note: Inspiration for manipulable variables, live readouts and quick what-if experimentation inside every scene.
 - group: Original project assets reused
   items:
-  - title: Lattice project fonts
+  - title: MathNX project fonts
     url: ../README.md
     note: Self-hosted Fraunces, Manrope and JetBrains Mono (SIL OFL) reused from the repository’s assets/fonts.
   - title: Rust TeX-subset renderer
     url: ../crates/engine/src/tex_html.rs
-    note: The compact TeX-subset to HTML/matrix-grid renderer is implemented in pure Rust in lattice-engine and shared by lessons, exams, labs and scenes.
+    note: The compact TeX-subset to HTML/matrix-grid renderer is implemented in pure Rust in mathnx-content and shared by lessons, exams, labs and scenes.
 learning_notes:
 - label: Active first
   text: Every exploration asks you to predict, adjust or build before the explanation arrives.

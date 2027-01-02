@@ -1,5 +1,5 @@
 # Seven-unit calculus course: tight unit sheets, animations, deep-dive links.
-schema: lattice.courses.calculus
+schema: mathnx.courses.calculus
 version: 1
 units:
 - id: limits

@@ -4,7 +4,7 @@ topic: mixed
 level: 2
 count: 3
 seed: hello
-source: yaml-api:lattice-core::quiz
+source: yaml-api:mathnx-core::quiz
 tasks:
   - id: calc-series-geom#463132
     type: numeric

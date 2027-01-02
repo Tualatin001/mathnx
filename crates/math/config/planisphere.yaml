@@ -1,0 +1,72 @@
+title: Planisphere
+observer_heading: Observer
+display_heading: Display
+date_time_label: Date & time
+now_button: Now
+locale_prefix: en-US
+latitude_label: Latitude (deg)
+locate_button: Locate
+interactive_disk_label: Interactive disk
+sky_chart_tab: Sky chart
+stories_tab: Stories
+magnitude_label: Magnitude limit
+night_vision_label: Night vision (red)
+download_pdf_button: Download PDF
+pdf_note: Print your foldable paper planisphere — timeless, monthly & stories disks, plus an optional specific-day sky.
+recommendations_note: Recommendations suit 10×50 binoculars or a 114 mm+ telescope.
+footer_prefix: created by Santiago Ortiz
+step_hour_minus: "-1h"
+step_hour_plus: "+1h"
+step_day_plus: "+1d"
+play: Play
+pause: Pause
+reset_view: "Double-click or press R to reset the view"
+default_latitude: 38.8
+default_longitude: 0.0
+default_magnitude_limit: 8.0
+min_zoom: 0.85
+max_zoom: 28.0
+latitude_min: -90.0
+latitude_max: 90.0
+pdf_dialog:
+  title: Download Printable PDF
+  included_label: Included in every PDF
+  included_items:
+    - Timeless planisphere disk for your latitude
+    - Monthly sky disk with Sun, Moon and planets
+    - Optional specific-day disk with full solar system
+  add_day_title: Add specific day disk
+  add_day_pill: "+1 page"
+  add_day_desc: Sun, Moon, all planets, Pluto, Lunar Nodes, retrogrades & Sky Card.
+  date_label: Date (1800–2050)
+  time_label: Time
+  latitude_label: Latitude (deg)
+  message_label: Message on the print (optional)
+  download_button: Download!
+  cancel_button: Cancel
+  note: The PDF is generated entirely in Rust as a printable light-theme planisphere sheet.
+inspector:
+  hover_hint: Hover an object for details
+  constellation: Constellation
+  star: Star
+  deep_sky: Deep-Sky Object
+  planet: Planet
+  moon: Moon
+  sun: Sun
+  lunar_node: Lunar Node
+  magnitude: Magnitude
+  distance: Distance
+  phase: Phase
+  illumination: Illumination
+  retrograde: Retrograde
+  story: Story
+  year: Year
+  relations: Relations
+  ra_dec: RA / Dec
+  lst: LST
+  stories_hint: Hover a constellation to read its story and myth relations
+stories:
+  N: North
+  E: East
+  S: South
+  W: West

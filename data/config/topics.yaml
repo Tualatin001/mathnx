@@ -1,5 +1,5 @@
 # Topic registry — mirrors the web app topics + generator counts.
-schema: lattice.topics
+schema: mathnx.topics
 version: 1
 counts:
   procedural: 147

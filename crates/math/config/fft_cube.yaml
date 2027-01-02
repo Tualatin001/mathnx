@@ -1,0 +1,72 @@
+samples_log: 10
+default_shape: rect
+shapes:
+  - { id: constant, kind: constant }
+  - { id: dirac, kind: dirac }
+  - { id: dirac_pair, kind: dirac_pair }
+  - { id: cos, kind: cos }
+  - { id: rect, kind: rect }
+  - { id: sinc, kind: sinc }
+  - { id: gauss, kind: gauss }
+  - { id: sha, kind: sha }
+  - { id: saw, kind: saw }
+  - { id: tri, kind: tri }
+  - { id: exp, kind: exp }
+  - { id: couchy, kind: couchy }
+  - { id: chirp, kind: chirp }
+  - { id: phimod, kind: phimod }
+transform_pairs:
+  constant: dirac
+  dirac: constant
+  dirac_pair: cos
+  cos: dirac_pair
+  gauss: gauss
+  sha: sha
+  exp: couchy
+  couchy: exp
+defaults:
+  amplitude: 1.0
+  time_stretch: 0.0
+  time_shift: 0.0
+  phase: 0.0
+  freq: 0.0
+  fraction: 0.0
+  short_time_ratio: 0.0
+  circular: false
+color_theme:
+  background_top: "#effbff"
+  background_bottom: "#cff9ff"
+  faces:
+    front: "#22d3ee"
+    right: "#22c55e"
+    back: "#e879f9"
+    left: "#ef4444"
+    top: "#60a5fa"
+    bottom: "#94a3b8"
+  curves:
+    time: "#0891b2"
+    spectrum: "#16a34a"
+    time_neg: "#c026d3"
+    spectrum_neg: "#dc2626"
+    fractional: "#2563eb"
+  side_labels:
+    front: "f(t)"
+    right: "F(ω)"
+    back: "f(-t)"
+    left: "F(-ω)"
+title: Fractional Discrete Fourier Transform
+demo_note: Demo Mode hides the controls and shows only the visualization. Press Escape to exit.
+intro:
+  - heading: Fourier Transform Cube
+    paragraphs:
+      - "The goal of this tool is to build an intuitive and interactive understanding of the properties of the Fourier Transform. The Fourier transform analyses complex signals such as audio waves by decomposing them into simpler parts."
+      - "The four sides of the cube show the same signal from four perspectives. The Fourier transform is a 4-cyclic operation: after applying it 4 times it yields the original signal again."
+      - "The top face shows a fractional Fourier transform which interpolates between all four perspectives. Move the Fractional DFT slider to watch the time-domain signal morph into the frequency-domain representation."
+      - "Each curve shows the complex-valued signal at every sample: the horizontal-ish axes show the real and imaginary parts, while the depth axis indexes time or frequency samples t in [-4.3, 4.3]. The coloured shadows are projections onto the cube walls."
+  - heading: Cyclic axis & short-time DFT
+    paragraphs:
+      - "Enable Cyclic axis to wrap the time/frequency axis into a circle. Signals with a common fundamental frequency are periodic, so their timeline can be folded into a ring."
+      - "Short-Time DFT applies Gaussian-windowed FFTs at 11 different window sizes. Zoom close to the cube to focus on an individual side and see the wavelet tiles on the cube floor; Sync to cam links the controls to the camera rotation."
+  - heading: Custom signals & microphone
+    paragraphs:
+      - "Choose custom in the shape menu to paint your own complex waveform in the recorder pad. Hold the right mouse button while drawing to use a square-root response for finer control near zero. You can also record live audio from your microphone."

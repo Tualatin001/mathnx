@@ -16,9 +16,9 @@
 //!     wanes (bars, point bars, the delta front),
 //!   · uplift, rain discharge and hillslope talus relaxation keep relief alive,
 //!   · R = height, G = discharge, B = fresh sediment feed the terrain shader.
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
 use std::f64::consts::TAU;
 
 const NX: usize = 128;

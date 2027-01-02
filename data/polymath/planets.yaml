@@ -1,5 +1,5 @@
 # Solar-system planets — NASA NSSDCA planetary fact sheet with metadata.
-schema: lattice.polymath.planets
+schema: mathnx.polymath.planets
 version: 1
 meta:
   title: Solar system planets — orbital & physical facts

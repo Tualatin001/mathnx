@@ -1,0 +1,101 @@
+title: Math Visualizations
+tagline: Twelve interactive mathematical playgrounds, all reimplemented in Rust + Dioxus.
+apps:
+  - id: fft2d
+    short: 2D FFT
+    title: 2D Inverse Fourier Transform Playground
+    source: 2dfft
+    icon: "⌁"
+    accent: "#38bdf8"
+    description: Paint on a 2D frequency mask and watch the inverse FFT image update in real time.
+  - id: complex_exp
+    short: Complex Sum
+    title: Sum of Two Complex Exponentials
+    source: complex-exp-sum
+    icon: "∿"
+    accent: "#4ade80"
+    description: Explore constructive and destructive interference between two 3D complex oscillations.
+  - id: gaussian
+    short: Gaussian
+    title: Gaussian Estimator
+    source: gaussian-estimator
+    icon: "◯"
+    accent: "#a78bfa"
+    description: Place sample points and estimate mean, covariance, eigenvectors and the fitted 2D Gaussian.
+  - id: matrix
+    short: Matrix
+    title: Matrix Multiplication
+    source: matrix-multiplication
+    icon: "▦"
+    accent: "#f59e0b"
+    description: Step through matrix multiplication, with complex numbers and shareable matrix links.
+  - id: quad_ellipse
+    short: Quad → Ellipse
+    title: Convex Quadrilateral to Ellipse
+    source: quad-ellipse
+    icon: "⬭"
+    accent: "#22d3ee"
+    description: Drag the corners of a convex quadrilateral and inspect its unique inscribed ellipse.
+  - id: sieve
+    short: Quadratic Sieve
+    title: Quadratic Sieve
+    source: quadratic-sieve
+    icon: "∑"
+    accent: "#f472b6"
+    description: A live visualization of the quadratic sieve integer factorization algorithm.
+  - id: fft_cube
+    short: Fourier Cube
+    title: Fractional Discrete Fourier Transform
+    source: svelte-rust-fft
+    icon: "◫"
+    accent: "#60a5fa"
+    description: A Fourier transform cube with fractional DFT, short-time DFT, custom waveforms and microphone input.
+  - id: sevensets
+    short: 7-Set Venn
+    title: 7 Sets Venn Diagram
+    source: moebio.com/research/sevensets
+    icon: "⬢"
+    accent: "#f43f5e"
+    description: A two-sided seven-set Venn mandala — drag to flip it, hover to decode 128 colour mixtures.
+  - id: float_exposed
+    short: Float Exposed
+    title: Float Exposed
+    source: float.exposed
+    icon: "±"
+    accent: "#0ea5e9"
+    description: Explore IEEE-754 half, bfloat, float and double bit patterns, exact values, deltas and %a forms.
+  - id: planisphere
+    short: Planisphere
+    title: Planisphere
+    source: moebio.com/planisphere
+    icon: "✷"
+    accent: "#818cf8"
+    description: An interactive rotating star chart with constellations, deep sky objects, Moon, planets, stories and a printable PDF.
+  - id: mind
+    short: Mind
+    title: Mind — completion trajectories
+    source: moebio.com/mind
+    icon: "◇"
+    accent: "#22c55e"
+    description: Look into a language model's completion tree and its PCA semantic space; hover nodes to trace trajectories.
+  - id: attention
+    short: Attention
+    title: Attention
+    source: moebio.com/attention
+    icon: "⇄"
+    accent: "#eab308"
+    description: Visualize transformer attention between words as weighted arcs, an adjacency matrix or a text heatmap.
+  - id: lattices
+    short: Lattices
+    title: Lattices
+    source: github.com/dirkbrockmann/lattices
+    icon: "⌗"
+    accent: "#14b8a6"
+    description: Explore square, simple and hexagonal lattices with periodic or Dirichlet boundaries, n4/n8 neighbourhoods, cells and interior points.
+  - id: prisoners_kaleidoscope
+    short: Kaleidoscope
+    title: The Prisoner's Kaleidoscope
+    source: complexity-explorables.org
+    icon: "◉"
+    accent: "#f97316"
+    description: The prisoner's dilemma on a square or hexagonal lattice — payoff sliders, transition colours and evolving patterns.

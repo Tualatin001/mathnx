@@ -1,0 +1,14 @@
+pub mod attention;
+pub mod complex_exp;
+pub mod fft2d;
+pub mod fft_cube;
+pub mod float_exposed;
+pub mod gaussian;
+pub mod lattices;
+pub mod matrix_mul;
+pub mod mind;
+pub mod planisphere;
+pub mod prisoners_kaleidoscope;
+pub mod quad_ellipse;
+pub mod quadratic_sieve;
+pub mod sevensets;

@@ -13,9 +13,9 @@
 //! CFL numbers. This 2D adaptation keeps the complete plug-in pipeline:
 //! APIC particle→face transfer, free-surface pressure solve, FLIP/PIC blend,
 //! affine velocity-gradient reload, and a configurable spatiotemporal jitter.
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
 
 const NX: usize = 64;
 const NY: usize = 40;
@@ -180,6 +180,33 @@ impl StFlip {
         }
     }
 
+    fn stir_pointer(&mut self, input: &Input, w: f64, h: f64, dt_frame: f64) {
+        if !input.down || dt_frame <= 1e-5 {
+            return;
+        }
+        let (tx, ty, tw, th) = Self::tank_rect(w, h);
+        let mx = (input.x - tx) / tw * W_DOM;
+        let my = (1.0 - (input.y - ty) / th) * H_DOM;
+        let radius = 0.14;
+        let r2 = radius * radius;
+        let pvx = (input.dx / tw * W_DOM / dt_frame).clamp(-5.0, 5.0);
+        let pvy = (-input.dy / th * H_DOM / dt_frame).clamp(-5.0, 5.0);
+        for k in 0..NP {
+            let dx = self.px[k] - mx;
+            let dy = self.py[k] - my;
+            let d2 = dx * dx + dy * dy;
+            if d2 < r2 {
+                let fall = 1.0 - d2 / r2;
+                self.vx[k] += (pvx * 0.65 - dy * 4.0) * fall * 0.5;
+                self.vy[k] += (pvy * 0.65 + dx * 4.0) * fall * 0.5;
+            }
+        }
+    }
+
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        self.stir_pointer(input, w, h, 1.0 / 60.0);
+    }
+
     fn simulate(&mut self, dt_frame: f64, input: &Input, w: f64, h: f64) {
         let dt = (dt_frame.clamp(0.0, 0.0334) + 1e-4) * self.step_scale;
         if dt <= 1e-6 {
@@ -187,25 +214,7 @@ impl StFlip {
         }
         let g = 9.8 * self.gravity;
         // pointer stirring in physical tank coordinates
-        let (tx, ty, tw, th) = Self::tank_rect(w, h);
-        if input.down && dt_frame > 1e-5 {
-            let mx = (input.x - tx) / tw * W_DOM;
-            let my = (1.0 - (input.y - ty) / th) * H_DOM;
-            let radius = 0.14;
-            let r2 = radius * radius;
-            let pvx = (input.dx / tw * W_DOM / dt_frame).clamp(-5.0, 5.0);
-            let pvy = (-input.dy / th * H_DOM / dt_frame).clamp(-5.0, 5.0);
-            for k in 0..NP {
-                let dx = self.px[k] - mx;
-                let dy = self.py[k] - my;
-                let d2 = dx * dx + dy * dy;
-                if d2 < r2 {
-                    let fall = 1.0 - d2 / r2;
-                    self.vx[k] += (pvx * 0.65 - dy * 4.0) * fall * 0.5;
-                    self.vy[k] += (pvy * 0.65 + dx * 4.0) * fall * 0.5;
-                }
-            }
-        }
+        self.stir_pointer(input, w, h, dt_frame);
         // ── 1 · Unload: particle → MAC faces (spatiotemporal 4D sample) ──
         self.u_acc.fill(0.0);
         self.u_w.fill(0.0);

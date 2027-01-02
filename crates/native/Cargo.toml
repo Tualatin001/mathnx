@@ -1,0 +1,29 @@
+[package]
+name = "mathnx-native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MathNX native crate: headless CLI, axum YAML/static server and C ABI surface."
+
+[lib]
+name = "mathnx_native"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "mathnx"
+path = "src/bin/mathnx.rs"
+
+[[bin]]
+name = "mathnx-server"
+path = "src/bin/mathnx-server.rs"
+
+[dependencies]
+mathnx-content = { path = "../content" }
+mathnx-runtime = { path = "../runtime" }
+mathnx-sim = { path = "../sim" }
+serde = { workspace = true }
+serde_yaml_ng = { workspace = true }
+serde_json = { workspace = true }
+axum = { workspace = true }
+tokio = { workspace = true }
+mime_guess = { workspace = true }

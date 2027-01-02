@@ -1,5 +1,5 @@
 # Canonical content scope — YAML is authoritative for the Rust + Dioxus edition.
-schema: lattice.content.scope
+schema: mathnx.content.scope
 version: 1
 canonical_format: yaml
 canonical_root: data

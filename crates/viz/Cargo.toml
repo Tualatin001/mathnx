@@ -1,0 +1,9 @@
+[package]
+name = "mathnx-viz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MathNX visualization kernels: 3D cameras/projection, TeX rendering and shared paint-list shading helpers."
+
+[dependencies]
+mathnx-gfx = { path = "../gfx" }

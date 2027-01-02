@@ -1,0 +1,71 @@
+title: The Prisoner's Kaleidoscope
+subtitle: The prisoner's dilemma on a lattice
+description:
+  - On a square or hexagonal lattice, agents repeatedly play the prisoner's dilemma against their neighbours and imitate the strategy of the highest-scoring neighbour. Above the critical temptation payoff, cooperation and defection settle into a restless kaleidoscope of moving domains, filaments and chaos.
+  - Every circle is one agent. Colour tracks the current and previous strategy so you can see where defectors (black) invade cooperators (teal), and where cooperators (teal) reconquer defectors (white).
+defaults:
+  t: 1.85
+  r: 1.0
+  s: 0.0
+  p: 0.05
+  defector_concentration: 0.1
+  speed: 20.0
+  lattice: square
+  initial_condition: defector_seed
+  show_transition_states: true
+payoffs:
+  - { key: T, label: T, name: Temptation, min: 1.5, max: 2.5, step: 0.01, note: "payoff for defecting against a cooperator" }
+  - { key: R, label: R, name: Reward, min: 0.5, max: 1.0, step: 0.01, note: "reward for mutual cooperation" }
+  - { key: S, label: S, name: Sucker, min: 0.0, max: 0.1, step: 0.005, note: "sucker's payoff for cooperating with a defector" }
+  - { key: P, label: P, name: Punishment, min: 0.0, max: 0.2, step: 0.005, note: "punishment for mutual defection" }
+labels:
+  play: Play
+  pause: Pause
+  step: Step
+  reset: Reset
+  reset_params: Reset parameters
+  speed: Generations / second
+  payoffs: Payoffs
+  initial_condition: Initial condition
+  defector_concentration: Defector concentration (random start)
+  lattice: Lattice
+  show_transitions: Show transition states
+  legend: Legend
+  legend_states: Current strategy
+  legend_transitions: Previous → current
+  states:
+    C: Cooperate
+    D: Defect
+  transitions:
+    DD: "D→D"
+    CC: "C→C"
+    CD: "D→C"
+    DC: "C→D"
+  generation: Generation
+  cooperators: Cooperators
+  defectors: Defectors
+  mean_score: Mean score
+  nodes: Agents
+  hover_hint: Hover a cell for details · Space play/pause · R reset · S step
+  inspector: Agent
+  state: State
+  previous_state: Previous
+  score: Score
+  neighbors: Neighbours
+  lattice_square: Square (201 × 201)
+  lattice_hex: Hexagonal (7,651 cells)
+  initial_random: Random
+  initial_seed: Defector seed
+  lattice_square_option: Square
+  lattice_hex_option: Hexagonal
+colors:
+  D: "#000000"
+  C: "#008080"
+  CD: "#00ffff"
+  DC: "#ffffff"
+  DD: "#000000"
+  CC: "#008080"
+credits_prefix: After the Complexity Explorables piece by
+credit_name: Dirk Brockmann
+credit_url: "https://www.complexity-explorables.org/explorables/prisoners-kaleidoscope/"
+license_note: "CC BY 4.0 · original explorable & lattice library by Dirk Brockmann"

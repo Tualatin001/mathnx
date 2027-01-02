@@ -1,0 +1,16 @@
+row_limit: 7
+defaults:
+  rows_a: 4
+  columns_a: 3
+  columns_b: 4
+  grid_align: false
+  complex: false
+  complex_as_matrix: false
+intro: Below you can enter two matrices to see how they are multiplied. Use the round buttons to configure the matrix dimensions. The height of Matrix B must be equal to the width of Matrix A.
+align_help: By checking Align Matrices you can align Matrix B above the result matrix so that the resulting cells match the rows and columns of their calculation.
+transpose_help: The Result Matrix can be transposed (⬔, rows and columns swapped) by swapping Matrix A and Matrix B and transposing each of them.
+complex_help:
+  - A matrix may contain complex numbers. A complex number is just another representation of a real-valued 2×2 orthogonal matrix.
+  - So when thinking of a complex-valued matrix, instead you can think of a real-valued matrix of twice the size in both dimensions, with 2×2 neighbouring entries composing a complex number.
+  - "This also clarifies why transposition for complex-valued matrices (the hermitian) is defined as the complex conjugate of classical transposition: the complex conjugate corresponds to the transpose of the 2×2 matrix representation."
+  - Switch between the representations below and see for yourself.

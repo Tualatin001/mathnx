@@ -1,8 +1,8 @@
 //! Mechanics: a chaotic double pendulum, a 24-bob pendulum wave,
 //! and a quincunx / Galton board that grows a bell curve in real time.
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
 use std::collections::VecDeque;
 use std::f64::consts::TAU;
 
@@ -202,13 +202,12 @@ impl DoublePendulum {
         (scale, w * 0.5, h * 0.315)
     }
 
-    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+    fn pointer_grab(&mut self, input: &Input, w: f64, h: f64, dt: f64) -> bool {
         let (scale, cx, cy) = Self::view(w, h, self.length_ratio);
         let (x1, y1) = self.bob1_pos();
         let (x2, y2) = self.bob2_pos();
         let p1 = (cx + x1 * scale, cy + y1 * scale);
         let p2 = (cx + x2 * scale, cy + y2 * scale);
-
         if input.pressed && self.grab.is_none() {
             let d2 = (p2.0 - input.x).powi(2) + (p2.1 - input.y).powi(2);
             let d1 = (p1.0 - input.x).powi(2) + (p1.1 - input.y).powi(2);
@@ -226,7 +225,6 @@ impl DoublePendulum {
                 self.w2 = 0.0;
             }
         }
-
         if let Some(which) = self.grab {
             if input.down {
                 if which == 2 {
@@ -261,6 +259,17 @@ impl DoublePendulum {
                 self.grab = None;
                 self.grab_w = 0.0;
             }
+            return true;
+        }
+        false
+    }
+
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        let _ = self.pointer_grab(input, w, h, 1.0 / 60.0);
+    }
+
+    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+        if self.pointer_grab(input, w, h, dt) {
             return;
         }
         self.integrate(dt, true);
@@ -795,7 +804,7 @@ impl PendulumWave {
         }
     }
 
-    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+    fn apply_drag(&mut self, input: &Input, w: f64, h: f64) {
         self.w = w;
         self.h = h;
         if input.down && input.dx.abs() > 0.05 {
@@ -808,6 +817,14 @@ impl PendulumWave {
                 }
             }
         }
+    }
+
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        self.apply_drag(input, w, h);
+    }
+
+    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+        self.apply_drag(input, w, h);
         self.integrate(dt.clamp(0.0, 0.04), true);
     }
 
@@ -1162,6 +1179,7 @@ pub struct GaltonBoard {
     rng: Rng,
     scratch: Vec<(f64, f64)>,
     scope_v: f64,
+    drag_dist: f64,
     w: f64,
     h: f64,
 }
@@ -1185,6 +1203,7 @@ impl GaltonBoard {
             rng: Rng::new(0x6A17B0A2),
             scratch: Vec::with_capacity(160),
             scope_v: 0.0,
+            drag_dist: 0.0,
             w,
             h,
         };
@@ -1445,17 +1464,28 @@ impl GaltonBoard {
         }
     }
 
-    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
-        self.w = w;
-        self.h = h;
+    fn pointer_spawn(&mut self, input: &Input, w: f64, h: f64) {
         let lay = self.layout(w, h);
-        let dt = dt.clamp(0.0, 0.033);
-        if input.pressed
-            && input.x > lay.board_left - 20.0
+        let in_board = input.x > lay.board_left - 20.0
             && input.x < lay.board_right + 20.0
             && input.y > 64.0
-            && input.y < lay.bin_bottom_px
-        {
+            && input.y < lay.bin_bottom_px;
+        if !in_board {
+            self.drag_dist = 0.0;
+            return;
+        }
+        let moved = input.dx.abs() + input.dy.abs();
+        let spawn = input.pressed
+            || (input.down && {
+                self.drag_dist += moved;
+                if self.drag_dist > 10.0 {
+                    self.drag_dist = 0.0;
+                    true
+                } else {
+                    false
+                }
+            });
+        if spawn {
             let wx = ((input.x - lay.cx) / lay.scale).clamp(
                 -(self.rows as f64 * 0.5 + 0.35),
                 self.rows as f64 * 0.5 + 0.35,
@@ -1463,6 +1493,17 @@ impl GaltonBoard {
             let wy = ((input.y - lay.apex_y) / lay.scale).clamp(-1.45, self.bin_top_w() - 0.4);
             self.spawn_at(wx, wy);
         }
+    }
+
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        self.pointer_spawn(input, w, h);
+    }
+
+    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+        self.w = w;
+        self.h = h;
+        self.pointer_spawn(input, w, h);
+        let dt = dt.clamp(0.0, 0.033);
         // physics substeps
         let sub = 3;
         self.spawn_acc += dt * self.rate;
@@ -1576,7 +1617,7 @@ impl GaltonBoard {
                 );
             }
             p.text_tracked_rot(
-                "PLINKO LATTICE  ·  PASCAL ARRAY",
+                "PLINKO MATHNX  ·  PASCAL ARRAY",
                 left_space * 0.32,
                 (lay.apex_y + lay.bin_top_px) * 0.5 + 20.0,
                 Face::Mono,

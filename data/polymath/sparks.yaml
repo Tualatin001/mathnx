@@ -1,5 +1,5 @@
 # Daily Spark question bank — 20 interleaved retrieval questions.
-schema: lattice.polymath.sparks
+schema: mathnx.polymath.sparks
 version: 1
 sparks:
 - id: spark-secant

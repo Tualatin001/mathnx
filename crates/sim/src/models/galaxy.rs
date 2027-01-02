@@ -1,9 +1,9 @@
 //! 04 · GALAXY COLLISION — two 384-star disc galaxies on a merging encounter,
 //! integrated with a symplectic drift-kick-drift scheme and a Barnes–Hut
 //! quadtree (O(N log N)) rebuilt every substep.
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
 use std::f64::consts::TAU;
 
 const HALF: usize = 384;
@@ -370,30 +370,39 @@ impl GalaxyCollision {
         }
     }
 
+    fn pointer_kick(&mut self, input: &Input, w: f64, h: f64) {
+        if !(input.down && (input.dx != 0.0 || input.dy != 0.0)) {
+            return;
+        }
+        let (scale, cx, cy) = Self::view(w, h);
+        let wx = (input.x - cx) / scale;
+        let wy = (input.y - cy) / scale;
+        let kick_x = (input.dx / scale).clamp(-2.5, 2.5) * 0.20;
+        let kick_y = (input.dy / scale).clamp(-2.5, 2.5) * 0.20;
+        let r2 = 0.62 * 0.62;
+        for i in 0..STARS {
+            let dx = self.x[i] - wx;
+            let dy = self.y[i] - wy;
+            let d2 = dx * dx + dy * dy;
+            if d2 < r2 {
+                let fall = 1.0 - d2 / r2;
+                self.vx[i] += kick_x * fall;
+                self.vy[i] += kick_y * fall;
+            }
+        }
+    }
+
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        self.pointer_kick(input, w, h);
+        self.refresh_readouts();
+    }
+
     pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
         let dt = dt.clamp(0.0, 0.0334) * self.time_flow;
         if dt > 0.0 {
             self.advance(dt);
-            // pointer stirring: drag through the discs to perturb their orbits
-            if input.down && (input.dx != 0.0 || input.dy != 0.0) {
-                let (scale, cx, cy) = Self::view(w, h);
-                let wx = (input.x - cx) / scale;
-                let wy = (input.y - cy) / scale;
-                let kick_x = (input.dx / scale).clamp(-2.5, 2.5) * 0.20;
-                let kick_y = (input.dy / scale).clamp(-2.5, 2.5) * 0.20;
-                let r2 = 0.62 * 0.62;
-                for i in 0..STARS {
-                    let dx = self.x[i] - wx;
-                    let dy = self.y[i] - wy;
-                    let d2 = dx * dx + dy * dy;
-                    if d2 < r2 {
-                        let fall = 1.0 - d2 / r2;
-                        self.vx[i] += kick_x * fall;
-                        self.vy[i] += kick_y * fall;
-                    }
-                }
-            }
         }
+        self.pointer_kick(input, w, h);
         self.refresh_readouts();
     }
 

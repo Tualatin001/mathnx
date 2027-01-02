@@ -1,0 +1,18 @@
+initial_quad:
+  a: { x: -200, y: -200 }
+  b: { x: 200, y: -200 }
+  c: { x: 200, y: 200 }
+  d: { x: -200, y: 200 }
+clamp: 400
+view_box: "-500 -500 1000 1000"
+title: 2D Convex Quadrilateral to Ellipse Conversion
+hint: Drag the points to change the shape.
+error: Quadrilateral is not convex. Drag the vertices to create a convex shape.
+context:
+  - A 3-dimensional scene can be rendered by projecting geometry from 3D space onto a 2-dimensional plane. Proportions may be distorted in the process to achieve a perspective effect. In particular, circles are squished into ellipses when projected, but the exact relationship between a circle in 3D and the resulting projected ellipse is not straightforward.
+  - One approach is to discretize the circle into line segments and project the endpoints. But discretizing smooth shapes too early reduces image quality.
+  - "A better alternative is to project the smooth circular shape from 3D directly into a smooth 2D ellipse. Christopher Brierley Jones describes the process on his website: project the circle's bounding square, find the matrix that transforms the resulting quadrilateral into a unit square, and extract the ellipse parameters from that matrix. Every convex quadrilateral has exactly one largest ellipse that fits inside it, tangent to all four sides, and the perspective projection of the bounding square is always convex."
+  - Drag the corners above to experiment. This implementation is licensed under MIT.
+reference:
+  label: Christopher Brierley Jones — Ellipses
+  url: "http://chrisjones.id.au/Ellipses/ellipse.html"

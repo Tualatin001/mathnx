@@ -5,14 +5,14 @@ YAML in `config/` and `data/` is the canonical content source for the pure Rust 
 Every canonical file starts with an explicit envelope:
 
 ```yaml
-schema: lattice.tasks.templates
+schema: mathnx.tasks.templates
 version: 1
 ```
 
 - `schema` names the document kind (see `crates/core/src/schema.rs` and `schemas/content.schema.yaml`).
 - `version` is the schema version. Loaders reject a missing, wrong, or newer version instead of partially interpreting it.
-- Task, course, lab, exam and config loaders validate the header before deserialising (`lattice_core::schema`, `lattice_engine::exams`).
-- `lattice verify` (and `cargo test --workspace`) validates all headers, cross-references, topic counts, scope coverage, exercises and datasets in pure Rust.
+- Task, course, lab, exam and config loaders validate the header before deserialising (`mathnx_content::schema`, `mathnx_content::exams`).
+- `mathnx verify` (and `cargo test --workspace`) validates all headers, cross-references, topic counts, scope coverage, exercises and datasets in pure Rust.
 
 ## Scope
 

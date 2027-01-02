@@ -1,0 +1,29 @@
+title: Float Exposed
+description: Floating point format explorer — binary representations of half, bfloat, float and double precision numbers.
+default_format: fp32
+default_hex: "44bf9400"
+formats:
+  - { name: fp16, label: half }
+  - { name: bf16, label: bfloat }
+  - { name: fp32, label: float }
+  - { name: fp64, label: double }
+field_titles:
+  - Sign
+  - Exponent
+  - Significand
+  - Raw Hexadecimal Integer Value
+  - Raw Decimal Integer Value
+  - Hexadecimal Form ("%a")
+value_label: Value
+bit_pattern_label: Bit Pattern
+position_label: Position within Significand–Exponent Range
+base2_label: Evaluation in Base-2
+base10_label: Evaluation in Base-10
+exact_label: Exact Base-10 Value
+delta_prev_next_label: Delta to Next/Previous Representable Value
+delta_next_label: Delta to Next Representable Value
+delta_prev_label: Delta to Previous Representable Value
+credit_prefix: Copyright © 2026 –
+credit_name: Bartosz Ciechanowski
+credit_url: "https://ciechanow.ski/exposing-floating-point/"
+hint: Click any bit to toggle it · edit any field and press Enter · drag the knob across the significand–exponent chart

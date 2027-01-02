@@ -1,10 +1,10 @@
-# Lattice canonical content schemas (JSON Schema 2020-12 expressed in YAML).
+# MathNX canonical content schemas (JSON Schema 2020-12 expressed in YAML).
 # Every canonical file in data/ or config/ starts with the envelope fields
 # `schema` and `version`. Runtime loaders and the Rust CLI verifier enforce them
 # across all assets.
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: https://lattice.local/schemas/content.schema.yaml
-title: Lattice canonical YAML content
+$id: https://mathnx.local/schemas/content.schema.yaml
+title: MathNX canonical YAML content
 description: Shared envelope + task, template, course and exam shapes.
 
 $defs:
@@ -14,7 +14,7 @@ $defs:
     properties:
       schema:
         type: string
-        pattern: '^lattice\.'
+        pattern: '^mathnx\.'
       version:
         type: integer
         minimum: 1
@@ -79,7 +79,7 @@ $defs:
       - type: object
         required: [tasks]
         properties:
-          schema: { const: lattice.tasks.curated }
+          schema: { const: mathnx.tasks.curated }
           tasks: { type: array, minItems: 1, items: { $ref: '#/$defs/task' } }
 
   template_variable:
@@ -125,7 +125,7 @@ $defs:
       - type: object
         required: [schema, templates]
         properties:
-          schema: { const: lattice.tasks.templates }
+          schema: { const: mathnx.tasks.templates }
           templates: { type: array, minItems: 1, items: { $ref: '#/$defs/task_template' } }
 
   calculus_unit:
@@ -155,7 +155,7 @@ $defs:
       - type: object
         required: [schema, units, final]
         properties:
-          schema: { const: lattice.courses.calculus }
+          schema: { const: mathnx.courses.calculus }
           units: { type: array, minItems: 1, items: { $ref: '#/$defs/calculus_unit' } }
           final:
             type: object
@@ -199,7 +199,7 @@ $defs:
       - type: object
         required: [schema, groups, inline_checks]
         properties:
-          schema: { const: lattice.courses.deep_lessons }
+          schema: { const: mathnx.courses.deep_lessons }
           groups:
             type: array
             minItems: 1
@@ -264,5 +264,5 @@ $defs:
       - type: object
         required: [schema, exams]
         properties:
-          schema: { const: lattice.exams }
+          schema: { const: mathnx.exams }
           exams: { type: array, minItems: 1, items: { $ref: '#/$defs/exam' } }

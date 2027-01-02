@@ -17,9 +17,9 @@
 //! return map limits the deviatoric stretch — that is the elasto-plastic
 //! "yield" slider. Particles are splatted every frame into an RGBA8 field for
 //! the GPU `FIELD_MPM` metaball shader.
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
 use std::f64::consts::PI;
 
 const NX: usize = 56;

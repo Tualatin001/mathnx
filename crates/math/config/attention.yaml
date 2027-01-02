@@ -1,0 +1,67 @@
+title: Attention
+default_text: intro
+texts:
+  - id: intro
+    name: Introduction
+    author: Santiago Ortiz
+    description: Project motivation
+    file: intro.json
+  - id: one_hundred
+    name: "Many years later…"
+    author: Gabriel García Márquez
+    description: First paragraph of One Hundred Years of Solitude
+    file: one_hundred.json
+  - id: poem
+    name: The Road Not Taken
+    author: Robert Frost
+    description: Published in 1915
+    file: poem.json
+  - id: yesterday
+    name: Yesterday
+    author: The Beatles
+    description: Song lyrics from the classic acoustic ballad
+    file: yesterday.json
+views:
+  - id: arcs
+    name: arcs
+    description: Network of attention; top arcs represent the attention score from the word on the left to the word on the right.
+    instructions: drag horizontally, scroll wheel to zoom; press on a word to reveal the words that drive more attention
+  - id: matrix
+    name: matrix
+    description: Adjacency matrix of attention scores. Any text is a bidimensional entity in which every pair of words interacts with different intensities to contribute to meaning.
+    instructions: drag, zoom, hover cells
+  - id: text
+    name: text
+    description: "Heatmap of attention: hover a word to see how much it's influenced by every other word in the text."
+    instructions: hover a word to see its relations with other words
+categories:
+  - { key: coreference, label: Coreference, color: "rgb(255, 45, 170)", meaning: "Two expressions refer to the same entity" }
+  - { key: syntactic_dependency, label: Syntactic Dependency, color: "rgb(0, 220, 255)", meaning: "Grammatical or structural dependency" }
+  - { key: modification, label: Modification, color: "rgb(0, 245, 140)", meaning: "Adjective, adverb or modifier relation" }
+  - { key: semantic_association, label: Semantic Association, color: "rgb(255, 200, 0)", meaning: "Related concepts and meaning associations" }
+  - { key: discourse_logic, label: Discourse & Logic, color: "rgb(180, 85, 255)", meaning: "Logical connector, condition, concession, cause or clause coordination" }
+  - { key: poetic_prosody, label: Poetic & Prosody, color: "rgb(255, 65, 85)", meaning: "Rhyme, meter, phonetic resonance or poetic symmetry" }
+  - { key: none, label: None, color: "rgb(140, 160, 185)", meaning: "No specific or direct connection; independent tokens" }
+  - { key: self, label: Self, color: "rgb(255, 255, 255)", meaning: "Self-attention of a word with itself" }
+labels:
+  text_label: Text
+  view_label: View
+  categories_label: Categories
+  hide_panel: Hide panel
+  show_panel: Show panel
+  documentation: Documentation
+  doc_title: About this visualization
+  doc_intro: Attention scores measure how much each word in a text draws information from every other word. A transformer computes such scores for every pair of tokens, producing a dense network of weighted, labelled relations.
+  doc_modes:
+    - "arcs — words sit on a horizontal baseline; every arc is a relation from one word to another. Press and hold a word to weight the text by the words that drive its attention."
+    - "matrix — the same relations as a word-by-word adjacency matrix. Drag to pan, scroll to zoom and hover cells for details."
+    - "text — the passage itself; hover a word to tint every other word by its attention relation and category."
+  doc_categories: Relations are classified into eight categories shown in the legend (coreference, syntactic dependency, modification, semantic association, discourse and logic, poetic prosody, none and self). Selecting a text loads its precomputed analysis; the legend shows the number of relations per category.
+  close: Close
+  help_hint: Hover or press to explore
+  relation: Relation
+  score: Score
+  confidence: Confidence
+  category: Category
+footer_note: A playful visualization of transformer attention, after Santiago Ortiz
+footer_url: "https://moebio.com/attention/"

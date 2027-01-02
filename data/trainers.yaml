@@ -1,5 +1,5 @@
 # Six visual training grounds.
-schema: lattice.trainers
+schema: mathnx.trainers
 version: 1
 trainers:
 - mode: forge

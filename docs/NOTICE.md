@@ -12,7 +12,7 @@ Curated and adapted from the **MATH dataset**:
 
 The paper is embedded in `data/exams.yaml` (`math-level5-challenge`). Prompts were lightly
 edited for display; solutions were rewritten/shortened for the TeX-subset renderer; hints and
-suggestion strings were authored for Lattice; all answers are verified by `lattice verify`.
+suggestion strings were authored for MathNX; all answers are verified by `mathnx verify`.
 The MIT license permits reuse/modification with attribution; the original dataset copyright
 belongs to its authors.
 

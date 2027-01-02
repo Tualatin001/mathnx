@@ -1,6 +1,6 @@
-# API & contracts — Lattice (Rust server)
+# API & contracts — MathNX (Rust server)
 
-Base URL: `http://127.0.0.1:4180` (defaults from `config/app.yaml`; override with `lattice-server --port N`).
+Base URL: `http://127.0.0.1:4180` (defaults from `config/app.yaml`; override with `mathnx-server --port N`).
 All API requests and responses use **YAML** (`Content-Type: application/yaml` / `Accept: application/yaml`). Non-YAML content type returns 415; malformed/unknown fields return structured YAML `error:` messages; general API bodies are limited to 64 KiB and save bodies to 256 KiB (413). Security headers (CSP, nosniff, X-Frame-Options DENY, Referrer-Policy, COOP/CORP, Permissions-Policy) are applied to every response.
 
 ## Endpoints
@@ -12,7 +12,7 @@ All API requests and responses use **YAML** (`Content-Type: application/yaml` / 
 | `GET /api/topics` | — | topics + counts |
 | `GET /api/openapi.yaml` | — | OpenAPI contract YAML |
 | `POST /api/quiz/generate` | `{topic?, unit?, level?, count?, seed?}` | generated tasks YAML |
-| `GET /api/save?profile=…` | — | versioned `lattice.save` envelope |
+| `GET /api/save?profile=…` | — | versioned `mathnx.save` envelope |
 | `POST /api/save?profile=…` | strict save envelope | `{ok, path, version, revision, updated_at, bytes}`; stale revision → 409 + current envelope |
 | `GET /api/exams` · `GET /api/exams/{id}` | — | exam summaries / public paper (no answers) |
 | `POST /api/exams/{id}/check` | `{question_id, answer}` | correctness + worked solution + suggestion |
@@ -31,14 +31,14 @@ Modes: `gauss`, `det`, `products`, `gauntlet`, `trig`, `complex`, `quaternion`, 
 
 ## Exams
 
-7 canonical papers / 56 questions from `data/exams.yaml` (`schema: lattice.exams`, `version: 1`). Public exam hides answers. `check` grades numeric (tolerance aware) or choice; `submit` returns topic stats, rank, suggestions and reviewed questions.
+7 canonical papers / 56 questions from `data/exams.yaml` (`schema: mathnx.exams`, `version: 1`). Public exam hides answers. `check` grades numeric (tolerance aware) or choice; `submit` returns topic stats, rank, suggestions and reviewed questions.
 
 ## Saves
 
-`lattice.save` v1 envelope (see `schemas/`):
+`mathnx.save` v1 envelope (see `schemas/`):
 
 ```yaml
-schema: lattice.save
+schema: mathnx.save
 version: 1
 revision: 3
 updated_at: 1767225600000
@@ -51,8 +51,8 @@ save:
   course: {}
 ```
 
-Local keys use `lattice.rs.save.v1.<profile>` with an offline outbox at `lattice.rs.outbox.v1.<profile>`. The server accepts only strict envelopes (all five top-level fields, no unknown fields) and rejects stale revisions with HTTP 409 plus the current envelope so the client can merge monotonically.
+Local keys use `mathnx.rs.save.v1.<profile>` with an offline outbox at `mathnx.rs.outbox.v1.<profile>`. The server accepts only strict envelopes (all five top-level fields, no unknown fields) and rejects stale revisions with HTTP 409 plus the current envelope so the client can merge monotonically.
 
 ## CLI equivalent
 
-Every API-exercised capability is also available headlessly with `lattice` (see `crates/cli`): `verify`, `quiz generate`, `lab check`, `exam check`, `blitz task`, `sim list/run`, `polymath audit`. The CLI embeds the same canonical YAML and calls the same Rust engines as the server and browser.
+Every API-exercised capability is also available headlessly with `mathnx` (see `crates/native` (bin `mathnx`)): `verify`, `quiz generate`, `lab check`, `exam check`, `blitz task`, `sim list/run`, `polymath audit`. The CLI embeds the same canonical YAML and calls the same Rust engines as the server and browser.

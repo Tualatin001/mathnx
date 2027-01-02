@@ -1,0 +1,35 @@
+grid_size: 160
+surface_extent: 1.0
+intro: Click anywhere to place points/samples.
+subtitle: Parameters of a Gaussian distribution will be estimated.
+default_view: pdf
+axis_labels:
+  x: X
+  y: Y
+  mean_x: "μX"
+  mean_y: "μY"
+  std_x: "√σX"
+  std_y: "√σY"
+  eigenvalue_1: "λ₁"
+  eigenvalue_2: "λ₂"
+texts:
+  clear: Clear samples
+  undo: Undo
+  history: History
+  view_3d: 3D
+  view_none: None
+  view_pdf: PDF
+  view_cdf: CDF
+  estimations: Estimations
+  calculation: Calculation
+  drag_hint: Drag to orbit · scroll to zoom · click the surface to add a sample
+formulas:
+  - "μX = sum(X) / length(X)"
+  - "μY = sum(Y) / length(Y)"
+  - "σX = sum((X - μX)²) / (length(X) - 1)"
+  - "σY = sum((Y - μY)²) / (length(Y) - 1)"
+  - "KXY = KYX = sum((X - μX)·(Y - μY)) / (length(X) - 1)"
+  - "ρXY = KXY / sqrt(σX·σY)"
+  - "ΣXY = [σX, KXY; KYX, σY]"
+  - "λ1,2 = (σX+σY)/2 ± sqrt((σX+σY)²/4 - (σX·σY - KXY·KYX))"
+  - "v = [σY - λ, -KXY]"

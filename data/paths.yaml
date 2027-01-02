@@ -1,5 +1,5 @@
 # Guided learning paths — steps reference existing experiences.
-schema: lattice.paths
+schema: mathnx.paths
 version: 1
 paths:
 - id: calculus

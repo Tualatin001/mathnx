@@ -1,94 +1,147 @@
-# Lattice — pure Rust math studio + STEM simulations
+# MathNX — unified Rust visual math + simulation workspace
 
-A **Rust + Dioxus + YAML + WebAssembly** rebuild of Lattice, with no handwritten JavaScript application code, no Node/npm build, and no client-side runtime data fetch. Everything — math studio, adaptive quizzes, calculus course, labs, blitz arena, exams, guided paths, trainer challenges, Polymath STEM studio and 21 computational-physics simulations — is implemented in Rust and compiled to WebAssembly; content and configuration are canonical YAML embedded at compile time.
+**MathNX** is a single pure-Rust workspace for visual mathematics, STEM simulations, adaptive exercises and a headless verification/serving stack. The browser UI keeps the existing **MathNX** identity, routes and behavior; the workspace is organized into nine focused crates with strict dependency boundaries, exact pinned web/math dependencies and one `cargo xtask` build/release path.
+
+Everything — math studio, adaptive quizzes, calculus course, labs, blitz arena, exams, guided paths, trainer challenges, Polymath STEM studio, 18 KINETICA computational-physics simulations, two MathViz world simulations (MathNX Explorer, Prisoner's Kaleidoscope) and every MathViz mathematical kernel — compiles to native Rust and WebAssembly (Dioxus 0.6 web). There is no handwritten JavaScript application code, no Node/npm build and no runtime data fetch; canonical YAML under `config/` and `data/` is embedded at compile time.
 
 ## Quick start
 
 ```bash
 cd /opt/goinfre/julianal/math
-cargo xtask build                    # wasm release + wasm-bindgen → dist/
-cargo run -p lattice-server --locked # http://127.0.0.1:4180
+cargo xtask check-bindgen                      # validates wasm-bindgen-cli == Cargo.lock (0.2.130)
+cargo xtask build                              # wasm release -> wasm-bindgen --target web --no-typescript -> dist/ + assets
+cargo run -p mathnx-native --bin mathnx-server --locked   # http://127.0.0.1:4180 (serves dist/)
+cargo run -p mathnx-desktop --locked                       # native EGUI desktop app (vendored vendor/egui)
 ```
 
-Requirements: pinned Rust `1.100.1` (see `rust-toolchain.toml`), the `wasm32-unknown-unknown` target, and `wasm-bindgen-cli 0.2.130` matching `Cargo.lock`.
+Requirements: pinned Rust `1.100.1` (`rust-toolchain.toml`), the `wasm32-unknown-unknown` target, and a `wasm-bindgen` CLI matching `Cargo.lock` (`0.2.130`; set `WASM_BINDGEN=/path/to/wasm-bindgen` if it is not on `PATH`).
+
+### xtask commands (the only build path)
+
+| Command | Purpose |
+|---|---|
+| `cargo xtask build` | Release WASM build of `mathnx-app` (`mathnx-web` bin) → `wasm-bindgen --target web --no-typescript` → `dist/`; bundles CSS from `assets/css` (single source) and fonts from `assets/fonts`; writes `index.html` + `boot.js`; verifies required dist artifacts |
+| `cargo xtask test` | `cargo test --workspace --locked` plus `mathnx verify --seeds 2` headless verification |
+| `cargo xtask check-bindgen` | Reads `wasm-bindgen` from `Cargo.lock` and verifies the CLI version matches exactly |
+| `cargo xtask native` | Builds `mathnx-native` (CLI + server + `libmathnx_native.so` cdylib) and runs the C ABI integration tests |
+| `cargo xtask desktop` | Builds the release EGUI desktop app (`mathnx-desktop`) into `dist/desktop/` and runs its headless all-model selftest |
+| `cargo xtask check-boundaries` | Enforces web-stack isolation for pure crates, exact workspace pins, single asset source and no shell build scripts |
+| `cargo xtask wasm-size` | Enforces the `dist/mathnx-web_bg.wasm` budget (≤ 9,000,000 bytes) |
+| `cargo xtask doctor` | Prints workspace info and runs `check-bindgen` |
+
+No shell build scripts exist in the repository; `.cargo/config.toml` aliases `xtask` to the Rust xtask binary.
+
+## Workspace crates
+
+| Crate | Dir | Dependencies | Responsibility |
+|---|---|---|---|
+| **`mathnx-math`** | `crates/math` | serde, serde_yaml_ng, rustfft, frfft1d, num-* | Pure math kernels: MathViz core (`fft`, `signal`, `gaussian`, `matrix`, `ellipse`, `sieve`, `astronomy`, `float_exposed`, `mind`/PCA, `lattices`, `prisoners`, YAML `config`) + exact/numeric `linalg` + deterministic `rng`. All existing MathViz unit tests live here. |
+| **`mathnx-gfx`** | `crates/gfx` | none | Paint-list primitives (`Col`, `Painter`, glyph metrics, R8/RGBA8 field constants) — zero-dependency wire format. |
+| **`mathnx-sim`** | `crates/sim` | `mathnx-gfx`, `mathnx-viz`, `mathnx-math`, serde, serde_json | The 18 KINETICA computational-physics models plus two MathViz world simulations (MathNX Explorer, Prisoner's Kaleidoscope), catalog metadata (params/presets/actions), `Input`, scope painter. Pure simulation logic. |
+| **`mathnx-viz`** | `crates/viz` | `mathnx-gfx` | Visualization kernels: MathViz 3D camera/projection (`gfx3d`), KINETICA software 3D camera/raycast/lighting (`engine3d`), TeX-subset Unicode/HTML renderers (`tex`, `tex_html`). |
+| **`mathnx-scene`** | `crates/scene` | serde, serde_yaml_ng | Versioned YAML save/outbox scene envelopes (`SaveFile`, `OutboxFile`, `SaveData`, profile/streak/course/blitz/exam state). |
+| **`mathnx-runtime`** | `crates/runtime` | `mathnx-sim`, `mathnx-gfx`, serde, serde_json | Deterministic fixed-step `World` runtime: accumulator loop, pause/time-scale/tick-rate, input, telemetry, paint-list buffers, scene JSON. Pure Rust. |
+| **`mathnx-content`** | `crates/content` | `mathnx-math`, `mathnx-viz`, `mathnx-scene`, serde, YAML/JSON | Canonical YAML loaders, quiz/native generators, labs, trainer challenges, expression engine, Polymath, legacy migration, save re-export, plus shared `blitz` and `exams` engines. |
+| **`mathnx-app`** | `crates/app` | `mathnx-content`, `mathnx-runtime`, `mathnx-sim`, `mathnx-gfx`, Dioxus 0.6.3, wasm-bindgen/web-sys/js-sys/gloo (pinned) | Dioxus 0.6 WASM application (`mathnx-web` binary): all views, interactive labs, trainers, Studio, Transform Lab, Polymath, STEM simulation stage, YAML save modal/sync; pure-Rust Canvas/SVG drawing via `web-sys`. |
+| **`mathnx-native`** | `crates/native` | `mathnx-content`, `mathnx-runtime`, `mathnx-sim`, axum, tokio, YAML/JSON | Native binaries `mathnx` (headless verifier/exercise/sim CLI) and `mathnx-server` (axum YAML API + static `dist/` host + revisioned saves), plus C ABI (`mathnx_*`) with host ABI tests. |
+| **`mathnx-desktop`** | `crates/desktop` | `mathnx-runtime`, `mathnx-sim`, `mathnx-gfx`, `mathnx-math`, egui + eframe (vendored under `vendor/egui`), serde_yaml_ng | Native cross-platform (Linux/Windows/macOS) EGUI visual app mirroring the browser simulation suite: gallery, live paint-list canvas, transport, presets, actions, parameters, telemetry, scope, drag/drop, YAML scene editor and backend status audit. |
+| `xtask` | `xtask` | serde_json | Single Rust build/release/CI entry point. |
+
+### Dependency boundaries
+
+- **Pure crates:** `mathnx-math`, `mathnx-gfx`, `mathnx-sim`, `mathnx-viz`, `mathnx-scene`, `mathnx-content`, `mathnx-native` must never depend (transitively, normal/build edges) on `wasm-bindgen`, `web-sys`, `js-sys`, `dioxus`, `gloo-net`, `gloo-timers` or their prefixed companions. `mathnx-native` also never depends on `mathnx-app`.
+- **Web-capable crates:** only `mathnx-runtime` (permitted runtime glue) and `mathnx-app` (Dioxus UI) may depend on the web stack. In this bootstrap `mathnx-runtime` is intentionally still pure, so the browser stack is confined to `mathnx-app`.
+- **Exact workspace pins:** `wasm-bindgen = "=0.2.130"`, `wasm-bindgen-futures = "=0.4.80"`, `web-sys = "=0.3.107"`, `js-sys = "=0.3.107"`, `dioxus = "=0.6.3"`, `rustfft = "=6.4.1"`, `frfft1d = "=0.4.0"`, `num-bigint = "=0.4.8"`, `num-integer = "=0.1.47"`, `num-traits = "=0.2.19"`, `serde_yaml_ng = "=0.10.0"`, plus pinned server deps (`axum`, `tokio`, `mime_guess`). `cargo xtask check-boundaries` and `cargo xtask check-bindgen` verify the manifest, resolution and CLI.
+- **Single source assets:** CSS lives once in `assets/css/` and fonts once in `assets/fonts/`; `dist/` (generated, gitignored) is the only copy consumed by the server. There is no `crates/app/assets` duplicate.
 
 ## Verify everything from the CLI
 
-The browser is for people; exercises are verified headlessly and deterministically by Rust code:
+The browser is for people; every exercise and simulation is verified headlessly and deterministically by Rust:
 
 ```bash
-cargo test --workspace --locked          # unit, integration, content & simulation tests
-cargo run -p lattice-cli --locked -- verify --seeds 2
-# or after building: ./target/debug/lattice verify -v
+cargo xtask test                                  # workspace tests + mathnx verify --seeds 2
+cargo test --workspace --locked                   # unit, integration, content, math, ABI & simulation tests
+cargo run -p mathnx-native --bin mathnx --locked -- verify --seeds 2
 ```
 
-`lattice verify` audits every canonical YAML file and exercises:
+`mathnx verify` audits every canonical YAML file and exercises:
 
-- all **147 procedural quiz families** + **36 curated gems** across 12 topics, 3 levels and seeded runs (answers, mistakes, hints, worked solutions, grading);
-- the **7-unit calculus course** (20-question practice, 24-question/40-minute tests, 32-question final), **18 deep lessons** and **36 inline checks**;
-- **7 guided paths**, **7 interactive labs / 161 drills**, **56 exam questions**, **9 blitz modes** (generation, grading, sessions, summaries);
-- **6 trainers** (interactive Forge / Systems / Matrix Forge / Number Line challenge banks + Mental/NT generators);
-- **12 Studio recipes**, **14 animations**, **7 trainings metadata**, **9 playbooks**;
-- **Polymath** (7 worlds, 14 lessons / 70 steps, 21 challenges, 14 checks, 14 numeric prompts, 4 paths, 20 Daily Sparks, 118 elements, 8 planets, 67 NOAA CO₂ years, dataset invariants, all scene/content wiring);
-- all **21 STEM simulation models** from the KINETICA core (presets, actions, parameter extremes, fixed-step stability, finite telemetry, paint-list output, scene serialization).
+- all **147 procedural quiz families** + **36 curated gems** across 12 topics, 3 levels and seeded runs;
+- the **7-unit calculus course**, **18 deep lessons** and **36 inline checks**;
+- **7 guided paths**, **7 interactive labs / 161 drills**, **56 exam questions**, **9 blitz modes**, **6 trainer** challenge banks;
+- **12 Studio recipes**, **14 animations**, **7 trainings**, **9 playbooks**;
+- **Polymath** (7 worlds, 14 lessons / 70 steps, 21 challenges, datasets, elements, planets, NOAA CO₂, scenes/content wiring);
+- all **18 KINETICA STEM simulation models** plus the **2 MathViz world simulations** — MathNX Explorer and Prisoner's Kaleidoscope (presets, actions, parameter extremes, fixed-step stability, finite telemetry, paint-list output, scene serialization).
 
-Other CLI commands:
+Other CLI commands (`-p mathnx-native --bin mathnx --locked --`):
 
 ```bash
-lattice list
-lattice quiz generate --topic linearalgebra --count 5 --seed demo
-lattice lab check linearalgebra la-det2d-1 5
-lattice exam check linear-algebra-midterm la1 3
-lattice blitz task gauss --level 2 --seed 7 --show-answer
-lattice sim list
-lattice sim run orrery --steps 240
-lattice polymath audit
+mathnx list
+mathnx quiz generate --topic linearalgebra --count 5 --seed demo
+mathnx lab check linearalgebra la-det2d-1 5
+mathnx exam check linear-algebra-midterm la1 3
+mathnx blitz task gauss --level 2 --seed 7 --show-answer
+mathnx sim list
+mathnx sim run orrery --steps 240
+mathnx polymath audit
 ```
 
 In-progress quiz, daily mix, exam and blitz sessions persist to versioned YAML snapshots in `localStorage` and restore after reload; progress uses versioned YAML save envelopes synced through the YAML API (`application/yaml`).
 
-## Architecture
+## Repository layout
 
 ```text
 math/
-├── Cargo.toml                 workspace: engine · core · sim · cli · server · web · xtask
+├── Cargo.toml                 MathNX workspace: 9 crates + xtask
 ├── config/app.yaml            app, theme, routes, save & server config (YAML)
-├── data/                      ALL canonical content (versioned YAML, embedded at compile time)
-│   ├── tasks/                 curated gems, 57 procedural templates, trainer sets, scope
-│   ├── courses/               7 calculus units + 18 deep lessons
-│   ├── labs.yaml / lab_lessons.yaml / exams.yaml / marathons.yaml / playbooks.yaml
-│   ├── presets.yaml / animations.yaml / paths.yaml / trainers.yaml
-│   ├── trainer_challenges.yaml   Forge / Systems / Matrix / Number Line puzzle banks
-│   └── polymath/              worlds, 14 lessons, paths, sparks, sources, 3 real datasets
+├── data/                      canonical content (versioned YAML, embedded at compile time)
 ├── schemas/ · api/            schema + openapi YAML assets
+├── assets/
+│   ├── css/                   single source design system (tokens → components → app → views)
+│   └── fonts/                 self-hosted Fraunces · Manrope · JetBrains Mono
 ├── crates/
-│   ├── engine/                shared Rust engines: blitz, exams, linalg, TeX/HTML renderer
-│   ├── core/                  YAML loaders, quiz + native generators, labs, saves, expression/geometry
-│   │                          engine, trainer challenge solvers, Polymath content/audit, math helpers
-│   ├── sim/                   pure-Rust KINETICA core: 21 STEM models, fixed-step World runtime,
-│   │                          catalog, paint-list/gfx, software 3D helpers
-│   ├── cli/                   `lattice` headless verifier / exercise CLI + integration tests
-│   ├── server/                axum YAML API + static host for dist/ + revisioned save sync
-│   ├── web/                   Dioxus 0.6 WASM application (all views, SVG/Canvas drawn in Rust)
-│   └── xtask/                 single build path: wasm → wasm-bindgen → dist/ (CSS bundle + fonts)
-├── crates/web/assets/         CSS design system (tokens/components/app/views) bundled by xtask
-├── assets/fonts/              self-hosted Fraunces · Manrope · JetBrains Mono
-├── tests/                     Rust integration tests (no Node/browser runner required)
-└── docs/                      ARCHITECTURE · API · COURSES · CREDITS
+│   ├── math/                  mathnx-math + MathViz YAML configs
+│   ├── gfx/                   mathnx-gfx
+│   ├── sim/                   mathnx-sim (18 KINETICA + 2 MathViz world models)
+│   ├── viz/                   mathnx-viz
+│   ├── scene/                 mathnx-scene
+│   ├── runtime/               mathnx-runtime
+│   ├── content/               mathnx-content
+│   ├── app/                   mathnx-app (Dioxus UI, binary mathnx-web)
+│   ├── native/                mathnx-native (mathnx, mathnx-server, C ABI)
+│   └── desktop/               mathnx-desktop (native EGUI visual app)
+├── xtask/                     single build/release entry point
+├── dist/                      generated servable output (gitignored)
+├── docs/                      ARCHITECTURE · API · COURSES · CREDITS · LIBRARY
+└── .github/workflows/ci.yml   CI: fmt, clippy, boundaries, tests, wasm build/size, native ABI
 ```
 
-### Routes
+### Routes (unchanged)
 
-`#/practice` (Home · Daily Mix · Auto Quiz · Guided Paths · 6 trainers) · `#/calculus` (units · deep lessons · tests · final) · `#/studio` (interactive Graph Studio) · `#/transform` (2D/3D Transform Lab) · `#/library` (recipes) · `#/marathons` (9 blitz modes) · `#/labs` (7 labs · 161 drills) · `#/exams` (7 papers) · `#/polymath` (STEM studio: explore/worlds/lessons/paths/atlas/notes) · `#/simulations` (21 live STEM simulations).
-
-### Shared object contracts
-
-Matrices are rendered as real bracket/grid value tables everywhere (`\begin{pmatrix}...\end{pmatrix}` and legacy `[[a,b],[c,d]]` notation both normalize to the same `.tex-matrix > .mat-bracket + .mat-grid > .mat-cell` DOM); editable matrices share one `.matrix-input` component (`Transform Lab`, `Matrix Forge`, `Linear Algebra Lab`, Blitz answer grids). Rust `tex_html` mirrors the legacy TeX-subset renderer and the CSS design tokens/components are a single source bundled into every page.
+`#/practice` · `#/calculus` · `#/studio` · `#/transform` · `#/library` · `#/marathons` · `#/labs` · `#/exams` · `#/polymath` · `#/simulations` (20 live simulations: 18 KINETICA models + 2 MathViz world simulations).
 
 ### Reuse & credits
 
-See [`docs/CREDITS.md`](docs/CREDITS.md): KINETICA simulation core (MIT), MathViz 3D camera/matrix helpers (MIT), complex-systems-rs Dioxus/WASM/YAML framework patterns, plus the Polymath datasets (periodic table, NASA planets, NOAA CO₂). Reference folders `RE`, `CS`, `new` were not modified.
+See [`docs/CREDITS.md`](docs/CREDITS.md): KINETICA simulation models/paint list/runtime (MIT) in `mathnx-sim`/`mathnx-gfx`/`mathnx-viz`/`mathnx-runtime`; MathViz math kernels, lattices and prisoner's-dilemma cores + tests (MIT / ISC / CC BY 4.0) in `mathnx-math`, plus two world simulations in `mathnx-sim`, 3D camera helpers in `mathnx-viz` and config YAMLs in `crates/math/config`; complex-systems-rs Dioxus/WASM/YAML framework patterns; Polymath real datasets. Reference folders were used as read-only sources.
+
+Shared pure-Rust library module APIs, examples and recorded micro-benchmark numbers are documented in [`docs/LIBRARY.md`](docs/LIBRARY.md). Native desktop app build, release artifacts (`dist/desktop/mathnx-desktop` and `.exe`) and feature parity are documented in [`docs/DESKTOP.md`](docs/DESKTOP.md).
+
+### World & lattice simulations (`mathnx-sim` + `mathnx-math`)
+
+The unified STEM stage also hosts the three RE/MathViz simulations, implementing the
+same `Sim` contract as the KINETICA models (catalog params, presets, actions,
+telemetry, scope history, paint-list rendering, headless verification):
+
+- **MathNX Explorer** (`lattice_explorer`): square `2M+1`, simple and hexagonal
+  `1 + 3N(N+1)` lattices with periodic/Dirichlet boundaries, n4/n8 neighbourhoods,
+  scaling, cell polygons, nearest neighbours, periodic ghost edges, deterministic
+  interior points, node hover/pin inspection and live degree statistics.
+- **The Prisoner's Kaleidoscope** (`prisoners_kaleidoscope`): exact synchronous
+  imitation rule with 0.001 jitter, reference `square(100)` (40,401 agents) and
+  `hex(50)` (7,651 agents) lattices, T/R/S/P sliders, transition colours,
+  random/defector-seed starts, pause/step/reseed actions, hover/pin inspector and
+  an RGBA field rasteriser (precomputed Voronoi cell lookup for the hex lattice).
 
 ## YAML everywhere
 
-All content and configuration is canonical YAML under `config/` and `data/`, validated at startup and by `lattice verify`. Saves are versioned YAML envelopes (`schema: lattice.save`, `version: 1`, `revision`, `updated_at`) persisted locally and synced to `saves/<profile>.yaml` through the strict `application/yaml` API. Request bodies require YAML content-type, reject unknown fields, and enforce size limits; responses carry CSP and hardening headers.
+All content and configuration is canonical YAML under `config/` and `data/`, validated at startup and by `mathnx verify`. MathViz defaults/configs are canonical YAML under `crates/math/config/`. Saves are versioned YAML envelopes (`schema: mathnx.save`, `version: 1`, `revision`, `updated_at`) persisted locally and synced to `saves/<profile>.yaml` through the strict `application/yaml` API. Request bodies require YAML content-type, reject unknown fields, and enforce size limits; responses carry CSP and hardening headers.

@@ -1,5 +1,5 @@
 # Polymath explorations — 14 lessons, 70 interactive steps (explore/challenge/choice/numeric/insight).
-schema: lattice.polymath.lessons
+schema: mathnx.polymath.lessons
 version: 1
 lessons:
 - id: shape-of-change

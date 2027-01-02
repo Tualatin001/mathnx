@@ -1,0 +1,36 @@
+title: 7 sets Venn Diagram
+subtitle: 128 color combinations from mixing 7 colors
+categories:
+  - ART
+  - INTERFACE
+  - SCIENCE
+  - LANGUAGE
+  - TECHNOLOGY
+  - HUMANISM
+  - NETWORKS
+protowords:
+  - ART
+  - INTER
+  - SCI
+  - LAN
+  - TECH
+  - HUMA
+  - NET
+description:
+  - Out of this seven sets Venn Diagram I created my own isomorphic version (keeping the same topology) while trying to balance surface areas, so each piece has a similar visual importance.
+  - Inspired by Newton's theories on light and color spectrum, I decided to use colors rather than numbers or letters to identify each basic set. The seven colors are equidistant in the hue circle.
+  - The color names are borrowed from the nearest match in the classic list of colors.
+  - "Yes, it's a Mandala, and it has two different sides — drag it to spin and see the other side!"
+hint: Drag to spin · hover a cell to identify its colour combination · scroll to zoom
+side_a: Side A
+side_b: Side B
+spin_hint: drag to spin and see the other side
+credit_prefix: a playful object for the mind created by
+credit_name: Santiago Ortiz
+credit_url: "https://moebio.com"
+source_url: "https://moebio.com/research/sevensets/"
+inspector:
+  color: Colour
+  region: Region
+  sets: Sets
+  outside: Outside all sets

@@ -1,0 +1,10 @@
+[package]
+name = "mathnx-scene"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MathNX scene and progress serialization: versioned YAML save/outbox envelopes."
+
+[dependencies]
+serde = { workspace = true }
+serde_yaml_ng = { workspace = true }

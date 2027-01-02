@@ -101,7 +101,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Orrery",
             kicker: "Keplerian clockwork · six worlds",
             description: "A six-world system governed by Kepler's laws — eccentric orbits, a ringed giant and a restless asteroid belt. Drag to orbit the camera.",
-            hint: "Drag to orbit camera  ·  Scroll to zoom",
+            hint: "Drag to orbit camera (works while paused)  ·  Scroll to zoom",
             formula: "T² ∝ a³   ·   r = a(1 − e²) / (1 + e cos ν)",
             params: vec![
                 p("time_warp", "Time warp", 0.2, 4.0, 0.05, 1.0, "×", 2),
@@ -129,7 +129,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Ballet",
             kicker: "Chenciner–Montgomery choreography",
             description: "Three equal masses chase each other around a perfect figure-eight solution of gravity. Touch a body and the choreography unravels.",
-            hint: "Drag any glowing mass to perturb the orbit",
+            hint: "Drag any glowing mass to perturb the orbit (works while paused)",
             formula: "ẍᵢ = Σⱼ G mⱼ (xⱼ − xᵢ) / |xⱼ − xᵢ|³",
             params: vec![
                 p("gravity", "Gravity", 0.60, 1.40, 0.01, 1.0, "G", 2),
@@ -160,7 +160,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Assist",
             kicker: "Patched-conic probe · live prediction",
             description: "Thread a probe through a planet's gravity well. The dotted line is the future, computed on the fly; the planet can lend the probe orbital energy.",
-            hint: "Adjust launch speed and aim — dotted path shows the future",
+            hint: "Drag in the view to aim and set launch speed — release to fly",
             formula: "ΔE = ∫ (∂Φ/∂t) dt   ·   v∞' = v∞ + 2 vₚ",
             params: vec![
                 p("launch_speed", "Launch speed", 1.60, 3.20, 0.01, 2.20, "u/s", 2),
@@ -189,7 +189,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Collision",
             kicker: "Barnes–Hut N-body · 768 stars",
             description: "Two disc galaxies fall together on a bound encounter. A live quadtree evaluates every gravitational force in O(N log N), stretching tidal tails and debris as the cores merge.",
-            hint: "Drag through the stars to stir the collision",
+            hint: "Drag through the stars to stir the collision (works while paused)",
             formula: "aᵢ = Σⱼ G mⱼ (rⱼ − rᵢ) / (|rⱼ − rᵢ|² + ε²)^{3/2}",
             params: vec![
                 p("time_flow", "Time flow", 0.20, 2.50, 0.05, 1.00, "×", 2),
@@ -278,7 +278,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Board",
             kicker: "Statistical mechanics · law of large numbers",
             description: "A waterfall of beads and a lattice of brass pegs. Every collision is a coin toss; drop enough beads and chaos crystallises into a bell curve.",
-            hint: "Click anywhere on the board to drop a bead there",
+            hint: "Click or drag across the board to drop beads",
             formula: "P(k) = C(n,k) pᵏ (1−p)ⁿ⁻ᵏ   →   σ = ½√n",
             params: vec![
                 p("rows", "Peg rows", 6.0, 11.0, 1.0, 9.0, "rows", 0),
@@ -299,70 +299,10 @@ pub fn catalog() -> Vec<ModelMeta> {
             scope_legend: vec!["σ (bins)"],
         },
 
-        ModelMeta {
-            id: "cloth",
-            index: 7,
-            category: "mechanics",
-            category_label: "Mechanics",
-            accent: MECHANICS,
-            paper_tag: "", paper_title: "", paper_url: "",
-            title_plain: "Cloth",
-            title_serif: "Dynamics",
-            kicker: "XPBD constraint lattice · 660 nodes",
-            description: "A woven sheet of 660 nodes and 3,702 distance constraints hangs from two pins in a turbulent wind. Drag it, gust it, and watch tension ripple through the satin mesh.",
-            hint: "Drag the cloth to pull it — release to throw",
-            formula: "Δp = −wᵢ Wᵢⱼ (|pᵢⱼ| − dᵢⱼ) p̂ᵢⱼ / (wᵢ + wⱼ)",
-            params: vec![
-                p("wind", "Wind", 0.00, 1.00, 0.01, 0.52, "", 2),
-                p("stiffness", "Weave stiffness", 0.15, 1.00, 0.01, 0.80, "×", 2),
-                p("gravity", "Gravity", 0.00, 2.40, 0.02, 0.86, "g", 2),
-                p("damping", "Air damping", 0.000, 0.120, 0.005, 0.020, "s⁻¹", 3),
-            ],
-            presets: vec![
-                preset("Breeze", &[("wind", 0.52), ("stiffness", 0.80), ("gravity", 0.86), ("damping", 0.020)]),
-                preset("Gale", &[("wind", 0.96), ("stiffness", 0.68), ("gravity", 0.86), ("damping", 0.016)]),
-                preset("Heavy Silk", &[("wind", 0.30), ("stiffness", 0.96), ("gravity", 1.5), ("damping", 0.04)]),
-                preset("Zero-G Sheet", &[("wind", 0.18), ("stiffness", 0.45), ("gravity", 0.12), ("damping", 0.015)]),
-            ],
-            actions: vec![
-                ActionDef { key: "gust", label: "Send a gust" },
-                ActionDef { key: "reset", label: "Re-hang cloth" },
-            ],
-            scope_title: "Cloth response · speed & sway",
-            scope_legend: vec!["mean speed", "mean sway"],
-        },
         // ─────────────────────────── ENGINEERING ──────────────────────────
         ModelMeta {
-            id: "truss",
-            index: 8,
-            category: "engineering",
-            category_label: "Engineering",
-            accent: ENGINEERING,
-            paper_tag: "", paper_title: "", paper_url: "",
-            title_plain: "Truss",
-            title_serif: "Bridge",
-            kicker: "Direct stiffness method · 31 members",
-            description: "A Warren truss solved at every frame by the direct stiffness method. Colour reveals tension, compression, and how close each member is to its limit.",
-            hint: "Drag along the deck to reposition the rolling load",
-            formula: "K u = f   ·   Nₑ = (EA/Lₑ) [cos φ, sin φ] · Δu",
-            params: vec![
-                p("load", "Rolling load", 0.0, 180.0, 1.0, 80.0, "kN", 0),
-                p("position", "Load position", 0.06, 0.94, 0.01, 0.50, "L", 2),
-                p("depth", "Truss depth", 0.90, 2.40, 0.05, 1.50, "m", 2),
-                p("stiffness", "Member stiffness", 0.60, 1.80, 0.05, 1.0, "× EA", 2),
-            ],
-            presets: vec![
-                preset("Service Load", &[("load", 80.0), ("position", 0.50), ("depth", 1.5), ("stiffness", 1.0)]),
-                preset("Heavy Crossing", &[("load", 150.0), ("position", 0.38), ("depth", 1.75), ("stiffness", 1.0)]),
-                preset("Limit State", &[("load", 176.0), ("position", 0.50), ("depth", 1.1), ("stiffness", 0.8)]),
-            ],
-            actions: vec![],
-            scope_title: "Deflection under load",
-            scope_legend: vec!["δ (mm)"],
-        },
-        ModelMeta {
             id: "damper",
-            index: 9,
+            index: 7,
             category: "engineering",
             category_label: "Engineering",
             accent: ENGINEERING,
@@ -371,7 +311,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Damper",
             kicker: "Tuned mass damping · 8-storey shear frame",
             description: "Two identical towers share one earthquake. The left sways freely; the right carries a tuned mass damper that soaks up resonance and steadies the frame.",
-            hint: "Trigger a quake pulse and compare the two towers",
+            hint: "Trigger a quake pulse or drag across the towers to push them",
             formula: "m_d ẍ_d + c_d ẋ_d + k_d x_d = −m_d (ẍ_g + ÿ)",
             params: vec![
                 p("intensity", "Ground intensity", 0.10, 1.20, 0.01, 0.60, "g", 2),
@@ -390,7 +330,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         },
         ModelMeta {
             id: "piston",
-            index: 10,
+            index: 8,
             category: "engineering",
             category_label: "Engineering",
             accent: ENGINEERING,
@@ -399,7 +339,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Engine",
             kicker: "Four-stroke cycle · slider-crank mechanism",
             description: "A single-cylinder engine sliced open mid-cycle. Intake, compression, combustion and exhaust unfold in cutaway, with a live pressure–volume diagram.",
-            hint: "Tune the geometry and speed — watch the mixture ignite",
+            hint: "Drag horizontally to rev the engine · tune geometry",
             formula: "x(θ) = r cos θ + √(l² − r² sin² θ)",
             params: vec![
                 p("rpm", "Engine speed", 60.0, 600.0, 5.0, 180.0, "RPM", 0),
@@ -419,40 +359,8 @@ pub fn catalog() -> Vec<ModelMeta> {
 
         // ───────────────────────────── FLUIDS ─────────────────────────────
         ModelMeta {
-            id: "sph_fluid",
-            index: 11,
-            category: "fluids",
-            category_label: "Fluid Dynamics",
-            accent: FLUIDS,
-            paper_tag: "", paper_title: "", paper_url: "",
-            title_plain: "SPH",
-            title_serif: "Fluid",
-            kicker: "Position-based hydrodynamics · 612 particles",
-            description: "A dam of 612 particles collapses under gravity and pours around a pillar. Each particle talks only to its neighbours, yet together they become a liquid.",
-            hint: "Drag through the tank to stir, push and splash the fluid",
-            formula: "ρᵢ = Σⱼ mⱼ W(rᵢⱼ, h)   ·   ∇²p = ρ/Δt ∇·v*",
-            params: vec![
-                p("viscosity", "Viscosity", 0.02, 0.30, 0.01, 0.08, "ν", 2),
-                p("gravity", "Gravity", 0.00, 2.00, 0.01, 1.00, "g", 2),
-                p("cohesion", "Surface tension", 0.00, 1.00, 0.05, 0.25, "", 2),
-                p("time_scale", "Time flow", 0.40, 1.60, 0.05, 1.00, "×", 2),
-            ],
-            presets: vec![
-                preset("Water", &[("viscosity", 0.08), ("gravity", 1.0), ("cohesion", 0.25), ("time_scale", 1.0)]),
-                preset("Honey", &[("viscosity", 0.26), ("gravity", 1.0), ("cohesion", 0.35), ("time_scale", 0.85)]),
-                preset("Liquid Mercury", &[("viscosity", 0.03), ("gravity", 1.25), ("cohesion", 0.95), ("time_scale", 1.0)]),
-                preset("Low Gravity", &[("viscosity", 0.07), ("gravity", 0.26), ("cohesion", 0.55), ("time_scale", 0.9)]),
-            ],
-            actions: vec![
-                ActionDef { key: "splash", label: "Splash the tank" },
-                ActionDef { key: "refill", label: "Reset the dam" },
-            ],
-            scope_title: "Mean particle speed",
-            scope_legend: vec!["u (m/s)"],
-        },
-        ModelMeta {
             id: "aerofoil",
-            index: 12,
+            index: 9,
             category: "fluids",
             category_label: "Fluid Dynamics",
             accent: FLUIDS,
@@ -461,7 +369,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Wind Tunnel",
             kicker: "Kutta–Joukowski potential flow · live lift",
             description: "Streamlines part around a Joukowski wing, with circulation fixed by the Kutta condition. Faster flow over the upper surface means lower pressure — and lift.",
-            hint: "Click inside the tunnel to puff bright smoke tracers",
+            hint: "Drag vertically to change angle of attack · click to puff tracers",
             formula: "L′ = ρ U Γ   ·   Γ = 4π U R sin(α − β)",
             params: vec![
                 p("alpha", "Angle of attack", -6.0, 14.0, 0.5, 6.0, "°", 1),
@@ -481,7 +389,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         },
         ModelMeta {
             id: "wave_tank",
-            index: 13,
+            index: 10,
             category: "fluids",
             category_label: "Fluid Dynamics",
             accent: FLUIDS,
@@ -490,7 +398,7 @@ pub fn catalog() -> Vec<ModelMeta> {
             title_serif: "Interference",
             kicker: "2D wave equation · double-slit ripple tank",
             description: "Two coherent sources ripple across a shallow numerical tank. Crests blaze where they meet; troughs cancel to silence. The detector plots the fringes.",
-            hint: "Click anywhere in the tank to drop a pebble",
+            hint: "Click or drag in the tank to drop pebbles",
             formula: "∂²u/∂t² = c²∇²u − γ ∂u/∂t + S(x, t)",
             params: vec![
                 p("frequency", "Source frequency", 1.00, 3.40, 0.05, 1.95, "Hz", 2),
@@ -511,7 +419,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         // ───────────────────────── EMERGENT SYSTEMS ────────────────────────
         ModelMeta {
             id: "ising",
-            index: 14,
+            index: 11,
             category: "emergent",
             category_label: "Emergent Systems",
             accent: EMERGENT,
@@ -543,7 +451,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         },
         ModelMeta {
             id: "reaction_diffusion",
-            index: 15,
+            index: 12,
             category: "emergent",
             category_label: "Emergent Systems",
             accent: EMERGENT,
@@ -577,7 +485,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         // ──────────────────────── SIGGRAPH 2026 LAB ────────────────────────
         ModelMeta {
             id: "cloth3d",
-            index: 16,
+            index: 13,
             category: "frontier",
             category_label: "SIGGRAPH 2026 Lab",
             accent: FRONTIER,
@@ -611,7 +519,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         },
         ModelMeta {
             id: "st_flip",
-            index: 17,
+            index: 14,
             category: "frontier",
             category_label: "SIGGRAPH 2026 Lab",
             accent: FRONTIER,
@@ -645,7 +553,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         },
         ModelMeta {
             id: "mixwell",
-            index: 18,
+            index: 15,
             category: "frontier",
             category_label: "SIGGRAPH 2026 Lab",
             accent: FRONTIER,
@@ -679,7 +587,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         },
         ModelMeta {
             id: "geotransport",
-            index: 19,
+            index: 16,
             category: "frontier",
             category_label: "SIGGRAPH 2026 Lab",
             accent: FRONTIER,
@@ -713,7 +621,7 @@ pub fn catalog() -> Vec<ModelMeta> {
         },
         ModelMeta {
             id: "mpm_lite",
-            index: 20,
+            index: 17,
             category: "frontier",
             category_label: "SIGGRAPH 2026 Lab",
             accent: FRONTIER,
@@ -745,9 +653,87 @@ pub fn catalog() -> Vec<ModelMeta> {
             scope_title: "Mean speed · peak rotation-free strain",
             scope_legend: vec!["|v| u/s", "dev(S) ×6"],
         },
-    ]
+        // ─────────────────────── MATHVIZ WORLD LAB ───────────────────────
+        ModelMeta {
+            id: "lattice_explorer",
+            index: 18,
+            category: "mathviz",
+            category_label: "MathViz World Lab",
+            accent: "#14B8A6",
+            paper_tag: "", paper_title: "", paper_url: "",
+            title_plain: "Lattice",
+            title_serif: "Explorer",
+            kicker: "Square · simple · hexagonal lattices · periodic or Dirichlet",
+            description: "A hands-on lattice workbench ported from Dirk Brockmann's lattices library. Switch square, simple or hexagonal grids, periodic or Dirichlet boundaries and n4/n8 neighbourhoods; inspect cells, periodic ghost neighbours and deterministic interior point samples.",
+            hint: "Hover a node to inspect it  ·  Click to pin  ·  Use Resample points / Pin centre actions",
+            formula: "square(M): N = 2M+1  ·  hex(N): 1 + 3N(N+1) nodes  ·  degree 4 / 6 / 8",
+            params: vec![
+                p("kind", "Kind (0 square · 1 simple · 2 hex)", 0.0, 2.0, 1.0, 0.0, "", 0),
+                p("size", "Size parameter", 2.0, 10.0, 1.0, 5.0, "M/N", 0),
+                p("boundary", "Boundary (0 periodic · 1 Dirichlet)", 0.0, 1.0, 1.0, 0.0, "", 0),
+                p("hood", "Neighbourhood (0 n8 · 1 n4)", 0.0, 1.0, 1.0, 0.0, "", 0),
+                p("scale", "Scale L", 0.40, 2.00, 0.05, 1.00, "L", 2),
+                p("points", "Interior points", 0.0, 120.0, 1.0, 40.0, "pts", 0),
+            ],
+            presets: vec![
+                preset("Square · Periodic n8", &[("kind", 0.0), ("size", 5.0), ("boundary", 0.0), ("hood", 0.0), ("scale", 1.0), ("points", 40.0)]),
+                preset("Dirichlet · von Neumann", &[("kind", 0.0), ("size", 5.0), ("boundary", 1.0), ("hood", 1.0), ("scale", 1.0), ("points", 40.0)]),
+                preset("Hexagonal N=4", &[("kind", 2.0), ("size", 4.0), ("boundary", 0.0), ("hood", 0.0), ("scale", 1.0), ("points", 40.0)]),
+                preset("Simple Integer Grid", &[("kind", 1.0), ("size", 6.0), ("boundary", 1.0), ("hood", 0.0), ("scale", 1.0), ("points", 40.0)]),
+            ],
+            actions: vec![
+                ActionDef { key: "resample", label: "Resample points" },
+                ActionDef { key: "pin_center", label: "Pin centre node" },
+            ],
+            scope_title: "Node count · mean degree",
+            scope_legend: vec!["nodes", "mean degree"],
+        },
+        ModelMeta {
+            id: "prisoners_kaleidoscope",
+            index: 19,
+            category: "mathviz",
+            category_label: "MathViz World Lab",
+            accent: "#14B8A6",
+            paper_tag: "Complexity Explorables", paper_title: "The Prisoner's Kaleidoscope — Dirk Brockmann (CC BY 4.0)", paper_url: "https://www.complexity-explorables.org/explorables/prisoners-kaleidoscope/",
+            title_plain: "Prisoner's",
+            title_serif: "Kaleidoscope",
+            kicker: "Synchronous imitation on a square or hexagonal lattice",
+            description: "Every agent plays the prisoner's dilemma against its neighbours and imitates the highest-scoring neighbour's previous strategy. At the reference temptation payoff, cooperator and defector domains churn into a restless kaleidoscope of filaments, rings and chaos.",
+            hint: "Hover an agent to inspect it  ·  Click to pin  ·  Actions: play/pause, single generation, reseed",
+            formula: "P_c = R·n_C + S·n_D   ·   P_d = T·n_C + P·n_D   ·   0.001 jitter",
+            params: vec![
+                p("t", "Temptation T", 1.50, 2.50, 0.01, 1.85, "T", 2),
+                p("r", "Reward R", 0.50, 1.00, 0.01, 1.00, "R", 2),
+                p("s", "Sucker S", 0.00, 0.10, 0.005, 0.00, "S", 3),
+                p("p", "Punishment P", 0.00, 0.20, 0.005, 0.05, "P", 3),
+                p("lattice", "Lattice (0 square · 1 hexagonal)", 0.0, 1.0, 1.0, 0.0, "", 0),
+                p("transition", "Transition colours (0 off · 1 on)", 0.0, 1.0, 1.0, 1.0, "", 0),
+                p("initial", "Start (0 defector seed · 1 random)", 0.0, 1.0, 1.0, 0.0, "", 0),
+                p("defector", "Random defector concentration", 0.0, 1.0, 0.01, 0.10, "", 2),
+            ],
+            presets: vec![
+                preset("Reference Square", &[("t", 1.85), ("r", 1.0), ("s", 0.0), ("p", 0.05), ("lattice", 0.0), ("transition", 1.0), ("initial", 0.0), ("defector", 0.10)]),
+                preset("High Temptation", &[("t", 2.25), ("r", 1.0), ("s", 0.0), ("p", 0.05), ("lattice", 0.0), ("transition", 1.0), ("initial", 0.0), ("defector", 0.10)]),
+                preset("Hex Kaleidoscope", &[("t", 1.85), ("r", 1.0), ("s", 0.0), ("p", 0.05), ("lattice", 1.0), ("transition", 1.0), ("initial", 1.0), ("defector", 0.20)]),
+                preset("No Transition Tints", &[("t", 1.90), ("r", 1.0), ("s", 0.0), ("p", 0.05), ("lattice", 0.0), ("transition", 0.0), ("initial", 1.0), ("defector", 0.12)]),
+            ],
+            actions: vec![
+                ActionDef { key: "toggle_play", label: "Play / Pause" },
+                ActionDef { key: "step", label: "Single generation" },
+                ActionDef { key: "reseed", label: "Reseed" },
+            ],
+            scope_title: "Cooperator share · mean score",
+            scope_legend: vec!["cooperators %", "mean score"],
+        },
+        ]
 }
 
+/// Catalog metadata serialized canonically as YAML.
+pub fn catalog_yaml() -> String {
+    serde_yaml_ng::to_string(&catalog()).unwrap_or_else(|_| "[]\n".into())
+}
+
+/// Catalog metadata serialized as JSON (legacy CLI/app compatibility).
 pub fn catalog_json() -> String {
     serde_json::to_string(&catalog()).unwrap_or_else(|_| "[]".into())
 }

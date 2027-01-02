@@ -1,5 +1,5 @@
 # Collapsible mini-lessons for labs.
-schema: lattice.lab_lessons
+schema: mathnx.lab_lessons
 version: 1
 lessons:
   trig:

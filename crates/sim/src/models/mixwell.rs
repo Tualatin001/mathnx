@@ -13,9 +13,9 @@
 //!   · calligraphic procedural brushes that deposit pigment and momentum as
 //!     the paper's brushes do, alternating with drift phases,
 //!   · an RGBA8 pigment map shaded by the Mixwell "silk" GPU mode.
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
 use std::f64::consts::TAU;
 
 const NX: usize = 192;
@@ -120,7 +120,7 @@ impl Mixwell {
         // A short prologue paints the opening marbling so the canvas is alive
         // the instant the model opens, then the loop continues from there.
         // 46 half-rate steps at 2× dt paint a full opening composition while
-        // keeping reset latency short (~0.25 s in WASM).
+        // keeping reset latency short (~0.25 s).
         for _ in 0..46 {
             self.advance(0.0334, &idle, 800.0, 600.0, true);
         }
@@ -249,6 +249,42 @@ impl Mixwell {
         }
     }
 
+    fn pointer_brush(&mut self, input: &Input, w: f64, h: f64, dt: f64) {
+        if let Some((mx, my)) = Self::to_sim(input.x, input.y, w, h) {
+            let inside = mx > 0.0 && mx < 1.0 && my > 0.0 && my < 1.0;
+            if inside && input.down {
+                let r = 0.026 + 0.070 * self.brush;
+                let dvx = input.dx / w;
+                let dvy = -input.dy / h;
+                let rot = if dvx * dvx + dvy * dvy > 1e-8 {
+                    (dvy * 1.6).atan2(dvx)
+                } else {
+                    self.time * 0.8
+                };
+                let ci = (self.time * 0.75).floor() as usize;
+                let col = palette(ci);
+                let col_b = palette(ci + 2);
+                let vx = (dvx * 3.4).clamp(-4.5, 4.5);
+                let vy = (dvy * 3.4).clamp(-4.5, 4.5);
+                self.inject(
+                    mx,
+                    my,
+                    r * 2.5,
+                    r * 0.72,
+                    rot,
+                    col,
+                    col_b,
+                    3.0,
+                    self.time * 3.0,
+                    vx,
+                    vy,
+                    dt,
+                    1.0,
+                );
+            }
+        }
+    }
+
     fn advance(&mut self, dt: f64, input: &Input, w: f64, h: f64, autopaint: bool) {
         let dt = dt.clamp(0.0, 0.0334).max(1e-4);
         self.time += dt;
@@ -357,39 +393,7 @@ impl Mixwell {
             }
         }
         // ── 3 · Pointer brush ────────────────────────────────────────────
-        if let Some((mx, my)) = Self::to_sim(input.x, input.y, w, h) {
-            let inside = mx > 0.0 && mx < 1.0 && my > 0.0 && my < 1.0;
-            if inside && input.down {
-                let r = 0.026 + 0.070 * self.brush;
-                let dvx = input.dx / w;
-                let dvy = -input.dy / h;
-                let rot = if dvx * dvx + dvy * dvy > 1e-8 {
-                    (dvy * 1.6).atan2(dvx)
-                } else {
-                    self.time * 0.8
-                };
-                let ci = (self.time * 0.75).floor() as usize;
-                let col = palette(ci);
-                let col_b = palette(ci + 2);
-                let vx = (dvx * 3.4).clamp(-4.5, 4.5);
-                let vy = (dvy * 3.4).clamp(-4.5, 4.5);
-                self.inject(
-                    mx,
-                    my,
-                    r * 2.5,
-                    r * 0.72,
-                    rot,
-                    col,
-                    col_b,
-                    3.0,
-                    self.time * 3.0,
-                    vx,
-                    vy,
-                    dt,
-                    1.0,
-                );
-            }
-        }
+        self.pointer_brush(input, w, h, dt);
         let damp = (-(0.36 + self.visc * 3.0) * dt).exp();
         for k in 0..N {
             self.u[k] = (self.u[k] * damp).clamp(-4.5, 4.5);
@@ -595,6 +599,10 @@ impl Mixwell {
             self.rgba[p + 2] = (self.pb[k].clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
             self.rgba[p + 3] = 255;
         }
+    }
+
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        self.pointer_brush(input, w, h, 1.0 / 60.0);
     }
 
     pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {

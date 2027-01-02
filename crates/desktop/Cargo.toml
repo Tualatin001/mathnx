@@ -1,0 +1,24 @@
+[package]
+name = "mathnx-desktop"
+version.workspace = true
+edition = "2021"
+license.workspace = true
+description = "MathNX Desktop — native EGUI visual simulation suite sharing the MathNX pure-Rust runtime backend."
+
+[[bin]]
+name = "mathnx-desktop"
+path = "src/main.rs"
+
+[dependencies]
+mathnx-gfx = { path = "../gfx" }
+mathnx-sim = { path = "../sim" }
+mathnx-runtime = { path = "../runtime" }
+mathnx-math = { path = "../math" }
+egui = { path = "../../vendor/egui/crates/egui", default-features = false, features = ["default_fonts"] }
+eframe = { path = "../../vendor/egui/crates/eframe", default-features = false, features = ["glow", "x11", "wayland", "default_fonts", "clipboard"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml_ng = { workspace = true }
+num-bigint = { workspace = true }
+num-traits = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["png"] }

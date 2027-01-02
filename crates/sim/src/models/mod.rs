@@ -1,21 +1,22 @@
-pub mod cloth;
 pub mod cloth3d;
 pub mod emergence;
 pub mod engineering;
 pub mod fluids;
 pub mod galaxy;
 pub mod geotransport;
+pub mod lattice_lab;
 pub mod mechanics;
 pub mod mixwell;
 pub mod mpm_lite;
 pub mod orbits;
+pub mod prisoners_kaleidoscope;
 pub mod st_flip;
 
-use crate::gfx::Painter;
 use crate::Input;
+use mathnx_gfx::Painter;
 use serde::Serialize;
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, Debug)]
 pub struct Metric {
     pub label: &'static str,
     pub value: String,
@@ -40,20 +41,19 @@ pub enum Sim {
     DoublePendulum(mechanics::DoublePendulum),
     PendulumWave(mechanics::PendulumWave),
     Galton(mechanics::GaltonBoard),
-    Cloth(cloth::Cloth),
     Cloth3D(cloth3d::Cloth3D),
     StFlip(st_flip::StFlip),
     Mixwell(mixwell::Mixwell),
     GeoTransport(geotransport::GeoTransport),
     MpmLite(mpm_lite::MpmLite),
-    Truss(engineering::TrussBridge),
     Damper(engineering::SeismicDamper),
     Piston(engineering::PistonEngine),
-    Sph(fluids::SphFluid),
     Aerofoil(fluids::Aerofoil),
     WaveTank(fluids::WaveTank),
     Ising(emergence::Ising),
     ReactionDiffusion(emergence::ReactionDiffusion),
+    LatticeLab(lattice_lab::LatticeLab),
+    Prisoners(prisoners_kaleidoscope::PrisonersKaleidoscope),
 }
 
 macro_rules! dispatch {
@@ -66,20 +66,19 @@ macro_rules! dispatch {
             Sim::DoublePendulum(m) => m.$method($($arg),*),
             Sim::PendulumWave(m) => m.$method($($arg),*),
             Sim::Galton(m) => m.$method($($arg),*),
-            Sim::Cloth(m) => m.$method($($arg),*),
             Sim::Cloth3D(m) => m.$method($($arg),*),
             Sim::StFlip(m) => m.$method($($arg),*),
             Sim::Mixwell(m) => m.$method($($arg),*),
             Sim::GeoTransport(m) => m.$method($($arg),*),
             Sim::MpmLite(m) => m.$method($($arg),*),
-            Sim::Truss(m) => m.$method($($arg),*),
             Sim::Damper(m) => m.$method($($arg),*),
             Sim::Piston(m) => m.$method($($arg),*),
-            Sim::Sph(m) => m.$method($($arg),*),
             Sim::Aerofoil(m) => m.$method($($arg),*),
             Sim::WaveTank(m) => m.$method($($arg),*),
             Sim::Ising(m) => m.$method($($arg),*),
             Sim::ReactionDiffusion(m) => m.$method($($arg),*),
+            Sim::LatticeLab(m) => m.$method($($arg),*),
+            Sim::Prisoners(m) => m.$method($($arg),*),
         }
     };
 }
@@ -93,20 +92,21 @@ impl Sim {
             "double_pendulum" => Sim::DoublePendulum(mechanics::DoublePendulum::new()),
             "pendulum_wave" => Sim::PendulumWave(mechanics::PendulumWave::new(w, h)),
             "galton" => Sim::Galton(mechanics::GaltonBoard::new(w, h)),
-            "cloth" => Sim::Cloth(cloth::Cloth::new()),
             "cloth3d" => Sim::Cloth3D(cloth3d::Cloth3D::new()),
             "st_flip" => Sim::StFlip(st_flip::StFlip::new()),
             "mixwell" => Sim::Mixwell(mixwell::Mixwell::new()),
             "geotransport" => Sim::GeoTransport(geotransport::GeoTransport::new()),
             "mpm_lite" => Sim::MpmLite(mpm_lite::MpmLite::new()),
-            "truss" => Sim::Truss(engineering::TrussBridge::new()),
             "damper" => Sim::Damper(engineering::SeismicDamper::new()),
             "piston" => Sim::Piston(engineering::PistonEngine::new()),
-            "sph_fluid" => Sim::Sph(fluids::SphFluid::new()),
             "aerofoil" => Sim::Aerofoil(fluids::Aerofoil::new()),
             "wave_tank" => Sim::WaveTank(fluids::WaveTank::new()),
             "ising" => Sim::Ising(emergence::Ising::new()),
             "reaction_diffusion" => Sim::ReactionDiffusion(emergence::ReactionDiffusion::new()),
+            "lattice_explorer" => Sim::LatticeLab(lattice_lab::LatticeLab::new()),
+            "prisoners_kaleidoscope" => {
+                Sim::Prisoners(prisoners_kaleidoscope::PrisonersKaleidoscope::new())
+            }
             _ => Sim::Orrery(orbits::Orrery::new()),
         }
     }
@@ -122,6 +122,32 @@ impl Sim {
     }
     pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
         dispatch!(self, step(dt, input, w, h))
+    }
+    /// Apply pointer/wheel interaction without advancing physics.  Used while
+    /// paused or when no fixed tick ran this frame so camera orbit, grabs,
+    /// painting and selection stay responsive without changing simulation time.
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        match self {
+            Sim::Orrery(m) => m.interact(input, w, h),
+            Sim::ThreeBody(m) => m.interact(input, w, h),
+            Sim::Slingshot(m) => m.interact(input, w, h),
+            Sim::Galaxy(m) => m.interact(input, w, h),
+            Sim::DoublePendulum(m) => m.interact(input, w, h),
+            Sim::PendulumWave(m) => m.interact(input, w, h),
+            Sim::Galton(m) => m.interact(input, w, h),
+            Sim::Cloth3D(m) => m.interact(input, w, h),
+            Sim::StFlip(m) => m.interact(input, w, h),
+            Sim::Mixwell(m) => m.interact(input, w, h),
+            Sim::Damper(m) => m.interact(input, w, h),
+            Sim::Piston(m) => m.interact(input, w, h),
+            Sim::Aerofoil(m) => m.interact(input, w, h),
+            Sim::WaveTank(m) => m.interact(input, w, h),
+            Sim::Ising(m) => m.interact(input, w, h),
+            Sim::ReactionDiffusion(m) => m.interact(input, w, h),
+            Sim::LatticeLab(m) => m.interact(input, w, h),
+            Sim::Prisoners(m) => m.interact(input, w, h),
+            _ => {}
+        }
     }
     pub fn draw(&mut self, p: &mut Painter, w: f64, h: f64, time: f64, input: &Input) {
         dispatch!(self, draw(p, w, h, time, input))

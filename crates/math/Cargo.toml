@@ -1,0 +1,15 @@
+[package]
+name = "mathnx-math"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MathNX pure-Rust math kernels: exact/numeric linear algebra, FFT & signal processing, astronomy, Gaussian statistics, PCA, geometry, numeral utilities and deterministic RNG."
+
+[dependencies]
+serde = { workspace = true }
+serde_yaml_ng = { workspace = true }
+rustfft = { workspace = true }
+frfft1d = { workspace = true }
+num-bigint = { workspace = true }
+num-integer = { workspace = true }
+num-traits = { workspace = true }

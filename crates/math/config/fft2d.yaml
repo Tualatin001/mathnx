@@ -1,0 +1,46 @@
+title: 2D Inverse Fourier Transform Playground
+description: This is an interactive demo tool for understanding how the 2D image Fourier transform works. Paint on a frequency mask and watch the inverse transform respond in real time.
+size: 256
+display_size: 320
+default_image: image/boat.png
+default_mask: null
+images:
+  - image/boat.png
+  - image/goldhill.png
+  - image/baboon.png
+  - image/fruits.png
+  - image/airplane.png
+  - image/2x2spot.png
+  - image/8x8spot.png
+masks:
+  - mask/fill.png
+  - mask/clear.png
+  - mask/highpass_square.png
+  - mask/lowpass_square.png
+  - mask/bandpass_square.png
+brush:
+  min: 1
+  initial: 16
+headings:
+  original: Original image
+  original_sub: The input image (grayscale).
+  spectral: Spectrum
+  spectral_sub: Forward Fourier transform of the original image. Absolute values are shown; the centre of the display is the DC (zero-frequency) component.
+  masked: Masked spectrum
+  result: Result
+  result_sub: Inverse Fourier transform of the masked spectrum, min-max normalised for display.
+  mask: Mask
+  basis: Basis function
+  basis_sub: The 2D sinusoidal wave at the cursor frequency. Its amplitude is normalised and coloured by the phase of the corresponding Fourier coefficient.
+usage:
+  - "Masked spectrum canvas: left-drag or one finger erases the mask; right-drag or two fingers restores it; mouse wheel or the slider changes the brush size."
+  - "Click a thumbnail, or load a PNG from a file or URL, to change the input image."
+  - "Click a mask thumbnail, or load a PNG from a file or URL, to reset the mask."
+features:
+  - Interactive mask editing with mouse and touch
+  - Real-time inverse Fourier transform
+  - Load images and masks from files or URLs
+  - Basis-function preview at the cursor frequency
+references:
+  - label: "YouTube: Two-dimensional Fourier Transform Demo"
+    url: "https://www.youtube.com/watch?v=pCVdNYvORVw"

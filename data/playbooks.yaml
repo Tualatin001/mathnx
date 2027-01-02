@@ -1,5 +1,5 @@
 # Blitz playbook pages per mode.
-schema: lattice.playbooks
+schema: mathnx.playbooks
 version: 1
 playbooks:
   gauss:

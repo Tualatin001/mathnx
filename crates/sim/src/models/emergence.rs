@@ -3,9 +3,9 @@
 //!  · Reaction–Diffusion — Gray–Scott 9-point stencil on a 160×100 dish
 //! Both simulations live in single-channel R8 textures that the GPU palettes
 //! in real time (FIELD_ISING / FIELD_RD).
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
 
 // ═══════════════════════════════════════════════════════════════════════
 //  15 · ISING FERROMAGNET
@@ -215,10 +215,14 @@ impl Ising {
         self.recompute();
     }
 
-    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
         if input.down {
             self.paint_domain(input, w, h);
         }
+    }
+
+    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+        self.interact(input, w, h);
         self.sweep_acc += dt.clamp(0.0, 0.04) * 60.0 * self.rate;
         let mut guard = 0;
         while self.sweep_acc >= 1.0 && guard < 16 {
@@ -344,7 +348,7 @@ impl Ising {
             );
         } else {
             p.text_tracked(
-                "ISING LATTICE  ·  128 × 128  ·  TOROIDAL",
+                "ISING MATHNX  ·  128 × 128  ·  TOROIDAL",
                 left - 8.0,
                 top - 26.0,
                 Face::Mono,
@@ -750,10 +754,14 @@ impl ReactionDiffusion {
         }
     }
 
-    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
         if input.down {
             self.paint(input, w, h);
         }
+    }
+
+    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+        self.interact(input, w, h);
         self.acc += dt.clamp(0.0, 0.04) * 60.0 * self.rate;
         let steps = (self.acc.floor() as usize).min(18);
         if steps > 0 {

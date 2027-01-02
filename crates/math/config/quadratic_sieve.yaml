@@ -1,0 +1,39 @@
+default_n: "853972440679"
+default_cell_size: 30
+cell_size_min: 1
+cell_size_max: 300
+prime_limit: 1000000
+safety_margin: 5
+title: Quadratic Sieve
+subtitle: "Made with <3 by Samuel J. Li"
+credit: "Made with <3 by Samuel J. Li · Rust + Dioxus edition"
+placeholder: Enter an integer to factor
+invalid_number: Must be a positive integer
+large_number: Might take too long to factor
+cell_size_label: Cell Size
+sieve_button: Sieve
+auto_sieve: Auto sieve
+relations_needed: Relations Needed
+relations_found: Relations Found
+complete_factorization: Complete Factorization
+not_enough_relations: Not enough relations! Sieve for longer, or decrease the cell size.
+tooltip_x: "x ="
+tooltip_y: "x² − N ="
+help:
+  title: Quadratic Sieve
+  intro: The quadratic sieve is the second-fastest known method for factoring large integers. This is an interactive visualization of the sieving step in this algorithm.
+  bullets:
+    - "Each square represents the output of the polynomial x² − n evaluated at a positive integer x = floor(√n) + offset. Larger values are brighter."
+    - "During the sieving step these outputs are divided by small primes where possible. The pattern of divisibility by each prime is very regular, which makes this step efficient."
+    - "Values that reduce to 1 after sieving are smooth, and are highlighted in red."
+    - "Hover or tap a square to inspect its x and x² − n. Hover the Sieve button to preview the residue classes of the next prime."
+  outro: By collecting enough smooth numbers we can find a subcollection whose product is a square using linear algebra over GF(2). This gives two integers x and y whose squares are equal modulo n. With high probability x² − y² = (x + y)(x − y) then yields a factor of n.
+  close: Got it!
+linalg:
+  working: Constructing square congruence (may take a while)...
+  failed_message: Failed to find a nontrivial factor! Are you sure the number is composite?
+  failed_hint: The sieve may also fail if N is even or a square.
+  too_many_bad_prefix: "Too many"
+  too_many_bad_suffix: relations failed verification. Continue sieving.
+  small_cell_hint: This might also happen if the cell size is too small.
+  close: Close

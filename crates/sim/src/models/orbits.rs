@@ -1,8 +1,8 @@
 //! Orbital dynamics: a Keplerian orrery, the figure-eight three-body ballet,
 //! and a gravity-assist probe with live trajectory prediction.
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
 use std::collections::VecDeque;
 use std::f64::consts::TAU;
 
@@ -224,7 +224,7 @@ impl Orrery {
         n * p.a * (1.0 + 2.0 * e * nu.cos() + e * e).sqrt() / (1.0 + e * nu.cos()) * 390.0
     }
 
-    pub fn step(&mut self, dt: f64, input: &Input, _w: f64, _h: f64) {
+    fn camera_input(&mut self, input: &Input) {
         if input.pressed {
             self.drag = true;
         }
@@ -238,6 +238,14 @@ impl Orrery {
         if input.wheel.abs() > 0.0 {
             self.zoom = (self.zoom * (-input.wheel * 0.0011).exp()).clamp(0.68, 1.85);
         }
+    }
+
+    pub fn interact(&mut self, input: &Input, _w: f64, _h: f64) {
+        self.camera_input(input);
+    }
+
+    pub fn step(&mut self, dt: f64, input: &Input, _w: f64, _h: f64) {
+        self.camera_input(input);
         self.t_days += dt * self.p_time * 22.0;
         self.scope_v = self.inner_speed();
     }
@@ -803,6 +811,36 @@ impl ThreeBody {
         (scale, w * 0.5, h * 0.505)
     }
 
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        let (scale, cx, cy) = Self::view(w, h);
+        if input.pressed && self.dragging.is_none() {
+            let mut best: Option<(usize, f64)> = None;
+            for i in 0..3 {
+                let sx = cx + self.pos[i][0] * scale;
+                let sy = cy + self.pos[i][1] * scale;
+                let d2 = (sx - input.x).powi(2) + (sy - input.y).powi(2);
+                if d2 < 54.0 * 54.0 && best.map(|b| d2 < b.1).unwrap_or(true) {
+                    best = Some((i, d2));
+                }
+            }
+            if let Some((i, _)) = best {
+                self.dragging = Some(i);
+                for v in &mut self.vel {
+                    *v = [0.0, 0.0];
+                }
+            }
+        }
+        if let Some(i) = self.dragging {
+            if input.down {
+                self.pos[i][0] = ((input.x - cx) / scale).clamp(-1.9, 1.9);
+                self.pos[i][1] = ((input.y - cy) / scale).clamp(-1.9, 1.9);
+                self.vel[i] = [0.0, 0.0];
+            } else {
+                self.dragging = None;
+            }
+        }
+    }
+
     pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
         let (scale, cx, cy) = Self::view(w, h);
         let dt = dt.max(1e-4);
@@ -1100,6 +1138,7 @@ pub struct Slingshot {
     respawn: f64,
     flash: f64,
     hit_pos: (f64, f64),
+    aiming: bool,
     scope_v: f64,
 }
 
@@ -1126,6 +1165,7 @@ impl Slingshot {
             respawn: 0.0,
             flash: 0.0,
             hit_pos: (0.0, 0.0),
+            aiming: false,
             scope_v: 2.20,
         };
         s.reset(800.0, 700.0);
@@ -1142,6 +1182,7 @@ impl Slingshot {
     }
 
     fn launch(&mut self) {
+        self.aiming = false;
         self.px = LAUNCH_X;
         self.py = self.aim;
         self.vx = self.launch_speed;
@@ -1311,7 +1352,42 @@ impl Slingshot {
         (cx + x * scale, cy - y * scale)
     }
 
-    pub fn step(&mut self, dt: f64, _input: &Input, _w: f64, _h: f64) {
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        let (scale, cx, cy) = Self::view(w, h);
+        if input.pressed {
+            self.aiming = true;
+        }
+        if self.aiming && input.down {
+            let wx = (input.x - cx) / scale;
+            let wy = (cy - input.y) / scale;
+            self.aim = wy.clamp(-4.4, 4.6);
+            self.launch_speed = (wx - LAUNCH_X).clamp(0.55, 7.0);
+            self.px = LAUNCH_X;
+            self.py = self.aim;
+            self.vx = self.launch_speed;
+            self.vy = 0.0;
+            self.alive = true;
+            self.flight_t = 0.0;
+            self.trail.clear();
+            self.best_approach = 99.0;
+            self.max_speed = self.launch_speed;
+            self.last_speed = self.launch_speed;
+            self.respawn = 0.0;
+            self.flash = 0.0;
+            self.scope_v = self.launch_speed;
+            self.refresh_prediction();
+        } else if self.aiming {
+            self.launch();
+        }
+    }
+
+    pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
+        if input.pressed || self.aiming {
+            self.interact(input, w, h);
+        }
+        if self.aiming {
+            return;
+        }
         if !self.alive {
             self.respawn -= dt;
             self.flash += dt;

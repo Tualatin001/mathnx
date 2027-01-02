@@ -1,0 +1,57 @@
+title: Lattices
+subtitle: Square, hexagonal & simple lattice toolkit
+description:
+  - A 2D lattice workbench for symmetric square and hexagonal grids, ported from Dirk Brockmann's "lattices" library. Every node exposes its coordinates, neighbours, cell polygon and random interior points.
+  - Choose square, hexagonal or the simple integer square grid, switch between periodic wrap-around and Dirichlet boundary conditions, toggle n4/n8 neighbourhoods, rescale patches, inspect cells and sample interior points.
+labels:
+  kind_label: Lattice
+  size_label: Size
+  size_square_suffix: "M  (side 2M+1)"
+  size_simple_suffix: "N  (side N)"
+  size_hex_suffix: "N  (side 2N+1)"
+  scale_label: Scale L
+  scale_simple_note: scale is fixed to N for the simple grid
+  boundary_label: Boundary
+  neighborhood_label: Neighborhood
+  show_cells: Show cells
+  show_edges: Show neighbour edges
+  show_boundary: Highlight boundary cells
+  show_points: Random interior points
+  point_count_label: Point count
+  show_indices: Show node indices
+  resample: Resample points
+  reset_view: Reset view
+  inspector_title: Node inspector
+  hover_hint: Hover a node to inspect it · click to pin · drag to pan · wheel to zoom
+  no_selection: Hover a node to see its coordinates, neighbours and cell polygon.
+  stats_title: Lattice properties
+  points_action_hint: Deterministic interior samples for the current seed
+kinds:
+  - { id: square, label: Square, note: "2M+1 nodes per side, n4/n8, periodic or Dirichlet" }
+  - { id: simple, label: Square simple, note: "N x N integer grid, n4/n8, L = N" }
+  - { id: hex, label: Hexagonal, note: "1 + 3N(N+1) nodes, axial coordinates, 6 neighbours" }
+boundaries:
+  - { id: periodic, label: Periodic, note: "boundary nodes wrap around" }
+  - { id: dirichlet, label: Dirichlet, note: "boundary nodes have fewer neighbours" }
+hoods:
+  - { id: n4, label: n4, note: "von Neumann, 4 neighbours" }
+  - { id: n8, label: n8, note: "Moore, 8 neighbours" }
+inspector:
+  id: id
+  coords: Coordinates
+  indices: Indices
+  degree: Degree
+  boundary: Boundary cell
+  neighbors: Neighbours
+  cell: Cell polygon
+  point: Random interior point
+  kind: Kind
+  n_param: N parameter
+  node_count: Node count
+  scale_L: L
+  dx: dx
+  mean_degree: Mean degree
+  boundary_cells: Boundary cells
+credits_prefix: Lattice semantics ported from the ISC-licensed library by
+credit_name: Dirk Brockmann
+credit_url: "https://github.com/dirkbrockmann/lattices"

@@ -1,8 +1,8 @@
-# Default Lattice save envelope (also written by the UI to localStorage and
+# Default MathNX save envelope (also written by the UI to localStorage and
 # POSTed to /api/save?profile=default as YAML). revision + updated_at implement
 # optimistic sync; save.autosave_ms debounces writes and offline changes stay in
 # the browser outbox until flushed.
-schema: lattice.save
+schema: mathnx.save
 version: 1
 revision: 0
 updated_at: 0

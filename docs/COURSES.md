@@ -1,6 +1,6 @@
-# Courses & content map — Lattice (pure Rust + YAML)
+# Courses & content map — MathNX (pure Rust + YAML)
 
-All content is canonical YAML under `data/`, embedded into WASM/server/CLI at compile time and validated by `lattice verify`.
+All content is canonical YAML under `data/`, embedded into WASM/server/CLI at compile time and validated by `mathnx verify`.
 
 | Area | Count | Entry point |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ All content is canonical YAML under `data/`, embedded into WASM/server/CLI at co
 | Studio recipes | 12 | `#/library` → `#/studio` |
 | Animations | 14 interactive SVG explanations | unit/lab/deep lessons |
 | Polymath | 7 worlds · 14 lessons / 70 steps · 21 challenges · 4 paths · 20 Daily Sparks · 3 datasets | `#/polymath` |
-| STEM simulations | 21 KINETICA models (orbits, mechanics, engineering, fluids, emergent, frontier) | `#/simulations` |
+| STEM simulations | 20 models: 18 KINETICA (orbits, mechanics, engineering, fluids, emergent, frontier) + 2 MathViz world simulations (lattices, prisoner's dilemma) | `#/simulations` |
 
 ## Calculus course
 
@@ -44,12 +44,12 @@ Flow: hub → unit sheet → animation + practice (20 Q) → unit test (24 Q · 
 
 ## Trainer challenges
 
-Canonical banks in `data/trainer_challenges.yaml`: 8 Forge curve puzzles, 5 Systems visual cases, 5 Matrix Forge maps, 5 Number Line drag challenges; Mental Math and Number Theory use the quiz generators. All are validated and solved by Rust helpers in `lattice-core` and verified from CLI.
+Canonical banks in `data/trainer_challenges.yaml`: 8 Forge curve puzzles, 5 Systems visual cases, 5 Matrix Forge maps, 5 Number Line drag challenges; Mental Math and Number Theory use the quiz generators. All are validated and solved by Rust helpers in `mathnx-content` and verified from CLI.
 
 ## Polymath STEM studio
 
-Migrated from the original Polymath studio into `data/polymath/*.yaml` and pure Rust Dioxus/Canvas scenes. 7 worlds × 2 explorations = 14 lessons / 70 interactive steps, with explore/challenge/check/numeric/Big Idea steps, 4 cross-disciplinary paths, 20 Daily Sparks, Atlas/Field Notes, provenance, and embedded real datasets (118 elements, 8 NASA planets, 67 NOAA Mauna Loa CO₂ annual means). `lattice polymath audit` validates all wiring and scientific invariants.
+Migrated from the original Polymath studio into `data/polymath/*.yaml` and pure Rust Dioxus/Canvas scenes. 7 worlds × 2 explorations = 14 lessons / 70 interactive steps, with explore/challenge/check/numeric/Big Idea steps, 4 cross-disciplinary paths, 20 Daily Sparks, Atlas/Field Notes, provenance, and embedded real datasets (118 elements, 8 NASA planets, 67 NOAA Mauna Loa CO₂ annual means). `mathnx polymath audit` validates all wiring and scientific invariants.
 
 ## STEM simulations
 
-21 KINETICA models run in Rust via `lattice-sim::World`: Celestial Orrery, Three-Body Ballet, Gravity Assist, Galaxy Collision, Double Pendulum, Pendulum Wave, Galton Board, Cloth Dynamics, Truss Bridge, Seismic Damper, Piston Engine, SPH Fluid, Aerofoil Wind Tunnel, Wave Interference, Ising Ferromagnet, Reaction Diffusion, Draped Cloth 3D, Spatiotemporal FLIP, Mixwell Marbling, River Geomorph, MPM Lite Jelly. Each exposes catalog parameters, presets, actions, telemetry, scope history, paint-list rendering and deterministic fixed-step physics; all are exercised by `lattice verify` and `cargo test -p lattice-sim`.
+20 simulations run in Rust via `mathnx-runtime::World` (models in `mathnx-sim`): the 18 KINETICA models — Celestial Orrery, Three-Body Ballet, Gravity Assist, Galaxy Collision, Double Pendulum, Pendulum Wave, Galton Board, Seismic Damper, Piston Engine, Aerofoil Wind Tunnel, Wave Interference, Ising Ferromagnet, Reaction Diffusion, Draped Cloth 3D, Spatiotemporal FLIP, Mixwell Marbling, River Geomorph, MPM Lite Jelly — plus the MathViz world simulations MathNX Explorer and Prisoner's Kaleidoscope. Each exposes catalog parameters, presets, actions, telemetry, scope history, paint-list rendering and deterministic fixed-step physics; all are exercised by `mathnx verify` and `cargo test -p mathnx-runtime -p mathnx-sim`.

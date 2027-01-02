@@ -14,10 +14,10 @@
 //! wind + gravity forcing and collisions against a sphere and floor. A CPU
 //! perspective camera (`engine3d`) projects the smooth-shaded shell, which is
 //! depth-sorted and submitted through the shared GPU triangle batch.
-use crate::engine3d::*;
-use crate::gfx::*;
 use crate::models::Metric;
 use crate::Input;
+use mathnx_gfx::*;
+use mathnx_viz::engine3d::*;
 
 const COLS: usize = 26;
 const ROWS: usize = 18;
@@ -348,6 +348,15 @@ impl Cloth3D {
         if input.wheel.abs() > 0.0 {
             self.camera.dolly((-input.wheel * 0.0011).exp());
         }
+    }
+
+    pub fn interact(&mut self, input: &Input, w: f64, h: f64) {
+        self.pointer_interaction(input, w, h);
+        if let Some(g) = self.grab {
+            self.x[g] = self.grab_target;
+            self.v[g] = v3(0.0, 0.0, 0.0);
+        }
+        self.measure();
     }
 
     pub fn step(&mut self, dt: f64, input: &Input, w: f64, h: f64) {
